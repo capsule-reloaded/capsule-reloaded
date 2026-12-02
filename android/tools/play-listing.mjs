@@ -115,10 +115,13 @@ if (command === 'tracks') {
       await call('POST', `${upload}/edits/${id}/listings/${LANGUAGE}/${type}?uploadType=media`, readFileSync(join(assets, file)), 'image/png');
       console.log(`uploaded ${file}`);
     }
-    await call('DELETE', `${base}/edits/${id}/listings/${LANGUAGE}/tvScreenshots`);
-    for (const f of shots) {
-      await call('POST', `${upload}/edits/${id}/listings/${LANGUAGE}/tvScreenshots?uploadType=media`, readFileSync(join(shotsDir, f)), 'image/png');
-      console.log(`uploaded ${f}`);
+    // the same pictures as the phone screenshots too: Play requires 2 to 8 of them for any listing (16:9 is accepted)
+    for (const type of ['tvScreenshots', 'phoneScreenshots']) {
+      await call('DELETE', `${base}/edits/${id}/listings/${LANGUAGE}/${type}`);
+      for (const f of shots) {
+        await call('POST', `${upload}/edits/${id}/listings/${LANGUAGE}/${type}?uploadType=media`, readFileSync(join(shotsDir, f)), 'image/png');
+        console.log(`uploaded ${f} (${type})`);
+      }
     }
   }, !dry);
   console.log(committed ? 'Committed: Google Play reviews the listing change.' : 'Dry run: nothing changed on Google Play.');
