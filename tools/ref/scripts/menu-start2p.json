@@ -1,0 +1,21 @@
+{ "name": "menu-start2p", "seed": 3, "settings": "fresh", "hookedKeys": true,
+  "about": "START GAME, 2 PLAYERS, rounds to win (slider 1..5), the two level sliders (Up / Down swap the active one), Esc back to rounds, forward again and Enter: the hand-over to the game, with Left held during the fade out (the level slider still follows), up to the frame before the game state is created (frame 1375). The settings bytes +0x0c..0x17 are stored with every shot.",
+  "steps": [
+    ["peek", "settings", ["app", 7644], 12],
+    ["wait", 215], ["tap", "RETURN"], ["wait", 45],
+    ["tap", "RETURN"], ["wait", 45], ["tap", "DOWN"], ["wait", 15], ["shot", "players-1"],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "rounds"],
+    ["down", "RIGHT"], ["every", 10, "rounds-right", 14], ["up", "RIGHT"], ["wait", 10],
+    ["down", "LEFT"], ["every", 10, "rounds-left", 14], ["up", "LEFT"], ["wait", 10],
+    ["down", "RIGHT"], ["wait", 50], ["up", "RIGHT"], ["wait", 10], ["shot", "rounds-set"],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "levels"],
+    ["down", "RIGHT"], ["wait", 47], ["up", "RIGHT"], ["wait", 5], ["shot", "levels-p1"],
+    ["tap", "DOWN"], ["wait", 20], ["shot", "levels-swap"],
+    ["down", "RIGHT"], ["every", 10, "levels-p2", 14], ["up", "RIGHT"], ["wait", 13],
+    ["tap", "UP"], ["wait", 20], ["shot", "levels-swap-back"], ["tap", "UP"], ["wait", 33], ["tap", "DOWN"], ["wait", 7],
+    ["down", "LEFT"], ["wait", 30], ["up", "LEFT"], ["wait", 5], ["shot", "levels-p1-down"],
+    ["tap", "ESCAPE"], ["wait", 45], ["shot", "rounds-back"], ["tap", "ESCAPE"], ["wait", 45], ["shot", "players-back"],
+    ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"], ["wait", 45], ["shot", "levels-again"],
+    ["down", "RIGHT"], ["wait", 25], ["up", "RIGHT"], ["wait", 5],
+    ["tap", "RETURN"], ["wait", 8], ["down", "LEFT"], ["every", 1, "start", 22], ["shot", "end"]
+  ] }

@@ -1,0 +1,14 @@
+{ "name": "menu-languages", "seed": 1, "settings": "fresh", "hookedKeys": true,
+  "about": "First run: the language list. Cursor down through all seven with wrap-around, up with wrap-around, then ENGLISH; the main menu: cursor through all items both ways, Esc (ignored).",
+  "steps": [
+    ["wait", 215], ["shot", "lang"],
+    ["tap", "DOWN"], ["wait", 12], ["shot", "lang-1"], ["tap", "DOWN"], ["wait", 12], ["tap", "DOWN"], ["wait", 12],
+    ["tap", "DOWN"], ["wait", 12], ["tap", "DOWN"], ["wait", 12], ["tap", "DOWN"], ["wait", 20], ["shot", "lang-6"],
+    ["tap", "DOWN"], ["wait", 30], ["shot", "lang-wrap0"], ["tap", "UP"], ["wait", 30], ["shot", "lang-wrap6"],
+    ["tap", "UP"], ["wait", 5], ["tap", "UP"], ["wait", 5], ["tap", "DOWN"], ["wait", 3], ["tap", "DOWN"], ["wait", 3], ["tap", "DOWN"], ["wait", 40],
+    ["shot", "lang-0"], ["tap", "RETURN"], ["every", 3, "lang-close", 8], ["wait", 30], ["shot", "main"],
+    ["tap", "DOWN"], ["wait", 15], ["shot", "main-1"], ["tap", "DOWN"], ["wait", 15], ["tap", "DOWN"], ["wait", 15],
+    ["tap", "DOWN"], ["wait", 15], ["shot", "main-4"], ["tap", "DOWN"], ["wait", 25], ["shot", "main-wrap0"],
+    ["tap", "UP"], ["wait", 25], ["shot", "main-wrap4"], ["tap", "ESCAPE"], ["wait", 30], ["shot", "main-esc"],
+    ["repeat", "UP", 12], ["wait", 40], ["shot", "main-repeat"], ["wait", 100], ["shot", "end"]
+  ] }

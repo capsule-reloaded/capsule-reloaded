@@ -1,0 +1,15 @@
+{ "name": "scene-final", "seed": 33, "settings": "tools/ref/settings/menu-max.dat", "hookedKeys": true,
+  "enterState": { "frame": 3548, "state": 6, "randSinceSeed": 2413, "randCalls": 141523, "background": 3, "particleNext": 400 },
+  "about": "The ending after level 25 (levels 20 to 25 completed with the cheat key, the interlude left with two Enters): fade in, stars, the bugs from 5 seconds on (30 appear, then pop one by one, then the cycle starts again), the panel after 30 seconds, Enter: fade out and the main menu (no score to enter: the cheat key gives none).",
+  "steps": [
+    ["peek", "particleNext", ["app", 7304], 4],
+    ["wait", 215], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"],
+    ["wait", 38], ["cheats", 1], ["wait", 200], ["shot", "ready-20"], ["tap", "RETURN"], ["wait", 65], ["tap", "1"], ["wait", 150], ["shot", "done-20"], ["tap", "RETURN"],
+    ["wait", 100], ["shot", "interlude"], ["tap", "RETURN"], ["wait", 40], ["tap", "RETURN"],
+    ["wait", 260], ["shot", "ready-21"], ["tap", "RETURN"], ["wait", 70], ["shot", "play-21"], ["tap", "1"], ["wait", 150], ["shot", "done-21"], ["tap", "RETURN"],
+    ["wait", 260], ["shot", "ready-22"], ["tap", "RETURN"], ["wait", 70], ["shot", "play-22"], ["tap", "1"], ["wait", 150], ["shot", "done-22"], ["tap", "RETURN"],
+    ["wait", 260], ["shot", "ready-23"], ["tap", "RETURN"], ["wait", 70], ["shot", "play-23"], ["tap", "1"], ["wait", 150], ["shot", "done-23"], ["tap", "RETURN"],
+    ["wait", 260], ["shot", "ready-24"], ["tap", "RETURN"], ["wait", 70], ["shot", "play-24"], ["tap", "1"], ["wait", 150], ["shot", "done-24"], ["tap", "RETURN"],
+    ["wait", 260], ["shot", "ready-25"], ["tap", "RETURN"], ["wait", 70], ["shot", "play-25"], ["tap", "1"], ["wait", 250], ["shot", "done-25"], ["cheats", 0], ["tap", "RETURN"],
+    ["every", 1, "out", 30], ["every", 20, "scene", 120], ["shot", "late"], ["tap", "RETURN"], ["every", 1, "leave", 30], ["wait", 60], ["shot", "menu"], ["wait", 30], ["shot", "end"]
+  ] }

@@ -1,0 +1,9 @@
+{ "name": "intro", "seed": 1, "settings": "fresh",
+  "about": "The intro from the first frame, then the first frames of the menu that follows (language list, first run).",
+  "steps": [
+    ["shot", "f000"], ["wait", 1], ["shot", "f001"], ["wait", 29], ["shot", "f030"], ["wait", 30], ["shot", "f060"],
+    ["wait", 1], ["shot", "f061"], ["wait", 1], ["shot", "f062"], ["wait", 58], ["shot", "f120"], ["wait", 30], ["shot", "f150"],
+    ["wait", 30], ["shot", "f180"], ["wait", 2], ["shot", "f182"], ["wait", 1], ["shot", "f183"], ["wait", 1], ["shot", "f184"],
+    ["wait", 1], ["shot", "f185"], ["wait", 1], ["shot", "f186"], ["wait", 4], ["shot", "f190"], ["wait", 10], ["shot", "f200"],
+    ["wait", 20], ["shot", "f220"], ["wait", 80], ["shot", "f300"]
+  ] }

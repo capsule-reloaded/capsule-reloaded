@@ -1,0 +1,20 @@
+{ "name": "menu-controls", "seed": 13, "settings": "fresh", "hookedKeys": true,
+  "about": "CONTROLS: the helper bug through the ten rows with wrap-around; capture of a key (the ??? blinks), cancelled capture with Enter (the row keeps what was painted last), a capture while a key is already held, three keys at once (the highest code wins), numpad Enter (binds itself), Up / Down ignored while capturing, Esc during a capture.",
+  "steps": [
+    ["wait", 215], ["tap", "RETURN"], ["wait", 45], ["tap", "DOWN"], ["wait", 8], ["tap", "DOWN"], ["wait", 8],
+    ["tap", "RETURN"], ["wait", 45], ["tap", "DOWN"], ["wait", 8],
+    ["tap", "RETURN"], ["every", 2, "to-controls", 22], ["shot", "controls"],
+    ["tap", "UP"], ["wait", 8], ["shot", "row-9"], ["tap", "DOWN"], ["wait", 8], ["shot", "row-0"],
+    ["repeat", "DOWN", 9], ["wait", 5], ["shot", "row-9b"], ["tap", "DOWN"], ["wait", 8], ["tap", "DOWN"], ["wait", 8], ["shot", "row-1"],
+    ["tap", "RETURN"], ["every", 6, "capture", 22], ["tap", "DOWN"], ["wait", 5], ["shot", "capture-down-bound"],
+    ["tap", "DOWN"], ["wait", 8], ["tap", "RETURN"], ["wait", 20], ["tap", "A"], ["wait", 10], ["shot", "bound-a"],
+    ["tap", "DOWN"], ["wait", 8], ["tap", "RETURN"], ["wait", 10], ["shot", "capture-on"], ["tap", "RETURN"], ["wait", 10], ["shot", "cancel-shown"],
+    ["tap", "DOWN"], ["wait", 8], ["tap", "RETURN"], ["wait", 40], ["shot", "capture-blank"], ["tap", "RETURN"], ["wait", 10], ["shot", "cancel-blank"],
+    ["tap", "DOWN"], ["wait", 8], ["state", "LSHIFT", 1], ["wait", 5], ["tap", "RETURN"], ["wait", 5], ["state", "LSHIFT", 0], ["wait", 5], ["shot", "bound-held"],
+    ["tap", "DOWN"], ["wait", 8], ["tap", "RETURN"], ["wait", 10], ["state", "Z", 1], ["state", "DELETE", 1], ["state", "F5", 1], ["wait", 3],
+    ["state", "Z", 0], ["state", "DELETE", 0], ["state", "F5", 0], ["wait", 5], ["shot", "bound-highest"],
+    ["tap", "DOWN"], ["wait", 8], ["tap", "NUMPADENTER"], ["wait", 10], ["shot", "bound-numpad-enter"],
+    ["tap", "DOWN"], ["wait", 8], ["tap", "RETURN"], ["wait", 10], ["tap", "ESCAPE"], ["every", 3, "esc-capture", 22], ["shot", "settings-back"],
+    ["tap", "DOWN"], ["wait", 8], ["tap", "RETURN"], ["wait", 45], ["shot", "controls-again"],
+    ["tap", "ESCAPE"], ["wait", 60], ["shot", "end"]
+  ] }

@@ -1,0 +1,8 @@
+{ "name": "menu-name-cheat", "seed": 39, "settings": "tools/ref/settings/menu-default.dat", "hookedKeys": true,
+  "enterState": { "frame": 781, "state": 1, "randSinceSeed": 1933, "randCalls": 2182, "pendingScore": 800, "pendingLevel": 1, "settings": { "mode": 1 }, "particleNext": 150 },
+  "about": "A TIME CHALLENGE level completed with the cheat flag left on: the menu throws the result away (no name entry, the main menu) and CHEATS ON stays on the screen; the best times of level 1 are unchanged.",
+  "steps": [
+    ["peek", "particleNext", ["app", 7304], 4],
+    ["wait",215], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",100], ["tap","RETURN"], ["wait",65], ["cheats",1], ["tap","1"], ["wait",1], ["wait",200], ["shot","done"], ["tap","RETURN"], ["every",1,"out",40], ["wait",20], ["shot","entry"],
+    ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["shot","level-1"], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45], ["shot","end"]
+  ] }

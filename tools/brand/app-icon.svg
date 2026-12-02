@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Capsule app icon: the game's red and yellow capsule on a tile of its panels' blue
+       (content inside the maskable safe zone) -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#070b2e"/>
+      <stop offset="0.55" stop-color="#0a2f9c"/>
+      <stop offset="1" stop-color="#0f7bff"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff5a52"/>
+      <stop offset="0.5" stop-color="#e9141c"/>
+      <stop offset="1" stop-color="#8f0010"/>
+    </linearGradient>
+    <linearGradient id="yellow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff27a"/>
+      <stop offset="0.5" stop-color="#ffd400"/>
+      <stop offset="1" stop-color="#b98300"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="0.4" stop-color="#8fd0ff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#0f7bff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="body">
+      <rect x="86" y="181" width="340" height="150" rx="75"/>
+    </clipPath>
+  </defs>
+  <rect width="512" height="512" fill="url(#tile)"/>
+  <!-- the three colours of the bugs, as specks -->
+  <circle cx="92" cy="128" r="6" fill="#ffd400" opacity="0.9"/>
+  <circle cx="424" cy="392" r="6" fill="#ff5a52" opacity="0.9"/>
+  <circle cx="404" cy="104" r="5" fill="#9fd4ff" opacity="0.9"/>
+  <circle cx="110" cy="404" r="4" fill="#9fd4ff" opacity="0.8"/>
+  <g transform="rotate(-32 256 256)">
+    <!-- shadow, outline, the two halves -->
+    <rect x="80" y="196" width="352" height="162" rx="81" fill="#030620" opacity="0.45"/>
+    <rect x="74" y="169" width="364" height="174" rx="87" fill="#060a2c"/>
+    <g clip-path="url(#body)">
+      <rect x="86" y="181" width="170" height="150" fill="url(#red)"/>
+      <rect x="256" y="181" width="170" height="150" fill="url(#yellow)"/>
+      <rect x="251" y="181" width="10" height="150" fill="#060a2c" opacity="0.55"/>
+      <!-- shine along the top of each half -->
+      <rect x="118" y="198" width="118" height="30" rx="15" fill="#fff" opacity="0.5"/>
+      <rect x="278" y="198" width="112" height="30" rx="15" fill="#fff" opacity="0.6"/>
+      <circle cx="108" cy="232" r="9" fill="#fff" opacity="0.6"/>
+    </g>
+  </g>
+  <!-- a spark where the capsule lands -->
+  <circle cx="398" cy="150" r="46" fill="url(#glow)"/>
+  <path d="M 398 116 L 406 142 L 432 150 L 406 158 L 398 184 L 390 158 L 364 150 L 390 142 Z" fill="#ffffff"/>
+</svg>

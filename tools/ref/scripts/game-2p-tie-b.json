@@ -1,0 +1,22 @@
+{"name":"game-2p-tie-b","seed":45,"settings":"fresh","hookedKeys":true,"about":"As 2p-tie, but both capsules come to rest in the same frame: the right field is looked at first, so the left player wins.","enterGame":{"frame":504,"players":2,"mode":0,"startLevel":1,"p1Level":1,"p2Level":1,"roundsToWin":1},
+  "steps": [
+    ["wait",215], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","DOWN"], ["wait",15],
+    ["tap","RETURN"], ["wait",45], ["down","LEFT"], ["wait",35], ["up","LEFT"], ["wait",8], ["tap","RETURN"],
+    ["wait",45], ["tap","RETURN"], ["wait",35], ["peek","result",["app",7400],8],
+    ["peek","startLevel",["app",7644],1], ["peek","run",["app",13900,3672],8], ["wait",10], ["tap","RETURN"],
+    ["wait",14], ["state","DOWN",1], ["state","C",1], ["wait",83], ["state","DOWN",0], ["state","C",0], ["wait",5],
+    ["state","DOWN",1], ["state","C",1], ["wait",70], ["state","DOWN",0], ["state","C",0], ["wait",5],
+    ["state","DOWN",1], ["state","C",1], ["wait",62], ["state","DOWN",0], ["state","C",0], ["wait",5],
+    ["state","DOWN",1], ["state","C",1], ["wait",54], ["state","DOWN",0], ["wait",4], ["state","C",0], ["wait",1],
+    ["state","DOWN",1], ["wait",4], ["state","C",1], ["wait",46], ["state","DOWN",0], ["wait",5], ["state","DOWN",1],
+    ["wait",3], ["state","C",0], ["wait",5], ["state","C",1], ["wait",38], ["state","DOWN",0], ["wait",5],
+    ["state","DOWN",1], ["wait",3], ["state","C",0], ["wait",5], ["state","C",1], ["wait",34], ["state","DOWN",0],
+    ["wait",4], ["state","C",0], ["wait",1], ["state","DOWN",1], ["wait",4], ["state","C",1], ["wait",29],
+    ["state","DOWN",0], ["wait",4], ["state","C",0], ["wait",1], ["state","DOWN",1], ["wait",4], ["state","C",1],
+    ["wait",25], ["state","DOWN",0], ["wait",4], ["state","C",0], ["wait",1], ["state","DOWN",1], ["wait",4],
+    ["state","C",1], ["wait",17], ["state","DOWN",0], ["wait",4], ["state","C",0], ["wait",1], ["state","DOWN",1],
+    ["wait",4], ["state","C",1], ["wait",13], ["state","DOWN",0], ["state","C",0], ["wait",5], ["state","DOWN",1],
+    ["state","C",1], ["wait",9], ["state","DOWN",0], ["state","C",0], ["wait",5], ["state","DOWN",1],
+    ["state","C",1], ["wait",5], ["state","DOWN",0], ["state","C",0], ["wait",1], ["every",1,"tie",8], ["wait",60],
+    ["shot","over"], ["tap","ESCAPE"], ["wait",3], ["every",4,"leave",6], ["wait",2]
+  ] }

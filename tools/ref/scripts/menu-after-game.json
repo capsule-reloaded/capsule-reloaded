@@ -1,0 +1,8 @@
+{ "name": "menu-after-game", "seed": 38, "settings": "fresh", "hookedKeys": true,
+  "enterState": { "frame": 685, "state": 1, "randSinceSeed": 534647, "randCalls": 534939, "pendingScore": 0, "pendingLevel": 1 },
+  "about": "A first run (no Settings.dat) that goes into a game and leaves it through the pause menu (EXIT TO MAIN MENU): the menu comes back with the language list again, as in every menu of a first run.",
+  "steps": [
+    ["wait", 215], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"],
+    ["wait", 100], ["shot", "ready"], ["tap", "RETURN"], ["wait", 80], ["shot", "play"], ["tap", "ESCAPE"], ["wait", 40], ["shot", "pause"], ["tap", "DOWN"], ["wait", 10], ["tap", "RETURN"],
+    ["every", 1, "out", 45], ["wait", 20], ["shot", "languages-again"], ["tap", "RETURN"], ["wait", 45], ["shot", "main"], ["wait", 20], ["shot", "end"]
+  ] }

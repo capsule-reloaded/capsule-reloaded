@@ -1,0 +1,8 @@
+{"name":"game-over-a","seed":17,"settings":"fresh","hookedKeys":true,"about":"One player, level 1: only \"down\" is held, the capsules pile up in the middle: game over with a score of 0, Enter: the hand-over to the menu.","enterGame":{"frame":443,"players":1,"mode":0,"startLevel":1,"p1Level":1,"p2Level":1,"roundsToWin":3},
+  "steps": [
+    ["wait",215], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45],
+    ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",35], ["peek","result",["app",7400],8],
+    ["peek","startLevel",["app",7644],1], ["peek","run",["app",13900,3672],8], ["wait",16], ["tap","RETURN"],
+    ["wait",15], ["state","DOWN",1], ["wait",257], ["state","DOWN",0], ["wait",38], ["shot","over-774"],
+    ["tap","RETURN"], ["wait",25], ["shot","left-802"], ["wait",3]
+  ] }

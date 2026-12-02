@@ -1,0 +1,19 @@
+{ "name": "menu-volume", "seed": 12, "settings": "fresh", "hookedKeys": true,
+  "about": "SETTINGS, SOUNDS: the volume slider to both ends (Up / Down do nothing), Enter applies; again and Esc (the preview is undone); volume 0 with Enter switches the sound off; entering again switches it on; back up to 60.",
+  "steps": [
+    ["wait", 215], ["tap", "RETURN"], ["wait", 45], ["tap", "DOWN"], ["wait", 8], ["tap", "DOWN"], ["wait", 8],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "settings"],
+    ["tap", "RETURN"], ["every", 2, "to-volume", 22], ["shot", "volume"],
+    ["tap", "UP"], ["wait", 5], ["tap", "DOWN"], ["wait", 10], ["shot", "volume-updown"],
+    ["down", "RIGHT"], ["every", 10, "vol-right", 8], ["up", "RIGHT"], ["wait", 10], ["shot", "volume-100"],
+    ["down", "LEFT"], ["every", 10, "vol-left", 4], ["up", "LEFT"], ["wait", 10], ["shot", "volume-set"],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "settings-after-set"],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "volume-again"],
+    ["down", "LEFT"], ["wait", 60], ["up", "LEFT"], ["wait", 5], ["tap", "ESCAPE"], ["wait", 45], ["shot", "settings-after-esc"],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "volume-third"],
+    ["down", "LEFT"], ["wait", 125], ["up", "LEFT"], ["wait", 5], ["shot", "volume-0"],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "settings-silent"], ["tap", "DOWN"], ["wait", 10], ["tap", "UP"], ["wait", 10],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "volume-from-0"],
+    ["down", "RIGHT"], ["wait", 72], ["up", "RIGHT"], ["wait", 5], ["shot", "volume-60"],
+    ["tap", "RETURN"], ["wait", 45], ["tap", "DOWN"], ["wait", 10], ["tap", "ESCAPE"], ["wait", 45], ["tap", "DOWN"], ["wait", 30], ["shot", "end"]
+  ] }

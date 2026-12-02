@@ -1,0 +1,19 @@
+{"name":"game-pause-time","seed":87,"settings":"fresh","hookedKeys":true,"about":"Time challenge: pause stops the clock; Esc resumes; then the game is over (only \"down\" held): nothing is handed over.","enterGame":{"frame":461,"players":1,"mode":1,"startLevel":1,"p1Level":1,"p2Level":1,"roundsToWin":3},
+  "steps": [
+    ["wait",215], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45],
+    ["tap","DOWN"], ["wait",15], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",35],
+    ["peek","result",["app",7400],8], ["peek","startLevel",["app",7644],1], ["peek","run",["app",13900,3672],8],
+    ["wait",10], ["tap","RETURN"], ["wait",9], ["state","RCONTROL",1], ["wait",1], ["state","RCONTROL",0],
+    ["wait",1], ["state","SPACE",1], ["wait",1], ["state","SPACE",0], ["wait",1], ["state","RCONTROL",1], ["wait",1],
+    ["state","RIGHT",1], ["state","RCONTROL",0], ["wait",1], ["state","RIGHT",0], ["wait",4], ["state","RIGHT",1],
+    ["wait",1], ["state","RIGHT",0], ["wait",4], ["state","RIGHT",1], ["wait",1], ["state","RIGHT",0], ["wait",4],
+    ["state","RIGHT",1], ["wait",1], ["state","RIGHT",0], ["wait",4], ["state","DOWN",1], ["wait",71],
+    ["state","DOWN",0], ["wait",4], ["state","SPACE",1], ["wait",1], ["state","SPACE",0], ["wait",1],
+    ["state","SPACE",1], ["wait",1], ["state","LEFT",1], ["state","SPACE",0], ["wait",1], ["state","LEFT",0],
+    ["wait",4], ["state","LEFT",1], ["wait",1], ["state","LEFT",0], ["wait",4], ["state","LEFT",1], ["wait",1],
+    ["state","LEFT",0], ["wait",4], ["state","LEFT",1], ["wait",1], ["state","LEFT",0], ["wait",4],
+    ["state","LEFT",1], ["wait",1], ["state","LEFT",0], ["wait",4], ["state","DOWN",1], ["wait",72],
+    ["state","DOWN",0], ["tap","ESCAPE"], ["wait",100], ["shot","paused"], ["tap","ESCAPE"], ["wait",25],
+    ["shot","resumed"], ["state","DOWN",1], ["wait",494], ["state","DOWN",0], ["wait",38], ["shot","over-1348"],
+    ["tap","RETURN"], ["wait",25], ["shot","left-1376"], ["wait",3]
+  ] }

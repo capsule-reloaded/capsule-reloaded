@@ -1,0 +1,21 @@
+{ "name": "menu-misc", "seed": 14, "settings": "fresh", "hookedKeys": true,
+  "about": "Keys at odd moments: Enter while the panel still opens, Esc while it closes after Enter and the reverse, two Escs in a row, Down then Enter then Up within a few frames; the F12 frame-rate text; ABOUT left with Esc and with Enter; LANGUAGES reached from SETTINGS and left with Esc; choosing SUOMI there.",
+  "steps": [
+    ["wait", 190], ["tap", "RETURN"], ["every", 1, "early-enter", 30], ["wait", 30], ["shot", "main"],
+    ["tap", "F12"], ["wait", 10], ["shot", "fps-on"],
+    ["tap", "RETURN"], ["wait", 4], ["tap", "ESCAPE"], ["every", 2, "enter-then-esc", 20], ["shot", "main-after-enter-esc"],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "players"], ["tap", "ESCAPE"], ["wait", 3], ["tap", "RETURN"], ["every", 2, "esc-then-enter", 20], ["wait", 20], ["shot", "mode"],
+    ["tap", "ESCAPE"], ["wait", 5], ["tap", "ESCAPE"], ["wait", 5], ["tap", "DOWN"], ["wait", 40], ["shot", "players-back"],
+    ["tap", "DOWN"], ["wait", 1], ["tap", "RETURN"], ["wait", 2], ["tap", "UP"], ["wait", 45], ["shot", "after-down-enter-up"],
+    ["tap", "ESCAPE"], ["wait", 45], ["tap", "ESCAPE"], ["wait", 45], ["tap", "ESCAPE"], ["wait", 45], ["shot", "main-again"],
+    ["tap", "F12"], ["wait", 10],
+    ["tap", "UP"], ["wait", 8], ["tap", "UP"], ["wait", 8], ["tap", "RETURN"], ["every", 2, "to-about", 22], ["shot", "about"],
+    ["tap", "UP"], ["wait", 5], ["tap", "DOWN"], ["wait", 5], ["tap", "ESCAPE"], ["wait", 45], ["shot", "main-from-about"],
+    ["tap", "DOWN"], ["wait", 8], ["tap", "DOWN"], ["wait", 8], ["tap", "DOWN"], ["wait", 8], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"], ["wait", 45],
+    ["tap", "DOWN"], ["wait", 8], ["tap", "DOWN"], ["wait", 8], ["tap", "RETURN"], ["wait", 45], ["shot", "settings"],
+    ["tap", "DOWN"], ["wait", 8], ["tap", "DOWN"], ["wait", 8], ["tap", "RETURN"], ["wait", 45], ["shot", "languages"],
+    ["tap", "ESCAPE"], ["wait", 45], ["tap", "DOWN"], ["wait", 8], ["tap", "DOWN"], ["wait", 8], ["tap", "RETURN"], ["wait", 45],
+    ["tap", "DOWN"], ["wait", 8], ["tap", "RETURN"], ["wait", 45], ["shot", "main-suomi"],
+    ["tap", "DOWN"], ["wait", 8], ["tap", "DOWN"], ["wait", 8], ["tap", "RETURN"], ["wait", 45], ["tap", "DOWN"], ["wait", 8], ["tap", "DOWN"], ["wait", 8],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "languages-suomi"], ["wait", 30], ["shot", "end"]
+  ] }

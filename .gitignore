@@ -1,0 +1,27 @@
+node_modules/
+dist/
+tmp/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+Thumbs.db
+__pycache__/
+
+# Android TV app: generated outputs and per-machine configuration
+android/.gradle/
+android/**/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/publishing/local-config.ps1
+android/publishing/releases/
+
+# Private signing keys, Play API credentials and release counters (back them up, never commit)
+android/publishing/secrets/
+*.keystore
+*.jks
+
+# Reference recordings of the original: the pictures can be recorded again (tools/ref); meta.json is kept
+ref/**/*.png
+ref/**/*.raw

@@ -1,0 +1,10 @@
+{ "name": "menu-name-time", "seed": 34, "settings": "tools/ref/settings/menu-default.dat", "hookedKeys": true,
+  "enterState": { "frame": 781, "state": 1, "randSinceSeed": 1772, "randCalls": 2021, "pendingScore": 800, "pendingLevel": 1, "settings": { "mode": 1 }, "particleNext": 150 },
+  "about": "Name entry after a TIME CHALLENGE level (completed with the cheat key): typing, Backspace, more than 25 characters, Up / Down, Enter; then the name in the best times of level 1.",
+  "steps": [
+    ["peek", "particleNext", ["app", 7304], 4],
+    ["wait",215], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",100], ["tap","RETURN"], ["wait",65], ["cheats",1], ["tap","1"], ["wait",1], ["cheats",0], ["wait",200], ["shot","done"], ["tap","RETURN"], ["every",1,"out",40], ["wait",20], ["shot","entry"],
+    ["text","Erwin M"], ["wait",4], ["shot","typed"], ["tap","BACK"], ["wait",3], ["tap","BACK"], ["wait",3], ["shot","erased"], ["text"," the 1st of 25 characters and more"], ["wait",4], ["shot","full"], ["tap","UP"], ["wait",5], ["tap","DOWN"], ["wait",5],
+    ["tap","RETURN"], ["every",1,"accept",30], ["wait",20], ["shot","main"],
+    ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["shot","times"], ["tap","RETURN"], ["wait",45], ["shot","level-1"], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45], ["shot","end"]
+  ] }

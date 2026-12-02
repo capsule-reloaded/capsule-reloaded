@@ -1,0 +1,5 @@
+{ "name": "menu-exit", "seed": 21, "settings": "tools/ref/settings/menu-default.dat", "hookedKeys": true,
+  "about": "A later run with default settings: EXIT GAME, the fade to black, up to the frame before the one in which the game quits (frame 262: black; the rig cannot finish a recording once the game has gone).",
+  "steps": [
+    ["wait",215], ["shot","main"], ["tap","UP"], ["wait",8], ["tap","RETURN"], ["every",1,"exit",30], ["shot","end"]
+  ] }

@@ -1,0 +1,11 @@
+{ "name": "menu-tour-sv", "seed": 8, "settings": "fresh", "hookedKeys": true,
+  "about": "Every screen of the menu tree once, in language 2 of the list (first run: chosen on the language list).",
+  "steps": [
+    ["wait",215], ["tap","DOWN"], ["wait",8], ["tap","DOWN"], ["wait",8], ["shot","lang"], ["tap","RETURN"], ["wait",45], ["shot","main"],
+    ["tap","RETURN"], ["wait",45], ["shot","players"], ["tap","RETURN"], ["wait",45], ["shot","mode"], ["tap","RETURN"], ["wait",45], ["shot","level"], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45],
+    ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["shot","rounds"], ["tap","RETURN"], ["wait",45], ["shot","levels"], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45],
+    ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["shot","scores"], ["tap","RETURN"], ["wait",45], ["shot","times"], ["tap","DOWN"], ["wait",8], ["tap","DOWN"], ["wait",8], ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["shot","leveltimes"], ["tap","RETURN"], ["wait",45], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45],
+    ["tap","DOWN"], ["wait",8], ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["shot","settings"], ["tap","RETURN"], ["wait",45], ["shot","volume"], ["tap","ESCAPE"], ["wait",45], ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["shot","controls"], ["tap","ESCAPE"], ["wait",45],
+    ["tap","DOWN"], ["wait",8], ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["shot","languages"], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45],
+    ["tap","DOWN"], ["wait",8], ["tap","DOWN"], ["wait",8], ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["shot","about"], ["tap","RETURN"], ["wait",45], ["shot","end"]
+  ] }

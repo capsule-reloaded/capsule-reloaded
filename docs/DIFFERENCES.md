@@ -1,0 +1,157 @@
+# Differences from the original
+
+Capsule Reloaded is built on a game core that reproduces Capsule SE 2.0 (the Windows game of 2008) frame by
+frame: the same pictures, timings, rules, random numbers and sounds, checked against the original executable
+([VERIFICATION.md](VERIFICATION.md)). On top of that core it corrects some of the original's mistakes and adds
+a few things. This document lists everything that is not the same as the original, and every oddity of the
+original with what Capsule Reloaded does with it.
+
+**Every correction can be undone with one word.** Each one is a switch in
+[`src/game/fixes.ts`](../src/game/fixes.ts), named in the tables below. With every switch off the game is the
+original, frame for frame: that is what the tests compare with the recordings of the original. To take a
+correction back, set its switch to `false` in `RELOADED` (or `LEGACY`) in that file; nothing else has to
+change.
+
+The game has two modes:
+
+- **Reloaded**, what the page plays: the corrections of section 2 and the additions of section 3.
+- **The 2008 mode**, `?2008` at the end of the game's address: the original's play, with the corrections Erwin
+  chose for it on 24 November 2026, one by one. It has 2, 3, 5, 6, 7, 8, 10, 12, 14, 15, 18 to 25, 29 and
+  30, the music slider (A1), the browser's language (A2), the corrected translations (A4), Boom Buds'
+  controls (A6) and the keys named as the keyboard prints them (A7). It keeps the original's way for 1 (the jerky fall), 4 and 13
+  (scoring and teasing capsules), has no mouse (A3) and shows the original's title (A5). The sideways keys
+  (9), the gamepad order (16) and how the picture moves on screen (section 1, row 4) are the same in both
+  modes.
+
+`?fixes=none` gives the original with every switch off, and `?fixes=legacy,smoothFall` adds a correction to the
+2008 mode, to try it.
+
+## 1. What is different because of the platform
+
+| # | Original | Capsule Reloaded | Why |
+|---|---|---|---|
+| 1 | Shareware: a reminder panel every minute of play from level 7, and the game ends after level 20 | The full game: no reminder, and levels 21 to 25 and the ending follow level 20 | This version is free |
+| 2 | On Windows 8 and later the original draws every bug, capsule part and letter in a black box, and its logo in a black rectangle, because DirectDraw there ignores colour keys | Transparency as the game asks for it, and as it looked on the Windows of its time | A fault of current Windows, not of the game (measured, see [VERIFICATION.md](VERIFICATION.md)). This is the first thing one notices when the two are put side by side today |
+| 3 | Exclusive full screen, 800 x 600, enlarged by the monitor | A page: the 800 x 600 picture enlarged to fit the window, 4:3, with sharp pixel edges; Alt+Enter or a double click (beside the menus' panels) for full screen | A browser page cannot set a display mode |
+| 4 | The game runs as fast as the display allows; every frame advances by the time the last one took, so its timings change with the screen. It draws everything at whole pixels of its 800 x 600 picture | **Sixty frames a second on every screen**, each advancing by exactly 1/60 s: the game behaves everywhere as the original did on a 60 Hz screen (speeds, timings, random numbers, frame for frame). A screen of about 60 Hz (a TV, most monitors) gets each frame; a faster or slower one gets a picture at every refresh, with the moving things where they are at that moment between the last two frames (from their exact places, truncated to whole pixels as the original draws), and a sideways slide at an even speed. **The falling capsule is shown at its exact place**, to a fraction of a game pixel, wherever a game pixel is at least 1.5 screen pixels (the laptop: 3.33, a 1080p television: 1.8): the picture holds what is under it and the capsule is laid over it, enlarged the same way, so it falls and slides by the screen's pixels, not by the game's. The frames themselves stay the original's | Erwin, 25 November 2026: "The game should absolutely behave the same regardless of refresh rate", then "please fix so it is absolutely smooth under all conditions" (the fall "goes down with a slight random stutter", also with the down key). On his 165 Hz laptop screen the original slides to the wall in 0.47 s instead of 0.50, its music comes back three times as often and a teasing capsule wiggles three times as much. Until 25 November the page showed its sixty frames on the refreshes where one was due (a picture stayed three refreshes, then two: the slide jerked and looked doubled); that morning it mixed the whole pixels of two frames (a capsule falling 1.33 pixels a frame, drawn 1, 1, then 2 pixels further, went down unevenly). Measured on that screen now: a picture at every refresh (Chrome's own account: 497 of 497 in 3 s), the capsule falling 0.97 screen pixels a picture at 80 pixels a second, 0.02 from an even fall (that morning: 0, 1 or 2 pixels, 0.77 from even); see [VERIFICATION.md](VERIFICATION.md). Smoother than the original on any screen: `node tools/dev/motion.ts` gives 0.3 screen pixels from even for the page, 1 to 3 for the original. Only the rows that change are sent to the graphics card, nothing when the picture stays the same. Every picture is shown whole, on a refresh (no tearing). `?whole` in the address shows the capsule at whole pixels, to compare |
+| 5 | Losing the keyboard focus (Alt+Tab) stops everything and opens the pause panel in a game | The same when the page is hidden (another tab, minimised, the TV app in the background). Clicking elsewhere on the page does not pause | A page loses "focus" too easily |
+| 6 | `Settings.dat` and `Languages\lang.cfg` beside the executable; settings written at exit and after a name entry | The same two files, with the same bytes, in the browser's storage; settings also written whenever the page is hidden | A page has no "exit" it can rely on. A `Settings.dat` of the Windows game is read as it is (best scores, times, keys) |
+| 7 | EXIT GAME closes the window | A black screen, "Press a key to play again"; the TV app closes | A page cannot close itself |
+| 8 | Joysticks (DirectInput): the X and Y axes with a dead zone of 0.5 %, buttons 0 and 1 turn, button 2 is Esc, and the **last** button of the device also acts as Enter in menus | Gamepads (standard layout): d-pad or left stick (a stick counts from half way), A / X / LB turn anticlockwise and B / Y / RB clockwise (A6; without it A / X / RB clockwise and B / Y / LB anticlockwise), Start or Select is Esc. No "last button" | Analogue sticks never rest at exactly zero; a pad with ten buttons would otherwise send Enter from an arbitrary one. Gamepads can also be plugged in at any time (the original only saw those present at start-up) |
+| 9 | In menus and dialogs the joystick is looked at ten times a second, and whatever is held then counts as a key press: a quick press can be missed, a button held a moment too long is taken several times (it runs through several screens, or closes the pause menu it has just opened) | A press of a gamepad button counts exactly once, and is never missed; up and down still repeat while held | With a TV remote the original's way made the menus unreliable (found with the TV test: a short OK was lost, a short "down" counted twice). Play is not affected: there the game reads the joystick every frame, as the original |
+| 9b | Two joysticks: the first plays the right field ("PLAYER 2"), the second the left ("PLAYER 1") | The first gamepad plays the left field (PLAYER 1), the second the right (PLAYER 2). On a TV the remote shares the first gamepad's field when one person plays; in a two-player game it plays the field no gamepad has, so with one gamepad the gamepad is PLAYER 1 and the remote PLAYER 2 | Oddity 16, inverted on Erwin's request (23 November 2026). A remote and one gamepad are enough for two players. This is in the page's gamepad layer (`src/platform/gamepads.ts`), not a switch, and the same in the 2008 mode (Erwin, 24 November 2026) |
+| 10 | No touch input | On-screen buttons on phones and tablets: four directions, the two turn buttons, OK and ESC | |
+| 11 | F12 shows the frame rate | The same; in a desktop browser F12 also opens the browser's developer tools | The browser's own key cannot be taken away |
+| 12 | A 2-player game can crash (see 4.1) | Does not | |
+| 13 | On Windows XP the sound was limited to 8 kHz by the format the game asked for (16 kHz mixing); on later Windows it is not | Not limited | Later Windows is how the game sounds today |
+| 14 | A second copy of the game cannot be started | Any number of pages | |
+
+Difference 2, the same frame twice (left: the original as Windows 11 draws it; right: Capsule Reloaded, and
+the original on the Windows of its time):
+
+![The bug counters with and without black boxes around the sprites](img/colour-keys.png)
+
+Apart from these, the corrections of section 2 and the additions of section 3, nothing is changed: the menus,
+the layout, scoring and speeds are the original's.
+
+## 2. The original's oddities, and what Capsule Reloaded does with each
+
+All of these were found in the executable or seen in the original. Erwin reviewed them on 23 and
+24 November 2026. In the column "Capsule Reloaded":
+
+- **Corrected**: the switch is on in Reloaded; the list at the top says which ones the 2008 mode has.
+- **Kept**: the original's way stays. Where a switch exists, it is off.
+
+Pictures of each one, before and after, were made with `node tools/dev/shots.ts` (the script names and frame
+numbers are in the review notes).
+
+### In play
+
+| # | The original | Capsule Reloaded | Switch |
+|---|---|---|---|
+| 1 | **Loose capsule parts fall in jerks**: a part moves 17.5 pixels, then stands still for a frame | **Corrected.** A part moves 8.75 pixels on every frame: the same speed (525 pixels a second), smoothly. It lands on the same frame as in the original or one frame later; the next capsule comes on the 4th frame after the last landing, as before | `smoothFall` |
+| 1b | **Loose parts on each other fall one after the other**: a part waits in its cell until the one under it has landed, so a stack comes down one part at a time | **Kept** (Erwin, 25 November 2026: falling together "changes the feel too much"). Implemented and off in both modes: parts on each other fall together, from the same frame, each to the row it lands in today; a flat pair rests on the higher of its columns; a half popped while it falls lets go of its partner. `?fixes=reloaded,fallTogether` to try it | `fallTogether` |
+| 2 | **A capsule can lock in mid-air** after a sideways slide is pushed back by an obstacle, because it keeps the landing height of the column it was sliding into; its parts then drop. The same cause can make it sink into the part below it and, if no key is pressed, lock one row lower in that part's cell, which then vanishes without popping (a bug there would make the level impossible to finish) | **Corrected.** The landing height is computed again after the push-back | `slideLanding` |
+| 3 | **A landed Bomber or Flasher stays alive, unseen**, when the next capsule is delayed: it lands again on every frame (the drop sound restarts each frame) and a Flasher keeps popping parts that come under it | **Corrected.** It is over when its pop animation ends; a bomb already falling still lands | `specialsEnd` |
+| 4 | **Bugs removed while a Bomber, Flasher or teasing capsule is the current capsule score nothing** and cancel a combo | **Corrected.** Such a bug scores 50 and does not cancel a combo; it does not count towards a combo either, so a special still cannot earn another | `specialKillsScore` |
+| 5 | **Level 1 can speed up to speed 9; levels 2 and 3 only to 3.** At the top speed the speed-up sound still plays, and a new countdown with its tick starts although the speed cannot rise | **Corrected.** Level 1 stops at speed 3, as levels 2 and 3. At the top speed the countdown is hidden with its words NEXT SPEED and SECONDS (two players: its TIME line), and silent | `speedLimit` |
+| 6 | **The tick sound keeps looping** under LEVEL COMPLETE, GAME OVER and during pause when the countdown is under 10 seconds; in a time challenge the warning tick goes on during pause | **Corrected.** Silent while the field is not in play; it comes back with play | `tickStops` |
+| 7 | **The time-challenge clock runs about 4 % slow**: it counts 16 ms for each 16.67 ms frame (25 seconds of play show 24.00), and would run differently at another frame rate | **Corrected.** The clock counts the exact time of each frame. Best times recorded by the Windows game were measured with the slow clock, so they are about 4 % harder to beat | `exactClock` |
+| 8 | **A rotation key held across a landing** does nothing for the next capsule (one press is one quarter turn, there is no auto-repeat), which avoids unwanted turns. But a key let go and pressed again while the next capsule is awaited is ignored too: the game does not look at the keys in that wait | **Corrected.** A key held across a landing still does nothing; one let go and pressed again while the next capsule is awaited turns it as soon as it appears | `rotationKeys` |
+| 9 | **Sideways movement has no key repeat delay**: a press of up to 5 frames (83 ms) moves one column, 6 to 10 frames two; held, 12 columns a second. A second press during a slide is lost if the key is let go before the slide ends. In the original it also depends on the frame rate (at most 11 pixels a frame) | **Kept**, in both modes. The correction (a press moves one column, a key held 0.2 s slides on) was tried by Erwin on 25 November 2026 and felt worse than the original: the first move looks late, then the capsule pauses | `slideRepeat` (off) |
+| 10 | **Particles are off centre**: they leave 12 pixels from the left of what pops (8 with one player), so with one player 4 pixels left of a part's middle, and a bomb's (14 pixels wide) 1 pixel right of its middle with one player, 5 with two | **Corrected.** The particles of a pop leave from the middle of what pops, a bomb's from the bomb's middle, with one player and with two | `particlesCentred` |
+| 11 | **Music does not loop**: it plays once, then starts again at a random moment (one chance in 3501 per frame: about a minute on average, also before its first start). The same draw is part of the game's random numbers | **Kept.** It looks intended: the music is started without looping where the tick is started looping, and the restart is a deliberate random test. Only the average pause depended on the frame rate of the time (58 s at 60 frames a second, 41 s at 85); Capsule Reloaded always runs sixty | |
+| 12 | **The default volume is quiet** (-30 dB); positions 80 to 100 of the volume slider are all full volume; position 0 switches the sound system off. Position p is p - 80 dB below 80: 40 is -40 dB, 74 is half volume | **Corrected, also in the 2008 mode.** The sliders follow an even curve, 15 dB quieter for each halving of the position: 100 is full volume, 50 (the default) is -15 dB, as loud as the original's 65 (Erwin, 24 November 2026), 25 is -30 dB, 0 still switches the sound off. In the 2008 mode too: the original's loudness cannot be compared anyway, its sound went through other sound systems | `volumeCurve` |
+
+### Two players
+
+| # | The original | Capsule Reloaded | Switch |
+|---|---|---|---|
+| 13 | **More teasing capsules can arrive than were earned**: the sender's live combo is copied to the receiver on every frame, so the receiver gets one more for every capsule it brings in while the sender's combo stands. And a reward capsule the receiver had earned is lost when a teasing capsule is due. A bug in the code, not a race: the same play always gives the same result | **Corrected.** Combo - 2 teasing capsules are sent once; a reward earned meanwhile is kept and comes after them | `teasingOnce` |
+| 14 | **Enter pressed at once on GET READY with different levels** leaves invisible, uncounted bugs in the left field: play starts when the right field has shown its bugs | **Corrected, also in the 2008 mode.** Play starts when both fields have shown their bugs (at most 133 frames later, with levels 1 and 20) | `bothFieldsReady` |
+| 15 | **When both fields end within a frame, the order of the code decides** (the right field is looked at first): both full in the same frame, the left player wins; the left one frame earlier, the right player wins although both topped out | **Corrected, also in the 2008 mode.** When a field ends, the other plays on for up to 6 frames (0.1 s). A field without bugs claims the round, a full field gives it to the other player; the same player named twice wins, otherwise the round is a **draw**: the panel says so (in the seven languages), nobody scores, and the round is played again at the same levels | `drawnRounds` |
+| 16 | **The first gamepad plays the right field** ("PLAYER 2"), the second the left | **Inverted**: the first gamepad plays the left field (PLAYER 1). See section 1, row 9b | page (`gamepads.ts`) |
+| 17 | **Choosing 2 PLAYERS keeps the mode of the last one-player game** in the settings | **Not an oddity**: listed by mistake. The specification first said that a two-player result went into the table of the remembered mode; the code shows it does not: a two-player game skips the mode screen, always plays NORMAL and enters no table. The remembered mode only preselects the last one-player choice. (The roadmap keeps a mode per player count for when several players get modes) | |
+
+### Menus and text
+
+| # | The original | Capsule Reloaded | Switch |
+|---|---|---|---|
+| 18 | **A name of 25 characters blanks the name of the row below it** in the table | **Corrected.** A name has at most 24 characters | `nameLimit` |
+| 19 | **In a first run the language list comes back after every game**, and Esc from it leads into SETTINGS | **Corrected.** The list shows once, at the very first start; Esc leaves it to the main menu. The page keeps the chosen language and the settings in the browser's storage, so they are there when it is opened again (`tests/e2e/persist.spec.ts`); with `browserLanguage` (section 3) a browser in one of the seven languages skips the list | `languageOnce` |
+| 20 | **Controls screen**: a key capture cancelled with Enter leaves "???" or a blank; a key already held is bound at once; numpad Enter binds itself; with several keys down the highest scan code wins; three keys have wrong names and the key left of Z shows "Unknown key." | **Corrected.** Only a fresh press counts, one key is taken, neither Enter key can be bound, a cancel repaints, Esc ends the capture; the names are right | `keyCapture` |
+| 21 | **Centred texts sit slightly left of centre** (text measuring counts the last letter twice) | **Corrected.** What is seen of a text is centred, in the menus, the panels and the game's labels. Panel sizes do not change | `centredTexts` |
+| 22 | **On the two-player level screen the slider that is not selected stays frozen** up to 10 pixels off its line | **Corrected.** It goes back to its line | `sliderRests` |
+| 23 | **Enter and Esc act while a panel opens or closes**, and a keyboard's auto-repeat counts: a held Enter runs through the screens and starts a game (0.4 to 0.8 s), a held Esc runs back to the main menu, and in play opens and closes the pause menu in turn. Gamepads and the TV remote are not affected (a press counts once there) | **Corrected.** A held Enter or Esc acts once, and again after the key is let go | `onePressPerKey` |
+| 24 | **Left or Right during the fade into the game still changes the start level**; Up and Down, Enter and Esc also still act there | **Corrected.** Once Enter is pressed, a slider keeps the value it shows, and the menu ignores keys until the game starts | `levelLatched` |
+| 25 | **The volume preview affects only two sounds**: music that is playing keeps the old volume until Enter | **Corrected.** Every sound follows the slider (with the music slider of section 3: each slider its own sounds; moving the music slider starts the menu music); Esc puts them all back | `volumePreview` |
+| 26 | **The text cursor never blinks** | **Kept.** By design: the blink counter serves the letter-picker modes, which the menus do not use | `cursorBlinks` (off) |
+| 27 | **Esc on name entry leaves "NAMELESS"**; options, keys and scores are saved only at exit or after a name entry | **Kept.** Esc means "no name". The page also saves whenever it is hidden or closed | `savesAtOnce` (off) |
+| 28 | **After a game the menu's background is the last level's picture** | **Kept.** No downside found: the menus stay readable on all four pictures | |
+| 29 | **The ending**, after level 25 of a one-player game: stars rushing towards a point that circles the screen, the logo, 30 big bugs chasing the point and popping, without end; after 30 seconds a panel CONGRATULATIONS! YOU ARE A WINNER!. Enter or Esc brings the panel up at once; pressed again, it leads to the menu (the name entry if the score makes the table). A joystick is not listened to before the panel is up | **Kept**, and a gamepad's A or B, and the TV remote's OK or Back, act as Enter and Esc from the start (the same in the interlude after level 20) | `endingPad` |
+| 30 | **The font**: the last pixel row of every letter is never drawn (Q, V, e, p, v, w, `\` and `_` lose pixels), and `"` is drawn as a single stroke. Not intended: two mistakes in the engine's measuring of the font picture, which has the pixels | **Corrected.** Whole letters, and both strokes of `"` | `fullGlyphs` |
+
+### Not visible
+
+The specification of the original lists about a hundred more suspected bugs of the original:
+uninitialised values, off-by-one bounds, dead code. Nearly all of them cannot be noticed by a player or cannot
+happen in Capsule Reloaded. Worth knowing here:
+
+- The game's **cheat keys exist but nothing can switch them on** (the tests switch the flag on to reach late
+  levels).
+- Some texts of the language files are never used ("SEND BEST SCORES", "THEMES"): the menu has no such
+  screens. "MUSIC VOLUME" was one of them; the music slider of section 3 uses it.
+- Two can be noticed and are **kept** as in the original (Erwin, 24 November 2026): parts still popping or
+  falling count in a line of four, at the cell they left (with `fallTogether`, off in both modes, such a part
+  can pop on its way down), and the countdown waits at 0.00 while a special capsule is in play.
+
+## 3. Added in Capsule Reloaded
+
+Things the original does not have. They are switches too, on in Reloaded; the 2008 mode has all of them but
+the mouse and the title.
+
+| # | Capsule Reloaded | Why | Switch |
+|---|---|---|---|
+| A1 | **A music volume slider**: SETTINGS, SOUNDS has MUSIC VOLUME under SOUND VOLUME, which then sets every other sound. At 0 there is no music; both at 0 switch the sound off. The value is kept in `Settings.dat` at bytes the original never reads (0x17F0), so the file still works with the Windows game; a file without it gives the music the sound volume | The original has one slider for everything. The text "MUSIC VOLUME" was already in every language file | `musicVolume` |
+| A2 | **The browser's language**: a first start in a browser (or on a TV) set to one of the seven languages starts in that language, at the main menu. The language list comes first only for other languages; a language chosen before wins | The original asks every first run, in English | `browserLanguage` |
+| A3 | **The mouse in the menus**, the game's dialogs and the scenes: a cursor in the game's style (a yellow arrow in the colours of the panels' borders, in game pixels) shows where it acts; pointing at an item selects it (with the move sound), a click chooses it, the lines at the bottom of a panel can be clicked, the right button is Esc, the wheel moves the selection or the active slider, a slider follows the mouse while its button is held. During play the mouse does nothing. The cursor hides during play, 3 seconds after the mouse last moved, when a key or a gamepad button is pressed, on touch screens, and in the TV app without a mouse. A double click on a panel is two clicks, not a switch to full screen | The original ignores the mouse and the page hid its pointer over the game, which is disorienting in the menus (Erwin, 24 November 2026) | `mouseMenus` |
+| A4 | **The translations corrected**, also in the 2008 mode. The Spanish and Italian texts of 2008 were machine translations ("¡CONSIGA LISTO!" and "OTTENGA ASPETTANO!" for GET READY!, "CUENTA", a bill, for SCORE); German, Swedish and French had wrong words, grammar and spelling ("IHR ZEIT", "COMMENCEr", "BOGUES" for the bugs), words left out ("ZURÜ" for EXIT GAME), and exits "to Windows". Three texts crossed the border of their box (the French BEST SCORE and NEXT SPEED, the Italian NEXT SPEED), and the Italian DROP ran under its key name. French and Spanish ROUND n COMPLETE agree with their feminine word for round. Finnish (Jani Immonen's) and English are as they were | Wrong words are not part of the original's look and feel. Each correction is listed with the text it replaces in [`src/game/translations.ts`](../src/game/translations.ts); the language files stay the original's | `translations` |
+| A5 | **The title**: the first picture says RELOADED EDITION and 1998-2026 under the logo, where the original's says 10th ANNIVERSARY EDITION and 1998-2008; ABOUT says RELOADED EDITION. The new lines are made of the picture's own letters (its L is the E without the upper bars, its 6 the 9 upside down), so they look as the original's did. The 2008 mode shows the original's title | Erwin, 25 November 2026 | `reloadedTitle` |
+| A6 | **Boom Buds' default controls**, also in the 2008 mode. Alone, or on the right field with two players: the arrows, with <kbd>,</kbd> to turn anticlockwise and <kbd>.</kbd> clockwise, the left key to the left (the original: Right Ctrl and Space). On the left field: <kbd>S</kbd> <kbd>F</kbd> <kbd>D</kbd>, with <kbd>A</kbd> anticlockwise and <kbd>Q</kbd> clockwise (the original: X, V, C, Q and W). A gamepad's A (and X, and the left bumper), and the TV remote's OK, turn anticlockwise; B (and Y, and the right bumper) clockwise (the original: buttons 0 and 1 the other way round). The keys are places on the keyboard, as the original's scan codes were: the same keys on an AZERTY or QWERTZ keyboard. Keys a player has set stay: a `Settings.dat` with the original's ten keys gets the new ones once (marked at 0x17F8, bytes the original never reads) | Erwin, 25 November 2026: "use the same default buttons as boom buds (rotate left = bomb, rotate right = special)", then "on my keyboard to be clear, , should turn left, and . turn right". Boom Buds' keys there are the arrows with , and ., and A and Q; on a gamepad A is the bomb and B the special. In both modes because they keep their keys in one `Settings.dat` | `boomBudsControls` |
+| A7 | **The keys' names as the keyboard prints them**, also in the 2008 mode: the controls screen shows <kbd>;</kbd> and <kbd>A</kbd> on a French keyboard where a US one shows <kbd>,</kbd> and <kbd>Q</kbd>, for the same key. The page learns what each key prints from the browser's keyboard map (Chrome, Edge) and from every key pressed alone (any browser, kept for the next visit). A character the game's font does not have is shown by one that looks like it (<kbd>²</kbd> as 2); keys that print no character (arrows, Space, Ctrl) and keys the page knows nothing of keep the game's names. The original names every key as on a US keyboard | Erwin, 25 November 2026: "Obviously people need to see the current key matching their keyboard." | `keyboardNames` |
+
+## 4. What the original does that Capsule Reloaded does not
+
+1. **The two-player crash.** With two players the three big bugs beside a one-player field do not exist, but
+   the code that makes one of them laugh at random moments still runs on their uninitialised memory. Depending
+   on what that memory held, the original dies with an access violation: under the reference rig, four of five
+   runs of one long two-player script ended that way at the same frame. Capsule Reloaded does nothing at that
+   point, which is what the surviving run of the original does; the random numbers the original draws there
+   are drawn.
+2. **A falling part that is popped while its partner has moved** looks its partner up by pixel position and
+   can keep a pointer to freed memory (undefined behaviour in the original). No script ran into it; Capsule
+   Reloaded looks the partner up the same way and simply finds none.
+
+## 5. Still to decide
+
+Nothing at the moment. (9 was decided on 25 November 2026: the original's sideways keys in both modes.)

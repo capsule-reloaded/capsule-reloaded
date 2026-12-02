@@ -1,0 +1,19 @@
+{"name":"game-time-b","seed":54,"settings":"tools/ref/settings/game-besttime.dat","hookedKeys":true,"about":"Time challenge, level 1, with a best time of 20 seconds: the warning tick from 10 seconds on, the laugh when the best time is passed; level completed by cheat key at 27 seconds, Esc.","enterGame":{"frame":413,"players":1,"mode":1,"startLevel":1,"p1Level":1,"p2Level":1,"roundsToWin":3},
+  "steps": [
+    ["wait",215], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","DOWN"], ["wait",15],
+    ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",35], ["peek","result",["app",7400],8],
+    ["peek","startLevel",["app",7644],1], ["peek","run",["app",13900,3672],8], ["cheats",1], ["wait",10],
+    ["tap","RETURN"], ["wait",9], ["state","SPACE",1], ["wait",1], ["state","SPACE",0], ["wait",1],
+    ["state","SPACE",1], ["wait",1], ["state","LEFT",1], ["state","SPACE",0], ["wait",1], ["state","LEFT",0],
+    ["wait",4], ["state","LEFT",1], ["wait",1], ["state","LEFT",0], ["wait",4], ["state","LEFT",1], ["wait",1],
+    ["state","LEFT",0], ["wait",4], ["state","LEFT",1], ["wait",1], ["state","LEFT",0], ["wait",4],
+    ["state","LEFT",1], ["wait",1], ["state","LEFT",0], ["wait",4], ["state","LEFT",1], ["wait",1],
+    ["state","LEFT",0], ["wait",359], ["state","SPACE",1], ["wait",1], ["state","SPACE",0], ["wait",1],
+    ["state","SPACE",1], ["wait",1], ["state","LEFT",1], ["state","SPACE",0], ["wait",1], ["state","LEFT",0],
+    ["wait",452], ["state","LEFT",1], ["wait",1], ["state","LEFT",0], ["wait",4], ["state","LEFT",1], ["wait",1],
+    ["state","LEFT",0], ["wait",4], ["state","LEFT",1], ["wait",1], ["state","LEFT",0], ["wait",4],
+    ["state","LEFT",1], ["wait",1], ["state","LEFT",0], ["wait",4], ["state","LEFT",1], ["wait",1],
+    ["state","LEFT",0], ["wait",483], ["state","RIGHT",1], ["wait",1], ["state","RIGHT",0], ["wait",4],
+    ["state","RIGHT",1], ["wait",1], ["state","RIGHT",0], ["wait",296], ["shot","play"], ["tap","1"], ["wait",40],
+    ["cheats",0], ["shot","done"], ["wait",30], ["tap","ESCAPE"], ["wait",3], ["every",4,"leave",6], ["wait",2]
+  ] }

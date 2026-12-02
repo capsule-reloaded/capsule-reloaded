@@ -1,0 +1,9 @@
+{ "name": "game-l1-start", "seed": 1, "settings": "fresh", "hookedKeys": true,
+  "about": "One player, NORMAL, level 1: the level set-up, the bugs appearing behind GET READY, Enter, the first capsule falling untouched until it locks, the next ones piling up.",
+  "enterGame": { "frame": 888, "players": 1, "mode": 0, "startLevel": 1, "p1Level": 1, "p2Level": 1, "roundsToWin": 3 },
+  "steps": [
+    ["wait", 400], ["tap", "RETURN"], ["wait", 200], ["tap", "RETURN"], ["wait", 120], ["tap", "RETURN"],
+    ["wait", 60], ["tap", "RETURN"], ["wait", 60], ["tap", "RETURN"],
+    ["wait", 28], ["every", 1, "in", 34], ["wait", 20], ["shot", "ready"],
+    ["tap", "RETURN"], ["every", 1, "go", 30], ["every", 20, "fall", 30], ["every", 1, "lock", 30], ["every", 50, "pile", 40]
+  ] }

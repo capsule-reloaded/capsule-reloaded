@@ -1,0 +1,9 @@
+{ "name": "menu-name-esc", "seed": 35, "settings": "tools/ref/settings/menu-default.dat", "hookedKeys": true,
+  "enterState": { "frame": 781, "state": 1, "randSinceSeed": 1933, "randCalls": 2182, "pendingScore": 800, "pendingLevel": 1, "settings": { "mode": 1 }, "particleNext": 150 },
+  "about": "Name entry left with Esc after typing: the row keeps NAMELESS (in the table of best times afterwards).",
+  "steps": [
+    ["peek", "particleNext", ["app", 7304], 4],
+    ["wait",215], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",100], ["tap","RETURN"], ["wait",65], ["cheats",1], ["tap","1"], ["wait",1], ["cheats",0], ["wait",200], ["shot","done"], ["tap","RETURN"], ["every",1,"out",40], ["wait",20], ["shot","entry"],
+    ["text","gone"], ["wait",4], ["shot","typed"], ["tap","ESCAPE"], ["every",1,"cancel",30], ["wait",20], ["shot","main"],
+    ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["shot","level-1"], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45], ["shot","end"]
+  ] }

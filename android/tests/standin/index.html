@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capsule stand-in</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="800" height="600"></canvas>
+<script>
+// A stand-in for the game, to try the Android TV app without it (android/TESTING.md): an 800 x 600 picture
+// scaled to fit, the last key the page received and what navigator.getGamepads() says. It plays no sound.
+// It keeps the game's side of the contract with android/tv/tv.js: window.__capsule.backMeans() and
+// window.__capsule.app.audio.unlock().
+(function () {
+  'use strict';
+  const canvas = document.getElementById('screen');
+  const ctx = canvas.getContext('2d');
+  /** what the tests read (and set: backMeans) */
+  const standin = { backMeans: 'back', unlocks: 0, frames: 0, lastKey: null, keys: [], presses: [] };
+  window.__capsule = {
+    standin,
+    backMeans: () => standin.backMeans,
+    app: { audio: { unlock() { standin.unlocks++; } } },
+  };
+
+  function fit() {
+    const scale = Math.min(innerWidth / canvas.width, innerHeight / canvas.height);
+    canvas.style.width = Math.floor(canvas.width * scale) + 'px';
+    canvas.style.height = Math.floor(canvas.height * scale) + 'px';
+  }
+  addEventListener('resize', fit);
+  fit();
+
+  for (const type of ['keydown', 'keyup']) {
+    addEventListener(type, (e) => {
+      standin.lastKey = { type, key: e.key, code: e.code, keyCode: e.keyCode, repeat: e.repeat };
+      if (standin.keys.push(standin.lastKey) > 1000) standin.keys.shift();
+      e.preventDefault();
+    });
+  }
+
+  const NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right', 'Home'];
+  const held = new Map();
+  function pads() {
+    const list = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+    for (const p of list) {
+      p.buttons.forEach((b, i) => {
+        const k = p.index + ':' + i;
+        if (b.pressed && !held.get(k)) {
+          if (standin.presses.push({ pad: p.id, button: i, name: NAMES[i] || String(i), frame: standin.frames }) > 1000) standin.presses.shift();
+        }
+        held.set(k, b.pressed);
+      });
+    }
+    return list;
+  }
+
+  function draw() {
+    standin.frames++;
+    const list = pads();
+    ctx.fillStyle = '#10141c';
+    ctx.fillRect(0, 0, 800, 600);
+    ctx.strokeStyle = '#e02020';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 796, 596);
+    ctx.fillStyle = '#e02020';
+    ctx.font = 'bold 34px monospace';
+    ctx.textBaseline = 'top';
+    ctx.fillText('CAPSULE', 24, 20);
+    ctx.fillStyle = '#c8d0dc';
+    ctx.font = '18px monospace';
+    ctx.fillText('Android TV stand-in page (800 x 600)', 200, 30);
+    const lines = [];
+    lines.push(`frame ${standin.frames}   window ${innerWidth} x ${innerHeight} @ ${devicePixelRatio}`);
+    lines.push(`AndroidHost: ${window.AndroidHost ? 'yes' : 'no'}   tv.js: ${window.CapsuleAndroid ? 'yes' : 'no'}   Back means: ${standin.backMeans}   audio unlocks: ${standin.unlocks}`);
+    const k = standin.lastKey;
+    lines.push('');
+    lines.push('Last key event: ' + (k ? `${k.type} key=${JSON.stringify(k.key)} code=${k.code} keyCode=${k.keyCode}${k.repeat ? ' (repeat)' : ''}` : 'none yet'));
+    lines.push('');
+    lines.push(`navigator.getGamepads(): ${list.length} gamepad${list.length === 1 ? '' : 's'}`);
+    for (const p of list) {
+      const down = p.buttons.map((b, i) => (b.pressed ? NAMES[i] || i : null)).filter((x) => x !== null);
+      lines.push(` [${p.index}] ${p.id} (${p.mapping})`);
+      lines.push(`     buttons: ${down.length ? down.join(' ') : '-'}   axes: ${p.axes.map((a) => a.toFixed(2)).join(' ')}`);
+    }
+    lines.push('');
+    lines.push('Last presses: ' + (standin.presses.slice(-6).map((p) => `${p.name} (${p.pad})`).join(', ') || 'none yet'));
+    ctx.fillStyle = '#e8ecf2';
+    ctx.font = '16px monospace';
+    lines.forEach((line, i) => ctx.fillText(line, 24, 84 + i * 22));
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

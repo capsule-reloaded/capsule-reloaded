@@ -1,0 +1,9 @@
+{"name":"game-time-c","seed":55,"settings":"tools/ref/settings/game-besttime.dat","hookedKeys":true,"about":"Time challenge, level 2, with a best time of 8 seconds (under ten: no warning tick): only \"down\" until the game is over: the hand-over of nothing.","enterGame":{"frame":430,"players":1,"mode":1,"startLevel":2,"p1Level":1,"p2Level":1,"roundsToWin":3},
+  "steps": [
+    ["wait",215], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","DOWN"], ["wait",15],
+    ["tap","RETURN"], ["wait",45], ["down","RIGHT"], ["wait",9], ["up","RIGHT"], ["wait",8], ["tap","RETURN"],
+    ["wait",35], ["peek","result",["app",7400],8], ["peek","startLevel",["app",7644],1],
+    ["peek","run",["app",13900,3672],8], ["wait",32], ["tap","RETURN"], ["wait",15], ["state","DOWN",1],
+    ["wait",309], ["state","DOWN",0], ["wait",50], ["shot","over-841"], ["tap","ESCAPE"], ["wait",25],
+    ["shot","left-869"], ["wait",3]
+  ] }

@@ -1,0 +1,7 @@
+{ "name": "menu-silent", "seed": 19, "settings": "tools/ref/settings/menu-silent.dat", "hookedKeys": true,
+  "about": "Volume 0 in Settings.dat: the sound system is off until the SOUND VOLUME screen starts it; the slider from 0 up, Enter, the menu with sound; then down to 0 again and Enter (sound off), and Esc from the volume screen after it was started once more.",
+  "steps": [
+    ["wait",215], ["shot","main"], ["tap","DOWN"], ["wait",8], ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["shot","settings"], ["tap","RETURN"], ["wait",45], ["shot","volume-0"], ["down","RIGHT"], ["wait",60], ["up","RIGHT"], ["wait",5], ["shot","volume-up"], ["tap","RETURN"], ["wait",45],
+    ["tap","DOWN"], ["wait",8], ["tap","UP"], ["wait",8], ["tap","RETURN"], ["wait",45], ["shot","volume-again"], ["down","LEFT"], ["wait",70], ["up","LEFT"], ["wait",5], ["shot","volume-down"], ["tap","RETURN"], ["wait",45], ["tap","DOWN"], ["wait",8], ["tap","UP"], ["wait",8],
+    ["tap","RETURN"], ["wait",45], ["shot","volume-third"], ["tap","ESCAPE"], ["wait",45], ["tap","DOWN"], ["wait",8], ["tap","ESCAPE"], ["wait",45], ["tap","DOWN"], ["wait",8], ["wait",30], ["shot","end"]
+  ] }

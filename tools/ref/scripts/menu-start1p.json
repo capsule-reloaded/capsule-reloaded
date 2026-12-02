@@ -1,0 +1,21 @@
+{ "name": "menu-start1p", "seed": 2, "settings": "fresh", "hookedKeys": true,
+  "about": "START GAME, 1 PLAYER, TIME CHALLENGE, the level slider to both ends, back with Esc through the three screens, then again NORMAL and Enter: the hand-over to the game: the fade out, up to the frame before the game state is created (frame 1305). The settings bytes +0x0c..0x17 are stored with every shot.",
+  "steps": [
+    ["peek", "settings", ["app", 7644], 12],
+    ["wait", 215], ["tap", "RETURN"], ["wait", 45], ["shot", "main"],
+    ["tap", "RETURN"], ["every", 2, "to-players", 22], ["shot", "players"],
+    ["tap", "DOWN"], ["wait", 15], ["tap", "UP"], ["wait", 15], ["tap", "UP"], ["wait", 15], ["tap", "DOWN"], ["wait", 15],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "mode"], ["tap", "DOWN"], ["wait", 15], ["shot", "mode-1"],
+    ["tap", "RETURN"], ["every", 2, "to-level", 22], ["shot", "level"],
+    ["tap", "UP"], ["wait", 5], ["tap", "DOWN"], ["wait", 20], ["shot", "level-updown"],
+    ["down", "RIGHT"], ["every", 10, "level-right", 14], ["up", "RIGHT"], ["wait", 20], ["shot", "level-max"],
+    ["down", "LEFT"], ["every", 10, "level-left", 14], ["up", "LEFT"], ["wait", 20], ["shot", "level-min"],
+    ["down", "RIGHT"], ["wait", 37], ["up", "RIGHT"], ["wait", 5], ["down", "LEFT"], ["down", "RIGHT"], ["wait", 10], ["shot", "level-both"],
+    ["up", "LEFT"], ["up", "RIGHT"], ["wait", 30], ["shot", "level-mid"],
+    ["tap", "ESCAPE"], ["wait", 45], ["shot", "mode-back"], ["tap", "ESCAPE"], ["wait", 45], ["shot", "players-back"],
+    ["tap", "ESCAPE"], ["wait", 45], ["shot", "main-back"],
+    ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"], ["wait", 45], ["tap", "UP"], ["wait", 20], ["shot", "mode-0"],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "level-again"],
+    ["down", "RIGHT"], ["wait", 20], ["up", "RIGHT"], ["wait", 10],
+    ["tap", "RETURN"], ["every", 1, "start", 30], ["shot", "end"]
+  ] }

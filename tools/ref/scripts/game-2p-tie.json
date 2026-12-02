@@ -1,0 +1,23 @@
+{"name":"game-2p-tie","seed":45,"settings":"fresh","hookedKeys":true,"about":"Two players, both level 1, both only drop (each from a chosen frame of every capsule on): both fields top out at the same moment, the left one a frame earlier: the right player wins the match although his capsule also came to rest above the field.","enterGame":{"frame":504,"players":2,"mode":0,"startLevel":1,"p1Level":1,"p2Level":1,"roundsToWin":1},
+  "steps": [
+    ["wait",215], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","DOWN"], ["wait",15],
+    ["tap","RETURN"], ["wait",45], ["down","LEFT"], ["wait",35], ["up","LEFT"], ["wait",8], ["tap","RETURN"],
+    ["wait",45], ["tap","RETURN"], ["wait",35], ["peek","result",["app",7400],8],
+    ["peek","startLevel",["app",7644],1], ["peek","run",["app",13900,3672],8], ["wait",10], ["tap","RETURN"],
+    ["wait",13], ["state","DOWN",1], ["wait",1], ["state","C",1], ["wait",82], ["state","DOWN",0], ["wait",1],
+    ["state","C",0], ["wait",3], ["state","DOWN",1], ["wait",2], ["state","C",1], ["wait",69], ["state","DOWN",0],
+    ["wait",1], ["state","C",0], ["wait",3], ["state","DOWN",1], ["wait",2], ["state","C",1], ["wait",60],
+    ["state","DOWN",0], ["wait",2], ["state","C",0], ["wait",2], ["state","DOWN",1], ["wait",3], ["state","C",1],
+    ["wait",55], ["state","DOWN",0], ["wait",3], ["state","C",0], ["wait",1], ["state","DOWN",1], ["wait",4],
+    ["state","C",1], ["wait",50], ["state","DOWN",0], ["wait",4], ["state","DOWN",1], ["state","C",0], ["wait",5],
+    ["state","C",1], ["wait",41], ["state","DOWN",0], ["wait",4], ["state","DOWN",1], ["wait",1], ["state","C",0],
+    ["wait",5], ["state","C",1], ["wait",32], ["state","DOWN",0], ["wait",4], ["state","DOWN",1], ["wait",2],
+    ["state","C",0], ["wait",5], ["state","C",1], ["wait",27], ["state","DOWN",0], ["wait",4], ["state","DOWN",1],
+    ["wait",2], ["state","C",0], ["wait",5], ["state","C",1], ["wait",22], ["state","DOWN",0], ["wait",4],
+    ["state","DOWN",1], ["wait",3], ["state","C",0], ["wait",5], ["state","C",1], ["wait",13], ["state","DOWN",0],
+    ["wait",4], ["state","DOWN",1], ["wait",4], ["state","C",0], ["wait",5], ["state","C",1], ["wait",8],
+    ["state","DOWN",0], ["wait",4], ["state","DOWN",1], ["wait",1], ["state","C",0], ["wait",5], ["state","C",1],
+    ["wait",7], ["state","DOWN",0], ["wait",2], ["state","C",0], ["wait",2], ["state","DOWN",1], ["wait",3],
+    ["state","C",1], ["wait",5], ["state","C",0], ["wait",1], ["state","DOWN",0], ["every",1,"tie",8], ["wait",60],
+    ["shot","over"], ["tap","RETURN"], ["wait",3], ["every",4,"leave",6], ["wait",2]
+  ] }

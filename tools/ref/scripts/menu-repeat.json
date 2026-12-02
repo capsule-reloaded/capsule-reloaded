@@ -1,0 +1,7 @@
+{ "name": "menu-repeat", "seed": 23, "settings": "tools/ref/settings/menu-default.dat", "hookedKeys": true,
+  "about": "Held keys (the key-down messages Windows repeats): Enter held on the main menu for 20 frames runs through three screens to the level slider (one more frame would start the game); Esc held for 40 frames runs all the way back; Down held on the main menu.",
+  "steps": [
+    ["wait",215], ["shot","main"], ["repeat","RETURN",20], ["every",2,"enter",30], ["shot","after-enter"],
+    ["repeat","ESCAPE",40], ["every",2,"esc",30], ["shot","after-esc"], ["repeat","DOWN",23], ["wait",30], ["shot","after-down"],
+    ["repeat","RETURN",2], ["wait",45], ["repeat","UP",3], ["repeat","RETURN",3], ["wait",60], ["shot","end"]
+  ] }

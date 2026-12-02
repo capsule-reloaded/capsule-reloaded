@@ -1,0 +1,38 @@
+import dataHashes from 'virtual:capsule-data';
+import { watchForUpdates } from './app/update.ts';
+import { loadAssets, Shell } from './platform/shell.ts';
+
+const BASE = import.meta.env.BASE_URL + 'data/';
+
+/** URL of a data file; production builds add the file's content hash (tools/build/versioning.ts). */
+function dataUrl(path: string): string {
+  const v = dataHashes[path];
+  return v ? `${BASE}${path}?v=${v}` : BASE + path;
+}
+
+async function boot(): Promise<void> {
+  // a page served from the browser's cache right after a release reloads before anything else
+  watchForUpdates();
+  const canvas = document.getElementById('game') as HTMLCanvasElement;
+  const note = document.getElementById('boot');
+  const assets = await loadAssets(BASE, dataUrl, (done, total) => {
+    if (note) note.textContent = done < total ? `Loading ${Math.round((done * 100) / total)} %` : '';
+  });
+  note?.remove();
+  const shell = new Shell(canvas, assets);
+  // the Android TV app, tests and debugging reach the game through this
+  (window as unknown as { __capsule: unknown }).__capsule = {
+    shell,
+    app: { audio: { unlock: () => shell.sound.unlock() } },
+    game: shell.app,
+    backMeans: () => shell.backMeans(),
+    fingerprints: (run: Parameters<Shell['fingerprints']>[0]) => shell.fingerprints(run),
+  };
+  shell.start();
+}
+
+boot().catch((e) => {
+  console.error(e);
+  const el = document.getElementById('boot');
+  if (el) el.textContent = 'Error: ' + (e instanceof Error ? e.message : String(e));
+});

@@ -1,0 +1,17 @@
+{ "name": "menu-scores", "seed": 11, "settings": "fresh", "hookedKeys": true,
+  "about": "BEST SCORES, BEST TIMES (the helper bug marks a level: Down and Up through all 20 with wrap-around, auto-repeat), the times of a level and back (the helper bug of the list spirals away and bursts), Esc all the way back.",
+  "steps": [
+    ["wait", 215], ["tap", "RETURN"], ["wait", 45], ["tap", "DOWN"], ["wait", 10],
+    ["tap", "RETURN"], ["every", 2, "to-scores", 22], ["shot", "scores"],
+    ["tap", "UP"], ["wait", 5], ["tap", "DOWN"], ["wait", 10], ["shot", "scores-updown"],
+    ["tap", "RETURN"], ["every", 2, "to-times", 22], ["shot", "times"],
+    ["tap", "DOWN"], ["wait", 6], ["shot", "times-1"], ["tap", "UP"], ["wait", 6], ["tap", "UP"], ["wait", 6], ["shot", "times-wrap19"],
+    ["tap", "DOWN"], ["wait", 6], ["shot", "times-wrap0"], ["repeat", "DOWN", 19], ["wait", 5], ["shot", "times-19"],
+    ["repeat", "DOWN", 5], ["wait", 5], ["shot", "times-4"],
+    ["tap", "RETURN"], ["every", 2, "to-leveltimes", 40], ["shot", "leveltimes"],
+    ["tap", "DOWN"], ["wait", 5], ["tap", "UP"], ["wait", 10],
+    ["tap", "RETURN"], ["wait", 45], ["shot", "times-again"], ["tap", "DOWN"], ["wait", 6],
+    ["tap", "RETURN"], ["wait", 10], ["tap", "ESCAPE"], ["every", 2, "level2-esc", 40], ["shot", "times-third"],
+    ["tap", "ESCAPE"], ["every", 3, "times-esc", 30], ["shot", "scores-back"],
+    ["tap", "ESCAPE"], ["wait", 45], ["shot", "main-back"], ["wait", 60], ["shot", "end"]
+  ] }

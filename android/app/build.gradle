@@ -1,0 +1,130 @@
+plugins {
+    id 'com.android.application'
+}
+
+def versions = new Properties()
+rootProject.file('version.properties').withInputStream { versions.load(it) }
+def secretsDir = rootProject.file('publishing/secrets')
+def sideloadProperties = new Properties()
+def sideloadPropertiesFile = new File(secretsDir, 'sideload.properties')
+if (sideloadPropertiesFile.exists()) sideloadPropertiesFile.withInputStream { sideloadProperties.load(it) }
+def sideloadKey = new File(secretsDir, sideloadProperties.getProperty('storeFile', 'sideload.keystore'))
+def hasSideloadKey = sideloadKey.exists() && sideloadProperties.getProperty('storePassword') != null
+def generatedWebAssets = layout.buildDirectory.dir('generated/gameAssets')
+
+// Package the single, shared web game: the website's own production build (npm run build), unchanged except that
+// the packaged index.html loads the TV adapter (android/tv) before the game. Never edit copies under app/build:
+// change the game or android/tv instead. The Vite build goes to the system's temporary folder (outside Dropbox).
+//
+// A ready web folder can be packaged instead, without running npm: -PwebDir=<folder> on the Gradle command line,
+// or the environment variable CAPSULE_WEB_DIR (a relative path is taken from android/). It must hold an
+// index.html with a <head> tag. android/tests/standin is such a folder (a test page, see android/TESTING.md).
+def repoDir = rootProject.projectDir.parentFile
+def readyWeb = (project.findProperty('webDir') ?: System.getenv('CAPSULE_WEB_DIR') ?: '').toString().trim()
+def webBuild = readyWeb ? rootProject.file(readyWeb) : new File(System.getProperty('java.io.tmpdir'), 'capsule-tv-web')
+if (readyWeb) {
+    logger.lifecycle("Web folder packaged as it is (no npm run build): ${webBuild}")
+    tasks.register('buildWeb') {
+        doLast {
+            if (!new File(webBuild, 'index.html').isFile()) {
+                throw new GradleException("No index.html in the web folder given with -PwebDir / CAPSULE_WEB_DIR: ${webBuild}")
+            }
+        }
+    }
+} else {
+    tasks.register('buildWeb', Exec) {
+        workingDir repoDir
+        def npm = System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm'
+        commandLine npm, 'run', 'build', '--', '--outDir', webBuild.absolutePath, '--emptyOutDir'
+        inputs.dir(new File(repoDir, 'src'))
+        inputs.dir(new File(repoDir, 'public'))
+        inputs.files(new File(repoDir, 'index.html'), new File(repoDir, 'package.json'),
+            new File(repoDir, 'vite.config.ts'), new File(repoDir, 'vite.config.js'))
+        outputs.dir(webBuild)
+    }
+}
+def tvTags = '<link rel="stylesheet" href="tv/tv.css"><script src="tv/tv.js"></script>'
+tasks.register('syncGameAssets', Sync) {
+    dependsOn 'buildWeb'
+    inputs.property('tvTags', tvTags)
+    from(webBuild) {
+        exclude '**/*.map'
+        filesMatching('index.html') {
+            // right after <head>, whatever its attributes: tv.js must be there before the game's own scripts
+            filter { String line -> line.replaceFirst('(?i)<head(\\s[^>]*)?>', '$0' + java.util.regex.Matcher.quoteReplacement(tvTags)) }
+        }
+    }
+    from(rootProject.file('tv')) { into 'tv'; include '*.js', '*.css' }
+    into generatedWebAssets
+    doLast {
+        def index = new File(generatedWebAssets.get().asFile, 'index.html')
+        if (!index.isFile() || !index.getText('UTF-8').contains('tv/tv.js')) {
+            throw new GradleException("The packaged index.html does not load tv/tv.js: no <head> tag found in ${new File(webBuild, 'index.html')}")
+        }
+    }
+}
+
+android {
+    namespace 'com.github.capsulereloaded'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.github.capsulereloaded'
+        minSdk 24
+        targetSdk 36
+        versionCode Integer.parseInt(project.findProperty('versionCode') ?: versions.getProperty('versionCode'))
+        versionName project.findProperty('versionName') ?: versions.getProperty('versionName')
+    }
+
+    signingConfigs {
+        if (hasSideloadKey) {
+            sideload {
+                storeFile sideloadKey
+                storePassword sideloadProperties.getProperty('storePassword')
+                keyAlias sideloadProperties.getProperty('keyAlias')
+                keyPassword sideloadProperties.getProperty('keyPassword')
+                storeType 'PKCS12'
+            }
+        }
+    }
+    // One edition for now, installed from an APK: com.github.capsulereloaded.sideload. The plain com.github.capsulereloaded is
+    // kept for a Google Play edition (a second flavor, 'play', as in Boom Buds), so that both can be installed.
+    flavorDimensions 'distribution'
+    productFlavors {
+        sideload {
+            dimension 'distribution'
+            applicationIdSuffix '.sideload'
+            if (hasSideloadKey) signingConfig signingConfigs.sideload
+        }
+    }
+    buildTypes {
+        debug { debuggable true }
+        release {
+            minifyEnabled false
+            shrinkResources false
+        }
+    }
+    sourceSets { main.assets.srcDir generatedWebAssets }
+    // NativeAudio opens the effects with AssetManager.openFd, which needs them stored uncompressed in the APK
+    // (a sound in another format: add its extension here).
+    androidResources { noCompress += ["ogg", "wav"] }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError true }
+}
+
+tasks.named('preBuild').configure { dependsOn 'syncGameAssets' }
+
+// Never silently create an unsigned release or change its signing identity.
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.path == ':app:validateSigningSideloadRelease' || it.path == ':app:packageSideloadRelease' || it.path == ':app:signSideloadReleaseBundle' } && !hasSideloadKey) {
+        throw new GradleException('Sideload signing key missing. Run android/publishing/0-build-sideload-apk.ps1, 6-install-on-tv.ps1 or LAUNCH.ps1 first.')
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.14.0'
+    testImplementation 'junit:junit:4.13.2'
+}

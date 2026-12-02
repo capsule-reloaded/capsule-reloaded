@@ -1,0 +1,55 @@
+# Checks and builds the game at every push to main, then publishes it at https://capsule-reloaded.github.io/ by
+# pushing the build to the capsule-reloaded/capsule-reloaded.github.io repository (GitHub serves an organization's
+# root address only from a repository of that name; this one keeps the source). The push uses the
+# WEBSITE_DEPLOY_TOKEN secret: a fine-grained personal access token, resource owner capsule-reloaded, repository
+# capsule-reloaded.github.io only, Contents read and write.
+# The game data (public/data) is in the repository: it is made from the original game with tools/extract.py. The
+# tests replay the reference recordings of the original (ref/*/meta.json) with every correction switched off, so
+# every push is compared with the original frame by frame. Every file of a build has content-hashed URLs and the
+# build id is in version.json, so players get a new release at once (tools/build/versioning.ts,
+# src/app/update.ts).
+name: Deploy to capsule-reloaded.github.io
+
+on:
+  push:
+    branches: [main]
+    # documentation changes do not change the game
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Site files
+        run: |
+          cp tools/site/404.html dist/404.html
+          touch dist/.nojekyll
+      - name: Publish to capsule-reloaded.github.io
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          personal_token: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
+          external_repository: capsule-reloaded/capsule-reloaded.github.io
+          publish_branch: main
+          publish_dir: ./dist
+          # the website repository is a build output: one commit per release, no history to merge
+          force_orphan: true
+          user_name: 'capsule-reloaded-bot'
+          user_email: 'bot@users.noreply.github.com'
+          commit_message: 'Release capsule-reloaded/capsule-reloaded@${{ github.sha }}'

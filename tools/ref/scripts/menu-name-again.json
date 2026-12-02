@@ -1,0 +1,9 @@
+{ "name": "menu-name-again", "seed": 36, "settings": "tools/ref/settings/menu-default.dat", "hookedKeys": true,
+  "enterState": { "frame": 1423, "state": 1, "randSinceSeed": 1607, "randCalls": 4129, "pendingScore": 800, "pendingLevel": 1, "settings": { "mode": 1 }, "settingsBytes": [[326, [65, 66, 0, 69, 76, 69, 83, 83, 0]], [5328, [32, 3, 0, 0]]], "lastName": "AB", "particleNext": 350 },
+  "about": "Two TIME CHALLENGE games in one run: the second name entry starts with the name typed at the first; Enter at once keeps it; the table of level 1 then has both rows.",
+  "steps": [
+    ["peek", "particleNext", ["app", 7304], 4],
+    ["wait",215], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",100], ["tap","RETURN"], ["wait",65], ["cheats",1], ["tap","1"], ["wait",1], ["cheats",0], ["wait",200], ["shot","done-1"], ["tap","RETURN"], ["every",1,"out-1",40], ["wait",20], ["shot","entry-1"], ["text","AB"], ["wait",4], ["tap","RETURN"], ["wait",45], ["shot","main-1"],
+    ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",100], ["tap","RETURN"], ["wait",65], ["cheats",1], ["tap","1"], ["wait",1], ["cheats",0], ["wait",200], ["shot","done-2"], ["tap","RETURN"], ["every",1,"out-2",40], ["wait",20], ["shot","entry-2"], ["shot","prefilled"], ["tap","BACK"], ["wait",3], ["text","c d"], ["wait",4], ["shot","typed"], ["tap","RETURN"], ["every",1,"accept",30], ["wait",20],
+    ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["shot","level-1"], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45], ["shot","end"]
+  ] }

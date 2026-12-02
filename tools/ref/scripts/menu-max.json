@@ -1,0 +1,8 @@
+{ "name": "menu-max", "seed": 18, "settings": "tools/ref/settings/menu-max.dat", "hookedKeys": true,
+  "about": "SETTINGS (three items, the cursor wraps over three) and LANGUAGES from there; the sliders at their maximum values; volume 100.",
+  "steps": [
+    ["wait",215], ["shot","main"], ["tap","DOWN"], ["wait",8], ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["shot","settings"], ["tap","DOWN"], ["wait",8], ["tap","DOWN"], ["wait",8], ["tap","DOWN"], ["wait",8], ["tap","UP"], ["wait",8], ["shot","settings-wrap"], ["tap","RETURN"], ["wait",45], ["shot","languages"], ["tap","ESCAPE"], ["wait",45],
+    ["tap","RETURN"], ["wait",45], ["shot","volume"], ["down","RIGHT"], ["wait",10], ["up","RIGHT"], ["down","LEFT"], ["wait",30], ["up","LEFT"], ["wait",5], ["shot","volume-85"], ["tap","RETURN"], ["wait",45], ["tap","ESCAPE"], ["wait",45],
+    ["tap","RETURN"], ["wait",45], ["shot","players"], ["tap","RETURN"], ["wait",45], ["shot","mode"], ["tap","RETURN"], ["wait",45], ["shot","level"], ["down","RIGHT"], ["wait",10], ["up","RIGHT"], ["wait",5], ["shot","level-20"], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45],
+    ["tap","DOWN"], ["wait",8], ["tap","RETURN"], ["wait",45], ["shot","rounds"], ["tap","RETURN"], ["wait",45], ["shot","levels"], ["tap","DOWN"], ["wait",10], ["down","LEFT"], ["wait",20], ["up","LEFT"], ["wait",5], ["shot","levels-p2"], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45], ["tap","ESCAPE"], ["wait",45], ["shot","end"]
+  ] }

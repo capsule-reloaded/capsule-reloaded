@@ -1,0 +1,143 @@
+// The TV app's controller adapter (android/tv/tv.js) on its own, without Android: what it makes of the events
+// MainActivity forwards, and its contract with the game (window.__capsule).
+// Run: node --test android/tests/tv-adapter.cjs
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+// (tv.js is a plain browser script that also exports itself to a `module`; the repository's package.json makes
+// Node read every .js as an ES module, so it is given its `module` by hand)
+const tvModule = { exports: {} };
+new Function('module', fs.readFileSync(path.join(__dirname, '../tv/tv.js'), 'utf8'))(tvModule);
+const { Pads, BUTTONS, backButtonFor, install } = tvModule.exports;
+
+const REMOTE = { id: 7, name: 'Some remote', remote: true, bridged: true };
+const PAD = { id: 9, name: 'Some gamepad', remote: false, bridged: true };
+const key = (device, code, action = 'down', repeat = 0) => ({ type: 'key', device, code, action, repeat, time: 0 });
+const pressed = (pad) => pad.buttons.map((b, i) => (b.pressed ? i : -1)).filter((i) => i >= 0);
+
+/** enough of a window for tv.js to install itself in; `frame()` runs one display frame */
+function fakeWindow(host = {}) {
+  let callbacks = [];
+  const win = {
+    time: 0,
+    exits: 0,
+    events: [],
+    document: { readyState: 'complete', activeElement: null, addEventListener() {} },
+    navigator: {},
+    performance: { now: () => win.time },
+    requestAnimationFrame: (fn) => callbacks.push(fn),
+    Event: class { constructor(type) { this.type = type; } },
+    dispatchEvent: (e) => win.events.push(e),
+    AndroidHost: { ready() {}, drainInput: () => '', exit: () => win.exits++, ...host },
+    frame() {
+      const run = callbacks;
+      callbacks = [];
+      win.time += 16;
+      for (const fn of run) fn(win.time);
+    },
+  };
+  return win;
+}
+
+test('the remote is one standard gamepad: arrows are the d-pad, OK is A', () => {
+  let now = 0;
+  const pads = new Pads(() => now);
+  pads.input({ type: 'device', action: 'connected', device: REMOTE });
+  pads.input({ type: 'device', action: 'connected', device: { ...REMOTE, id: 8 } }); // remotes show up as several devices
+  assert.equal(pads.snapshot().length, 1);
+  assert.equal(pads.input(key(REMOTE, 'DPAD_DOWN')), 13);
+  assert.equal(pads.input(key(REMOTE, 'DPAD_CENTER')), 0);
+  const [remote] = pads.snapshot();
+  assert.equal(remote.id, 'TV remote');
+  assert.equal(remote.mapping, 'standard');
+  assert.equal(remote.buttons.length, 17);
+  assert.deepEqual(pressed(remote), [0, 13]);
+  pads.input(key(REMOTE, 'DPAD_DOWN', 'up'));
+  pads.input(key(REMOTE, 'DPAD_CENTER', 'up'));
+  now += 200;
+  pads.frame += 3;
+  assert.deepEqual(pressed(pads.snapshot()[0]), []);
+});
+
+test('a gamepad keeps its name and its buttons; a tap is seen by the next frame even when already let go', () => {
+  let now = 0;
+  const pads = new Pads(() => now);
+  pads.input({ type: 'device', action: 'connected', device: PAD });
+  pads.input(key(PAD, 'BUTTON_START'));
+  pads.input(key(PAD, 'BUTTON_START', 'up'));
+  const [pad] = pads.snapshot();
+  assert.equal(pad.id, 'Some gamepad');
+  assert.deepEqual(pressed(pad), [BUTTONS.BUTTON_START]);
+  now += 200;
+  pads.frame += 3;
+  assert.deepEqual(pressed(pads.snapshot()[0]), []);
+  pads.input({ type: 'motion', device: PAD, axes: { x: -1, y: 0.5, hatX: 0, hatY: 1 }, time: 0 });
+  const moved = pads.snapshot()[0];
+  assert.deepEqual(moved.axes, [-1, 0.5, 0, 0]);
+  assert.deepEqual(pressed(moved), [13]); // the d-pad on the hat axes
+  pads.input({ type: 'device', action: 'disconnected', device: PAD });
+  assert.deepEqual(pads.snapshot(), [null]);
+});
+
+test('Back is what the game says: B in the menus, Start during play, B when it does not say', () => {
+  assert.equal(backButtonFor(undefined), 1);
+  assert.equal(backButtonFor({}), 1);
+  assert.equal(backButtonFor({ backMeans: 'pause' }), 1); // not a function
+  assert.equal(backButtonFor({ backMeans: () => 'back' }), 1);
+  assert.equal(backButtonFor({ backMeans: () => 'pause' }), 9);
+  assert.equal(backButtonFor({ backMeans: () => 'something else' }), 1);
+  assert.equal(backButtonFor({ backMeans: () => { throw new Error('not ready'); } }), 1);
+});
+
+test('installed: getGamepads, Back by the game, never leaving the app by itself', () => {
+  const win = fakeWindow();
+  let means = 'back';
+  let unlocks = 0;
+  win.__capsule = { backMeans: () => means, app: { audio: { unlock: () => unlocks++ } } };
+  install(win);
+  assert.ok(win.CapsuleAndroid && typeof win.CapsuleAndroid.onInput === 'function');
+  win.CapsuleAndroid.onInput({ type: 'device', action: 'connected', device: REMOTE });
+  assert.equal(win.events.at(-1).type, 'gamepadconnected');
+  win.CapsuleAndroid.onInput(key(REMOTE, 'BACK'));
+  assert.deepEqual(pressed(win.navigator.getGamepads()[0]), [1]);
+  win.CapsuleAndroid.onInput(key(REMOTE, 'BACK', 'up'));
+  for (let i = 0; i < 12; i++) win.frame();
+  assert.deepEqual(pressed(win.navigator.getGamepads()[0]), []);
+  means = 'pause';
+  win.CapsuleAndroid.onInput(key(REMOTE, 'BACK'));
+  assert.deepEqual(pressed(win.navigator.getGamepads()[0]), [9]);
+  win.CapsuleAndroid.onInput(key(REMOTE, 'BACK', 'up'));
+  assert.equal(win.exits, 0, 'the game decides when to leave');
+  assert.equal(unlocks, 1, 'the first press unlocks the sound, once');
+});
+
+test('installed: the events waiting in the app are taken when the game reads its gamepads', () => {
+  const waiting = [JSON.stringify([{ type: 'device', action: 'connected', device: PAD }, key(PAD, 'BUTTON_A')])];
+  const win = fakeWindow({ drainInput: () => waiting.pop() || '' });
+  win.__capsule = {};
+  install(win);
+  const [pad] = win.navigator.getGamepads();
+  assert.equal(pad.id, 'Some gamepad');
+  assert.deepEqual(pressed(pad), [0]);
+});
+
+test('installed: a page without the game (still loading, or failed) lets Back leave; the sound is unlocked once the game is there', () => {
+  const win = fakeWindow();
+  install(win);
+  win.CapsuleAndroid.onInput(key(REMOTE, 'DPAD_CENTER'));
+  win.CapsuleAndroid.onInput(key(REMOTE, 'DPAD_CENTER', 'up'));
+  assert.equal(win.exits, 0);
+  let unlocks = 0;
+  win.__capsule = { app: { audio: { unlock: () => unlocks++ } } };
+  win.CapsuleAndroid.onInput(key(REMOTE, 'DPAD_CENTER'));
+  assert.equal(unlocks, 1, 'asked again when the game exists');
+  win.CapsuleAndroid.onInput(key(REMOTE, 'BACK'));
+  assert.equal(win.exits, 0, 'with the game, Back is its business (B here: no backMeans)');
+  delete win.__capsule;
+  win.CapsuleAndroid.onInput(key(REMOTE, 'BACK', 'up'));
+  win.CapsuleAndroid.onInput(key(REMOTE, 'BACK'));
+  assert.equal(win.exits, 1, 'without the game, Back leaves the app');
+});

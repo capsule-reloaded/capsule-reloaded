@@ -1,0 +1,11 @@
+{ "name": "scene-interlude", "seed": 31, "settings": "tools/ref/settings/menu-max.dat", "hookedKeys": true,
+  "enterState": { "frame": 1032, "state": 5, "randSinceSeed": 3007, "randCalls": 3245, "background": 2 },
+  "about": "The interlude after level 20 (reached with the cheat key that completes a level): fade in, the star field, the panel after 5 seconds, Up / Down / other keys ignored, Enter: the fade out, up to the frame before the game goes on (level 21, created in frame 1437).",
+  "steps": [
+    ["wait", 215], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"],
+    ["wait", 38], ["cheats", 1], ["wait", 200], ["shot", "ready"], ["tap", "RETURN"], ["wait", 65], ["shot", "play"],
+    ["tap", "1"], ["wait", 25], ["shot", "done"], ["wait", 300], ["shot", "done-later"], ["tap", "RETURN"],
+    ["every", 1, "out", 30], ["every", 10, "scene", 28], ["every", 1, "panel", 30], ["wait", 30], ["shot", "panel-open"],
+    ["tap", "DOWN"], ["wait", 5], ["tap", "SPACE"], ["wait", 5], ["tap", "UP"], ["wait", 30], ["shot", "keys-ignored"],
+    ["tap", "RETURN"], ["every", 1, "leave", 13], ["shot", "end"]
+  ] }

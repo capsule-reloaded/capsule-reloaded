@@ -1,0 +1,12 @@
+{"name":"game-levels-b","seed":29,"settings":"tools/ref/settings/menu-default.dat","hookedKeys":true,"about":"One player from level 18: levels 18 to 20 completed by cheat key, then Enter: the hand-over to the interlude (next state 5, start level 21).","enterGame":{"frame":513,"players":1,"mode":0,"startLevel":18,"p1Level":1,"p2Level":1,"roundsToWin":3},
+  "steps": [
+    ["wait",215], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45], ["tap","RETURN"], ["wait",45],
+    ["down","RIGHT"], ["wait",110], ["up","RIGHT"], ["wait",8], ["tap","RETURN"], ["wait",35],
+    ["peek","result",["app",7400],8], ["peek","startLevel",["app",7644],1], ["peek","run",["app",13900,3672],8],
+    ["cheats",1], ["wait",126], ["shot","ready-18"], ["wait",2], ["tap","RETURN"], ["wait",35], ["shot","play-18"],
+    ["tap","1"], ["wait",25], ["shot","done-18"], ["wait",60], ["tap","ESCAPE"], ["wait",149], ["shot","ready-19"],
+    ["wait",2], ["tap","RETURN"], ["wait",50], ["shot","play-19"], ["tap","1"], ["wait",25], ["shot","done-19"],
+    ["wait",80], ["tap","RETURN"], ["wait",156], ["shot","ready-20"], ["wait",2], ["tap","RETURN"], ["wait",65],
+    ["shot","play-20"], ["tap","1"], ["wait",25], ["shot","done-20"], ["wait",20], ["tap","ESCAPE"], ["wait",3],
+    ["every",4,"leave",6], ["wait",2]
+  ] }

@@ -1,0 +1,10 @@
+{ "name": "scene-interlude-esc", "seed": 32, "settings": "tools/ref/settings/menu-max.dat", "hookedKeys": true,
+  "enterState": { "frame": 1032, "state": 5, "randSinceSeed": 3059, "randCalls": 3297, "background": 2 },
+  "about": "The interlude with keys: Esc one second after the start brings the panel up at once; Esc again ends the scene. (Reached like scene-interlude; without the cheat text: the flag is switched off before the scene.)",
+  "steps": [
+    ["wait", 215], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"], ["wait", 45], ["tap", "RETURN"],
+    ["wait", 38], ["cheats", 1], ["wait", 200], ["shot", "ready"], ["tap", "RETURN"], ["wait", 65], ["shot", "play"],
+    ["tap", "1"], ["wait", 25], ["cheats", 0], ["shot", "done"], ["wait", 300], ["shot", "done-later"], ["tap", "RETURN"],
+    ["every", 1, "out", 30], ["wait", 60], ["shot", "scene"], ["tap", "ESCAPE"], ["every", 1, "panel", 30], ["wait", 20], ["shot", "panel-open"],
+    ["tap", "ESCAPE"], ["every", 1, "leave", 13], ["shot", "end"]
+  ] }
