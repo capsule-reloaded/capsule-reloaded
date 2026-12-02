@@ -1,25 +1,26 @@
 # Roadmap
 
-## First release
+## First release: out on 2 December 2026
 
-Decided on 23 November 2026: a first version is published before phase 2 starts. It is the game as it is now,
-faithful to the original. What it needs:
+Decided on 23 November 2026: a first version is published before phase 2 starts. It is the game as it was then,
+faithful to the original.
 
-1. **The name: Capsule Reloaded** (decided on 23 November 2026). Done: the page's title and manifest, the
-   launcher, the TV app's label, banner and application id (`com.github.capsulereloaded`, which cannot
-   change after the first upload to Google Play). The GitHub organization `capsule-reloaded` exists (so the
-   website's address does not carry a personal name); the repository is still local.
+1. **The name: Capsule Reloaded** (decided on 23 November 2026): the page's title and manifest, the launcher,
+   the TV app's label, banner and application id (`com.github.capsulereloaded`). Done.
 2. **The original's oddities** listed in [DIFFERENCES.md](DIFFERENCES.md), section 2: reviewed on 23 and
    24 November 2026 and all decided; the additions of its section 3 (music volume, browser language, mouse,
    corrected translations, the Reloaded title) done. Each one is a switch in `src/game/fixes.ts`. The 2008
    mode's corrections are chosen too; one column per press (`slideRepeat`) was tried and dropped in both modes
-   (25 November 2026).
-3. **GitHub**: the repository in the `capsule-reloaded` organization, its website, the play link and the
-   badge in the README.
+   (25 November 2026). Done.
+3. **GitHub**: the repository in the `capsule-reloaded` organization
+   ([capsule-reloaded/capsule-reloaded](https://github.com/capsule-reloaded/capsule-reloaded)), the website
+   [capsule-reloaded.github.io](https://capsule-reloaded.github.io/), the play link and the badge in the README.
+   Done on 2 December 2026.
 4. **Google Play** for the TV app: the publishing scripts of Boom Buds brought back
-   ([android/README.md](../android/README.md)), the same tester group.
-5. **A real television**, real gamepads, and the sound heard there. So far the TV app has only run on an
-   emulator.
+   ([android/README.md](../android/README.md)), the same tester group, version 1.0.0 on closed testing.
+   Done on 2 December 2026.
+5. **A real television**, real gamepads, and the sound heard there. Still to do: so far the TV app has only run
+   on an emulator.
 
 ## Phase 2: modern menus and network play
 
