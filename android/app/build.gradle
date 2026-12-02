@@ -5,6 +5,10 @@ plugins {
 def versions = new Properties()
 rootProject.file('version.properties').withInputStream { versions.load(it) }
 def secretsDir = rootProject.file('publishing/secrets')
+def signingProperties = new Properties()
+def signingFile = new File(secretsDir, 'keystore.properties')
+if (signingFile.exists()) signingFile.withInputStream { signingProperties.load(it) }
+def hasPlayKey = signingProperties.getProperty('storeFile') != null
 def sideloadProperties = new Properties()
 def sideloadPropertiesFile = new File(secretsDir, 'sideload.properties')
 if (sideloadPropertiesFile.exists()) sideloadPropertiesFile.withInputStream { sideloadProperties.load(it) }
@@ -86,15 +90,27 @@ android {
                 storeType 'PKCS12'
             }
         }
+        if (hasPlayKey) {
+            play {
+                storeFile new File(secretsDir, signingProperties.getProperty('storeFile'))
+                storePassword signingProperties.getProperty('storePassword')
+                keyAlias signingProperties.getProperty('keyAlias')
+                keyPassword signingProperties.getProperty('keyPassword')
+            }
+        }
     }
-    // One edition for now, installed from an APK: com.github.capsulereloaded.sideload. The plain com.github.capsulereloaded is
-    // kept for a Google Play edition (a second flavor, 'play', as in Boom Buds), so that both can be installed.
+    // Two editions that can be installed side by side: com.github.capsulereloaded from Google Play ('play') and
+    // com.github.capsulereloaded.sideload from an APK ('sideload'), as in Boom Buds.
     flavorDimensions 'distribution'
     productFlavors {
         sideload {
             dimension 'distribution'
             applicationIdSuffix '.sideload'
             if (hasSideloadKey) signingConfig signingConfigs.sideload
+        }
+        play {
+            dimension 'distribution'
+            if (hasPlayKey) signingConfig signingConfigs.play
         }
     }
     buildTypes {
@@ -119,6 +135,9 @@ tasks.named('preBuild').configure { dependsOn 'syncGameAssets' }
 
 // Never silently create an unsigned release or change its signing identity.
 gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.path == ':app:validateSigningPlayRelease' || it.path == ':app:packagePlayRelease' || it.path == ':app:signPlayReleaseBundle' } && !hasPlayKey) {
+        throw new GradleException('Play signing key missing. Run android/publishing/1-generate-upload-keystore.ps1 first.')
+    }
     if (graph.allTasks.any { it.path == ':app:validateSigningSideloadRelease' || it.path == ':app:packageSideloadRelease' || it.path == ':app:signSideloadReleaseBundle' } && !hasSideloadKey) {
         throw new GradleException('Sideload signing key missing. Run android/publishing/0-build-sideload-apk.ps1, 6-install-on-tv.ps1 or LAUNCH.ps1 first.')
     }
@@ -127,4 +146,20 @@ gradle.taskGraph.whenReady { graph ->
 dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
     testImplementation 'junit:junit:4.13.2'
+}
+
+// A shared, already-authorized service account can be referenced without copying its key.
+def serviceAccountPath = System.getenv('PLAY_SERVICE_ACCOUNT_FILE')
+def serviceAccount = serviceAccountPath ? file(serviceAccountPath) : new File(secretsDir, 'play-service-account.json')
+if (hasPlayKey && serviceAccount.exists()) {
+    apply plugin: 'com.github.triplet.play'
+    play {
+        serviceAccountCredentials.set(serviceAccount)
+        track.set(System.getenv('PLAY_TRACK') ?: 'alpha')
+        releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.valueOf((System.getenv('PLAY_RELEASE_STATUS') ?: 'DRAFT').toUpperCase()))
+        defaultToAppBundles.set(true)
+        commit.set(true)
+        resolutionStrategy.set(com.github.triplet.gradle.androidpublisher.ResolutionStrategy.FAIL)
+    }
+    android.playConfigs { sideload { enabled.set(false) } }
 }

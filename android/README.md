@@ -16,8 +16,8 @@ and it is kept close to it on purpose: a fix made there can be carried over here
 - **Picture**: full screen, the TV's 4K mode at the current refresh rate when it has one (never 4K at 30 Hz)
   and its low-latency game mode. How the 800 x 600 picture is scaled in that window is the page's business.
 
-**State (23 November 2026):** version 0.1.0, installed from an APK only (not on Google Play: the game's final
-name comes first, see [Play publishing](#google-play)). The app packages the finished game and was
+**State (2 December 2026):** version 1.0.0 prepared for Google Play's closed testing ([Google Play](#google-play));
+installed from an APK so far. The app packages the finished game and was
 played on a Google TV emulator with a virtual remote and a virtual gamepad ([TESTING.md](TESTING.md)); it has
 not been on a real television yet.
 
@@ -160,16 +160,36 @@ node tools\make-app-icons.ts
 
 ## Google Play
 
-Not now. Everything of Boom Buds' Play publishing was left out and can be brought back from `Boom-Buds/android`
-when the game has its final name (the package name cannot change after the first upload):
+Set up as Boom Buds' (`Boom-Buds/android`, same scripts, same choices): package `com.github.capsulereloaded`
+(the sideload edition is `com.github.capsulereloaded.sideload`, so both can be installed), in the
+**ErwinMayerLabs** developer account, closed testing on the **Alpha** track with the testers of the **Erwin Mayer
+Labs Beta** Google group, through the Play service account Boom Buds uses (its path in
+`publishing/local-config.ps1`, which git ignores; the key is not copied). Version 1.0.0 is the first Play build.
 
-- the scripts `publishing/1-generate-upload-keystore`, `2-show-fingerprints`, `3-build-play-aab`,
-  `4-publish-to-play`, `5-publish-to-play-production`, `7-update-play-listing`, and their helpers in
-  `_common.ps1` (`Resolve-PlayServiceAccount`, `Resolve-PlayTracks`, the `upload` key of `New-AppSigningKey`);
-- in `build.gradle` and `app/build.gradle`: the Gradle Play Publisher plugin (`com.github.triplet.play`), the
-  `play` flavor and its signing configuration, the check that a Play build is signed;
-- `publishing/store-listing.md`, `data-safety.md`, `store-assets/`, `screenshots/`,
-  `app/src/main/play/release-notes/`, `tools/play-listing.mjs`, `tools/generate-store-graphics.ts` and
-  `tests/emulator-screenshots.cjs`.
+The signing keys are in `publishing/secrets/` (ignored by git): **keep a backup of that folder** (the upload and
+sideload keys, their passwords, the version-code counter). The listing texts are in
+[`publishing/store-listing.md`](publishing/store-listing.md), the app content answers in
+[`publishing/data-safety.md`](publishing/data-safety.md), the privacy policy is
+`https://capsule-reloaded.github.io/privacy.html` (from `public/privacy.html`).
+
+Store graphics: `node android/tools/generate-store-graphics.ts` draws the icon, the feature graphic and the TV
+banner from `tools/brand` into `publishing/store-assets/`. The four TV screenshots in `publishing/screenshots/`
+(1920 x 1080: the main menu, level 9 before the start, level 9 in play, two players) were taken of the web build
+in Chrome at that size, which shows the picture as the TV app does (no Android TV emulator was used).
+
+For each release: raise `versionName` in `version.properties`, write
+`app/src/main/play/release-notes/en-US/default.txt`, run script 4. Version codes are reserved automatically
+(`publishing/secrets/release-state.json`). When what the app does changes, the listing changes with it: edit
+[`publishing/store-listing.md`](publishing/store-listing.md) and run script 7 (`-Screenshots` to send the
+screenshots too).
+
+| `publishing\` | |
+| --- | --- |
+| `1-generate-upload-keystore.bat` | the upload and sideload keys, once; never overwrites |
+| `2-show-fingerprints.bat` | the keys' certificate fingerprints |
+| `3-build-play-aab.bat` | signed Play AAB and sideload APK |
+| `4-publish-to-play.bat` | build and release to the configured tracks (Alpha) |
+| `5-publish-to-play-production.bat` | build and release to Alpha and production |
+| `7-update-play-listing.bat` | the listing's descriptions from `store-listing.md` (`-Screenshots`: and the TV screenshots); `-Tracks` shows the releases on each track, `-DryRun` changes nothing |
 
 Testing: [TESTING.md](TESTING.md).

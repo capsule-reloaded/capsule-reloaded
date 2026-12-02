@@ -1,5 +1,4 @@
-# Shared helpers of the numbered build and install scripts (from the Boom Buds TV app, without its Google Play
-# parts: see android/README.md).
+# Shared helpers of the numbered build, release and install scripts (from the Boom Buds TV app).
 $script:PublishingDir = $PSScriptRoot
 $script:AndroidDir = Split-Path -Parent $PSScriptRoot
 $script:RepoDir = Split-Path -Parent $script:AndroidDir
@@ -69,6 +68,33 @@ function Resolve-AndroidSdk {
     throw 'Android SDK not found. Install it using Android Studio, or set LocalSdkPath in android/publishing/local-config.ps1 (see example).'
 }
 
+function Resolve-PlayServiceAccount {
+    if (Test-Path (Join-Path $script:PublishingDir 'local-config.ps1')) {
+        . (Join-Path $script:PublishingDir 'local-config.ps1')
+    }
+    # Reuse an authorized existing credential without copying its private key.
+    $candidate = if ($env:PLAY_SERVICE_ACCOUNT_FILE) { $env:PLAY_SERVICE_ACCOUNT_FILE }
+        elseif ($LocalPlayServiceAccountPath) { $LocalPlayServiceAccountPath }
+        else { Join-Path $script:SecretsDir 'play-service-account.json' }
+    if (-not [IO.Path]::IsPathRooted($candidate)) {
+        throw 'The Play service-account path must be absolute.'
+    }
+    return [IO.Path]::GetFullPath($candidate)
+}
+
+function Resolve-PlayTracks([string[]]$RequestedTracks = @()) {
+    if (Test-Path (Join-Path $script:PublishingDir 'local-config.ps1')) {
+        . (Join-Path $script:PublishingDir 'local-config.ps1')
+    }
+    $selected = if ($RequestedTracks.Count -gt 0) { $RequestedTracks }
+        elseif ($env:PLAY_TRACKS) { @($env:PLAY_TRACKS) }
+        elseif ($env:PLAY_TRACK) { @($env:PLAY_TRACK) }
+        elseif ($LocalPlayTracks) { @($LocalPlayTracks) }
+        else { @('alpha') }
+    return @($selected | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } |
+        Where-Object { $_ } | Select-Object -Unique)
+}
+
 # JAVA_HOME, ANDROID_HOME and PATH for this PowerShell window, and what the web build needs. Also the way to get
 # a window in which gradlew.bat runs by hand:  . android\publishing\_common.ps1; Initialize-AndroidEnvironment
 function Initialize-AndroidEnvironment {
@@ -120,17 +146,17 @@ function Read-Version {
 }
 
 # Every build gets a version code above the last one (kept in secrets/release-state.json), so that a newer APK
-# always installs over the one on the TV.
+# always installs over the one on the TV. Play does not accept a code twice either.
 function Reserve-Version([int]$RequestedCode = 0, [string]$RequestedName = '') {
     $version = Read-Version
     $stateFile = Join-Path $script:SecretsDir 'release-state.json'
     $lastCode = 0
     if (Test-Path $stateFile) { $lastCode = [int](Get-Content $stateFile -Raw | ConvertFrom-Json).lastVersionCode }
     if ($RequestedCode -gt 0) {
-        if ($RequestedCode -le $lastCode) { throw "VersionCode must exceed the last reserved code ($lastCode)." }
+        if ($RequestedCode -le $lastCode) { throw "VersionCode must exceed the last reserved code ($lastCode). Use a new code; Play does not allow reuse." }
         $code = $RequestedCode
     } else { $code = [math]::Max([int]$version.versionCode, $lastCode + 1) }
-    if ($code -gt 2100000000) { throw 'VersionCode exceeds the Android limit.' }
+    if ($code -gt 2100000000) { throw 'VersionCode exceeds the Google Play limit.' }
     $name = if ($RequestedName) { $RequestedName } else { $version.versionName }
     if ($name -notmatch '^[0-9A-Za-z][0-9A-Za-z._-]{0,49}$') { throw 'VersionName must be a short filename-safe version such as 1.0.0.' }
     New-Item -ItemType Directory -Path $script:SecretsDir -Force | Out-Null
@@ -150,10 +176,11 @@ function Export-Artifact([string]$Source, [string]$Name) {
     return $destination
 }
 
-# The app's own signing key for sideload APKs, made once (never overwritten) in secrets/, which git ignores.
-function New-AppSigningKey([ValidateSet('sideload')][string]$Kind) {
+# The app's own signing keys, made once (never overwritten) in secrets/, which git ignores: 'sideload' for APKs,
+# 'upload' for Google Play (Play re-signs with the app signing key it keeps).
+function New-AppSigningKey([ValidateSet('sideload','upload')][string]$Kind) {
     $keyFile = Join-Path $script:SecretsDir "$Kind.keystore"
-    $propsFile = Join-Path $script:SecretsDir "$Kind.properties"
+    $propsFile = Join-Path $script:SecretsDir $(if ($Kind -eq 'upload') { 'keystore.properties' } else { 'sideload.properties' })
     if ((Test-Path $keyFile) -or (Test-Path $propsFile)) {
         if ((Test-Path $keyFile) -and (Test-Path $propsFile)) { Write-Host "$Kind signing key already exists; keeping it."; return }
         throw "Incomplete $Kind signing files in secrets/. Restore the missing file from backup. Existing files are never overwritten."
