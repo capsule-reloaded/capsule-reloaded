@@ -11,6 +11,8 @@
 </p>
 
 <p align="center">
+  <a href="https://capsule-reloaded.github.io/"><b>▶&nbsp;Play now</b></a>
+  &nbsp;·&nbsp;
   <a href="#ways-to-play">Ways to play</a>
   &nbsp;·&nbsp;
   <a href="#play-on-a-tv">Play on a TV</a>
@@ -20,6 +22,10 @@
   <a href="docs/DIFFERENCES.md">Differences from the original</a>
   &nbsp;·&nbsp;
   <a href="docs/ROADMAP.md">Roadmap</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/capsule-reloaded/capsule-reloaded/actions/workflows/pages.yml"><img src="https://github.com/capsule-reloaded/capsule-reloaded/actions/workflows/pages.yml/badge.svg" alt="Build and deploy"></a>
 </p>
 
 <p align="center">
@@ -36,8 +42,6 @@ were checked that way and all of them are identical ([how](docs/VERIFICATION.md)
 Capsule Reloaded corrects the original's mistakes that a player can notice, each one a switch that can be
 turned back: add `?2008` to the game's address to play it the 2008 way (the original's fall, controls and
 scoring), with its bugs fixed.
-
-> Not published yet: until it is, the game runs from [your own computer](#run-it-on-your-computer).
 
 ## Features
 
@@ -78,16 +82,31 @@ scoring), with its bugs fixed.
 
 | | Where | How to start | Controls |
 |---|---|---|---|
-| 💻 | **Computer**<br>Windows, macOS, Linux, ChromeOS | [`Launch.bat` or `npm start`](#run-it-on-your-computer), then Chrome, Edge, Firefox or Safari | Keyboard (two players), USB or Bluetooth gamepads (one each) |
-| 📱 | **Phone or tablet**<br>Android, iPhone, iPad | Open the address the launcher prints, and hold the device sideways. *Add to Home screen* gives it an icon and the full screen | On-screen buttons, Bluetooth gamepads or keyboard |
-| 📺 | **TV**<br>Android TV, Google TV | The Capsule Reloaded app, installed from your computer: [Play on a TV](#play-on-a-tv) | TV remote (one player), Bluetooth gamepads (one each), keyboard |
+| 💻 | **Computer**<br>Windows, macOS, Linux, ChromeOS | Open **[capsule-reloaded.github.io](https://capsule-reloaded.github.io/)** in Chrome, Edge, Firefox or Safari | Keyboard (two players), mouse in the menus, USB or Bluetooth gamepads (one each) |
+| 📱 | **Phone or tablet**<br>Android, iPhone, iPad | Open the same address and hold the device sideways. *Add to Home screen* gives it an icon and the full screen | On-screen buttons, Bluetooth gamepads or keyboard |
+| 📺 | **TV**<br>Android TV, Google TV | The Capsule Reloaded app, in a free beta on Google Play: [three steps](#play-on-a-tv) | TV remote (one player), Bluetooth gamepads (one each), keyboard |
+| 🏠 | **Your own computer, offline** | [`Launch.bat` or `npm start`](#run-it-on-your-computer): the phones, tablets and computers of your network play from it, even without internet | All of the above |
+
+The website updates itself: a game opened again after a release runs the new version.
 
 ## Play on a TV
 
-The app for **Android TV and Google TV** is the same game in a full-screen frame, with the TV remote and
-gamepads. It is not on Google Play yet. To put it on your own TV, switch on *USB debugging* (or *Wireless
-debugging*) in the TV's developer options and run `android\publishing\6-install-on-tv.bat`: it builds the app
-and installs it over the network. Details: [android/README.md](android/README.md).
+Capsule Reloaded for **Android TV and Google TV** (Google TV Streamer, Chromecast with Google TV, TVs with
+Google TV built in) is in a free beta on Google Play: the same game, full screen, with the TV remote or
+Bluetooth gamepads. A Bluetooth or USB keyboard works as on a computer.
+
+1. **Join the tester group.** On a phone or a computer, signed in with the Google account of your TV, open
+   the [tester group](https://groups.google.com/g/erwin-mayer-labs-beta/about) and choose **Join group**.
+2. **Become a tester.** With the same account, open
+   [play.google.com/apps/testing/com.github.capsulereloaded](https://play.google.com/apps/testing/com.github.capsulereloaded)
+   and choose **Become a tester**.
+3. **Install it.** Find Capsule Reloaded in Google Play on your TV, or follow the download link of the testing
+   page and pick your TV as the device.
+
+No developer options, no sideloading. Google can take a few hours to let a new tester in, and the beta opens
+once Google has approved its first release (submitted in December 2026). Google Play only accepts testers it
+knows, which is why there are two steps; to invite someone, send the group's page: it links every app of the
+beta. [Report a problem](https://github.com/capsule-reloaded/capsule-reloaded/issues).
 
 | On the TV | Move | Drop faster | Turn | Pause, back |
 |---|---|---|---|---|
@@ -97,16 +116,17 @@ and installs it over the network. Details: [android/README.md](android/README.md
 
 A remote and one gamepad are enough for two players: in a two-player game the gamepad is PLAYER 1 (the left
 field) and the remote PLAYER 2 (the right field). With two gamepads, each has a field and the remote works the
-menus. Typing a
-name for the best-score tables needs a keyboard (USB or Bluetooth) for now; without one the entry is
-"NAMELESS".
+menus. Typing a name for the best-score tables needs a keyboard (USB or Bluetooth) for now; without one the
+entry is "NAMELESS". Developers can build and install the app themselves: [android/README.md](android/README.md).
 
 ## Run it on your computer
 
 ### Windows
 
 1. Install [Node.js](https://nodejs.org) 22.18 or newer (the LTS version is fine).
-2. Double-click **`Launch.bat`**.
+2. Get this repository: [download the ZIP](https://github.com/capsule-reloaded/capsule-reloaded/archive/refs/heads/main.zip)
+   and unzip it, or `git clone https://github.com/capsule-reloaded/capsule-reloaded.git`.
+3. Double-click **`Launch.bat`**.
 
 The first launch installs what the game needs and builds it, which takes a minute or two. Later launches start
 in seconds. Your browser opens on `http://localhost:8080`; keep the window open while you play and close it to
@@ -119,10 +139,10 @@ npm install
 npm start
 ```
 
-### Play on other devices of your network
+### Play with other devices on your network
 
 The launcher also prints your computer's address on the network, for example `http://192.168.1.20:8080`.
-Phones, tablets and other computers at home can open it to play.
+Phones, tablets and other computers can open it to play, even without internet.
 
 | Command | What it does |
 |---|---|
@@ -226,9 +246,10 @@ py -3 tools/extract.py --src "C:/path/to/Capsule SE"
 ### Releases
 
 Every push to `main` runs the type check and the tests (the original's recordings included), builds the game
-and publishes it at `https://capsule-reloaded.github.io/` by pushing the build to the
-`capsule-reloaded/capsule-reloaded.github.io` repository ([workflow](.github/workflows/pages.yml); the secret
-`WEBSITE_DEPLOY_TOKEN` is a fine-grained token for that repository only). A running game compares its build
+and publishes it at [capsule-reloaded.github.io](https://capsule-reloaded.github.io/) ([workflow](.github/workflows/pages.yml)):
+the build is pushed to the [`capsule-reloaded.github.io`](https://github.com/capsule-reloaded/capsule-reloaded.github.io)
+repository, which GitHub Pages serves at the root of the organization's address. That push uses the
+`WEBSITE_DEPLOY_TOKEN` secret, a fine-grained token that can write to that repository only (no expiration). A running game compares its build
 with the `version.json` of the site, so players get a new release the next time they open the game.
 
 ### Project layout
@@ -242,7 +263,7 @@ with the `version.json` of the site, so players get a new release the next time 
 | [`tools/ref`](tools/ref) | The key presses of every recording (`scripts`) and the `Settings.dat` files they start from (`settings`) |
 | [`tools/dev`](tools/dev), [`tools/lib`](tools/lib) | Replay and comparison, pictures, script generators |
 | [`ref`](ref) | Fingerprints of the original's frames for every script |
-| [`android`](android) | The Android TV app: WebView host, TV controllers, build and install scripts |
+| [`android`](android) | The Android TV app: WebView host, TV controllers, build and Play publishing scripts |
 | [`docs`](docs) | Differences from the original, verification, roadmap |
 
 ## Documentation

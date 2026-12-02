@@ -16,8 +16,8 @@ and it is kept close to it on purpose: a fix made there can be carried over here
 - **Picture**: full screen, the TV's 4K mode at the current refresh rate when it has one (never 4K at 30 Hz)
   and its low-latency game mode. How the 800 x 600 picture is scaled in that window is the page's business.
 
-**State (2 December 2026):** version 1.0.0 prepared for Google Play's closed testing ([Google Play](#google-play));
-installed from an APK so far. The app packages the finished game and was
+**State (2 December 2026):** version 1.0.0 (code 3) sent to Google for review on Google Play's closed testing
+([Google Play](#google-play)). The app packages the finished game and was
 played on a Google TV emulator with a virtual remote and a virtual gamepad ([TESTING.md](TESTING.md)); it has
 not been on a real television yet.
 
@@ -92,7 +92,7 @@ computer on the same network. `LAUNCH.bat` then asks for the TV's address the fi
 (`LAUNCH.bat -TvAddress 192.168.1.50`, or `-PairAddress IP:PORT` for the pairing code of Wireless debugging)
 and the TV asks whether to trust this computer. The script only installs on a TV (or a TV emulator:
 `-Serial emulator-5556`), over the app already there, and never uninstalls anything. The app is
-`com.github.capsulereloaded.sideload`; the plain `com.github.capsulereloaded` is kept for a Google Play edition.
+`com.github.capsulereloaded.sideload`; the plain `com.github.capsulereloaded` is the Google Play edition.
 
 By hand, in a PowerShell window (the first line sets `JAVA_HOME`, `ANDROID_HOME` and `PATH` for that window):
 
@@ -163,8 +163,14 @@ node tools\make-app-icons.ts
 Set up as Boom Buds' (`Boom-Buds/android`, same scripts, same choices): package `com.github.capsulereloaded`
 (the sideload edition is `com.github.capsulereloaded.sideload`, so both can be installed), in the
 **ErwinMayerLabs** developer account, closed testing on the **Alpha** track with the testers of the **Erwin Mayer
-Labs Beta** Google group, through the Play service account Boom Buds uses (its path in
-`publishing/local-config.ps1`, which git ignores; the key is not copied). Version 1.0.0 is the first Play build.
+Labs Beta** Google group (`erwin-mayer-labs-beta@googlegroups.com`, signup at
+[its About page](https://groups.google.com/g/erwin-mayer-labs-beta/about)), opt-in link
+`https://play.google.com/apps/testing/com.github.capsulereloaded`, through the Play service account Boom Buds uses
+(its path in `publishing/local-config.ps1`, which git ignores; the key is not copied). Play Console app ID
+4973310528110309385. Version 1.0.0 (code 3) with the listing, app content (IARC rating for all ages: ESRB
+Everyone, PEGI 3; audience 13+) and the Android TV opt-in was sent for review on 2 December 2026.
+
+Testers join the group once, then opt in to each app at its testing link and install from Play on the TV.
 
 The signing keys are in `publishing/secrets/` (ignored by git): **keep a backup of that folder** (the upload and
 sideload keys, their passwords, the version-code counter). The listing texts are in
