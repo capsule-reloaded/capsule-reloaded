@@ -16,7 +16,7 @@ and it is kept close to it on purpose: a fix made there can be carried over here
 - **Picture**: full screen, the TV's 4K mode at the current refresh rate when it has one (never 4K at 30 Hz)
   and its low-latency game mode. How the 800 x 600 picture is scaled in that window is the page's business.
 
-**State (2 December 2026):** version 1.0.0 (code 3) sent to Google for review on Google Play's closed testing
+**State (2 December 2026):** version 1.0.0 (code 3) on Google Play's closed testing
 ([Google Play](#google-play)). The app packages the finished game and was
 played on a Google TV emulator with a virtual remote and a virtual gamepad ([TESTING.md](TESTING.md)); it has
 not been on a real television yet.
