@@ -416,7 +416,7 @@ p { margin: 0.2em 0 0.6em; font-weight: 500; }
 .tile:focus .cap-spin, .tile:hover .cap-spin { transform: rotate(-90deg); }
 .home-small { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6em; }
 .home-small .chip { white-space: nowrap; }
-.home-foot { display: flex; justify-content: center; gap: 0.3em; flex-wrap: wrap; align-self: center; padding: 0.15em 0.4em; border-radius: 999px; background: rgba(3, 8, 23, 0.6); }
+.home-foot { position: absolute; top: 0.9em; right: 1.2em; display: flex; justify-content: flex-end; gap: 0.3em; padding: 0.15em 0.4em; border-radius: 999px; background: rgba(3, 8, 23, 0.6); z-index: 2; }
 .foot-link {
   display: inline-flex;
   align-items: center;

@@ -1,6 +1,6 @@
-// The way between the pages on the classic pages (`?classic`, `?2008`): a small bar in the top right corner, over
-// the picture's corner and faded until pointed at, with the other two ways to play (the new menus, the original
-// menus, the 2008 mode). It shows while the game is in its menus only, never during play, and Ctrl+M goes to the
+// The way back on the classic pages (`?classic`, `?2008`, the new menus' 2008 mode): a small button in the top right
+// corner, over the picture's corner and faded until pointed at, to the new menus (which of the two classic pages the
+// 2008 mode opens is a setting there, Options > Pure original). It shows while the game is in its menus only, never during play, and Ctrl+M goes to the
 // new menus at any time. It is the page's, not the game's: the game's pictures and its input stay as they are.
 
 import type { CapsuleApp } from '../game/app.ts';
@@ -37,7 +37,9 @@ export function showModeBar(app: CapsuleApp, original: boolean): void {
   const bar = document.createElement('nav');
   bar.className = 'mode-bar';
   bar.setAttribute('aria-label', 'other ways to play');
-  const links: [keyof typeof LABELS, string][] = [['modern', ''], original ? ['classic', 'classic'] : ['mode2008', '2008']];
+  // (`original` would pick the other classic page's link; the new menus' setting does that now)
+  void original;
+  const links: [keyof typeof LABELS, string][] = [['modern', '']];
   const anchors = links.map(([label, query], i) => {
     const a = document.createElement('a');
     a.href = pageOf(query);

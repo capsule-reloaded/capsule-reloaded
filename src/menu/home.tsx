@@ -8,7 +8,7 @@ import { Icon } from './icons.tsx';
 import { Logo } from './logo.tsx';
 import { quickStart } from './local.tsx';
 import { isTvApp } from '../input/sets.ts';
-import { pageWith, REPO_URL } from './options.tsx';
+import { mode2008Page, REPO_URL } from './options.tsx';
 
 export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) => void }): JSX.Element {
   const ctx = useMenu();
@@ -84,13 +84,10 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
             <span>{t('options')}</span>
           </button>
         </div>
-        {/* the other ways to play, one press away as in Boom Buds: the original menus (today's fixes) and the 2008 mode */}
+        {/* out of the way in the top right corner, as in Boom Buds: the 2008 mode (Options says which: with today's
+            fixes, or the pure original), GitHub, and on the TV app the way out */}
         <div class="home-foot">
-          <a class="foot-link" href={pageWith('classic')}>
-            <Icon name="retro" />
-            <span>{t('originalMenus')}</span>
-          </a>
-          <a class="foot-link" href={pageWith('2008')}>
+          <a class="foot-link mode2008" href={mode2008Page()}>
             <Icon name="retro" />
             <span>{t('mode2008')}</span>
           </a>

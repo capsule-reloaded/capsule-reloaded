@@ -43,8 +43,9 @@ frame the remake draws was compared with the frame the original draws for the sa
 were checked that way and all of them are identical ([how](docs/VERIFICATION.md)). On top of that exact copy,
 Capsule Reloaded corrects the original's mistakes that a player can notice, each one a switch that can be
 turned back, and adds new menus made for the TV, games of up to four players on one screen, and online play.
-The original menus are still there: add `?classic` to the game's address for the game with the original's
-menus, or `?2008` to play it the 2008 way (the original's fall, controls and scoring), with its bugs fixed.
+The 2008 game is still there, its menus included: **2008 mode** in the top right corner of the home screen (or
+`?classic` in the address). With Options, Pure original on, it is everything exactly as in 2008 but the worst
+bugs (`?2008`).
 
 ## Features
 
@@ -55,8 +56,8 @@ menus, or `?2008` to play it the 2008 way (the original's fall, controls and sco
   over a live background drawn from the game's pictures: capsules fall and turn, now and then pop, and the bugs
   watch from the bottom of the screen. A bug points at what you choose, as in the original menus. Everything
   works with a TV remote, a gamepad, a keyboard, a mouse or a touch screen, in the game's seven languages. The
-  original menus are one choice away (on the home screen, in Options, or `?classic`), and the 2008 mode too; on
-  those pages a corner button leads back to the new menus.
+  2008 mode, with the original menus, is one choice away (top right of the home screen); there a corner button
+  leads back to the new menus.
 - **Up to four players on one screen.** Players join by pressing a key of a free keyboard set or holding a
   gamepad button; each has a card with their device and a live test of their buttons. One start level for everyone by default,
   or each their own (a handicap) once "Same level for everyone" is off. Three
@@ -222,7 +223,7 @@ a QR code to share) or joins one; every device says when it is ready and the hos
 small field that plays by itself until you touch your controls. **Controls** draws each gamepad and keyboard set
 with what each button does, lit while held, and records new keyboard sets.
 
-`?classic` in the address opens the original menus (with today's fixes), `?2008` the 2008 mode. There
+The 2008 mode opens the original menus: `?classic` (with today's fixes), or `?2008` with Pure original on. There
 <kbd>↑</kbd> <kbd>↓</kbd> choose, <kbd>Enter</kbd> accepts, <kbd>Esc</kbd> goes back and <kbd>←</kbd>
 <kbd>→</kbd> move a slider. The mouse works too: point at an item and click it, click the lines at the bottom
 of a panel, drag a slider or turn the wheel; the right button goes back. In a game <kbd>Esc</kbd> (Start on a

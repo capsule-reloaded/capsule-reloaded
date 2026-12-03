@@ -18,6 +18,33 @@ export function pageWith(query: string): string {
   return `${location.pathname}?${query}`;
 }
 
+/** Options > 2008 mode > Pure original: kept on this device. */
+const PURE_KEY = 'capsule.modern.pure2008';
+
+export function pure2008(): boolean {
+  try {
+    return localStorage.getItem(PURE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setPure2008(on: boolean): void {
+  try {
+    localStorage.setItem(PURE_KEY, on ? '1' : '0');
+  } catch {
+    // (a browser that keeps nothing: the choice lasts for this visit's screen only)
+  }
+}
+
+/**
+ * The page of the 2008 mode, one button as in Boom Buds: the 2008 game with its menus and today's fixes (`?classic`),
+ * or, with Pure original on, everything as in 2008 but the worst bugs (`?2008`).
+ */
+export function mode2008Page(): string {
+  return pageWith(pure2008() ? '2008' : 'classic');
+}
+
 export function Options(): JSX.Element {
   const ctx = useMenu();
   const { t, game, app } = ctx;
@@ -90,13 +117,19 @@ export function Options(): JSX.Element {
           </Panel>
         </div>
         <div class="col">
-          <Panel title={t('classicTitle')}>
+          <Panel title={t('mode2008')}>
             <p class="muted">{t('classicText')}</p>
+            <Toggle
+              label={t('pure2008')}
+              help={t('pure2008Help')}
+              value={pure2008()}
+              onChange={(on) => {
+                setPure2008(on);
+                redraw((x) => x + 1);
+              }}
+            />
             <div class="row wrap">
-              <a class="btn" href={pageWith('classic')}>
-                <Icon name="retro" /> {t('originalMenus')}
-              </a>
-              <a class="btn" href={pageWith('2008')}>
+              <a class="btn" href={mode2008Page()}>
                 <Icon name="retro" /> {t('mode2008')}
               </a>
             </div>
