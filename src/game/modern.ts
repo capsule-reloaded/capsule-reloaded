@@ -97,9 +97,25 @@ export interface MatchSetup {
   /**
    * 2 to 4 players: every field gets the same bugs and the same capsules (colours, orientation, and the same
    * Bomber or Flasher for each reward), from random numbers of its own started from one seed at each round
-   * (`CapsuleApp.sameDrawOn`). Off or absent: the game's own random numbers, as the original.
+   * (`CapsuleApp.sameDrawOn`). Off or absent: the game's own random numbers, as the original. One player with a
+   * `seed` (the daily challenge): the field's bugs and capsules come from that seed alone, on every machine.
    */
   sameDraw?: boolean;
+  /**
+   * Network games (src/net/netMatch.ts sets it), 2 to 4 players without `sameDraw`: every field draws its bugs, its
+   * capsules, its rewards and the rest of what it does from random numbers of its own, started at each round from
+   * the round's seed and the player (`Playground.ownDraws`), so that another player's pad arriving late never
+   * changes this player's next capsule. Off or absent: the game's own random numbers, as the original.
+   */
+  ownDraws?: boolean;
+  /**
+   * Network games (src/net/netMatch.ts sets it), 2 to 4 players: GET READY closes only once every player has pressed
+   * CONFIRM, this many frames after the last press (TheGame.netReady), instead of at anybody's first press. Absent:
+   * as the original.
+   */
+  readyDelay?: number;
+  /** with `readyDelay`: the players ready at once (bits, left to right): the computer's players */
+  readyAuto?: number;
 }
 
 export interface MatchResult {
@@ -269,7 +285,13 @@ export function checkedSetup(setup: MatchSetup): MatchSetup {
     roundsToWin: Math.max(1, Math.min(9, Number.isFinite(rounds) ? rounds : 3)),
   };
   if (setup.seed !== undefined) out.seed = setup.seed >>> 0;
-  if (setup.sameDraw === true && players >= 2) out.sameDraw = true;
+  // (one player: only with a seed, the daily challenge of the modern menus, the same for everybody that day)
+  if (setup.sameDraw === true && (players >= 2 || out.seed !== undefined)) out.sameDraw = true;
+  if (setup.ownDraws === true && players >= 2) out.ownDraws = true;
+  if (players >= 2 && typeof setup.readyDelay === 'number' && Number.isFinite(setup.readyDelay)) {
+    out.readyDelay = Math.max(0, Math.min(600, Math.trunc(setup.readyDelay)));
+    out.readyAuto = (setup.readyAuto ?? 0) & ((1 << players) - 1);
+  }
   return out;
 }
 
@@ -327,11 +349,20 @@ export function applyPads(app: CapsuleApp, pads: Uint8Array): void {
     dev[base + 3] = b & PAD.CW ? 0x80 : 0;
     dev[base + 4] = b & PAD.CCW ? 0x80 : 0;
   }
+  // network games: GET READY waits for every player (TheGame.netReady); no dialog key reaches it meanwhile
+  const m = app.match;
+  const s = app.state;
+  const ready = m && m.readyDelay !== undefined && s instanceof TheGame && s.dlgReady !== null && s.readyIn !== -2 ? s : null;
+  let confirmed = 0;
   for (let p = 0; p < MAX_PLAYERS; p++) {
     const b = p < pads.length ? pads[p] & 0xff : 0;
     const pressed = b & ~before[p];
     before[p] = b;
     if (pressed === 0) continue;
+    if (ready) {
+      if (pressed & PAD.CONFIRM) confirmed |= 1 << p;
+      continue;
+    }
     if (app.state instanceof Intro) {
       if (pressed & (PAD.CONFIRM | PAD.BACK)) app.state.skip();
       continue;
@@ -341,6 +372,7 @@ export function applyPads(app: CapsuleApp, pads: Uint8Array): void {
     if (pressed & PAD.CONFIRM) app.onKeyDown(VK.RETURN);
     if (pressed & PAD.BACK) app.onKeyDown(VK.ESCAPE);
   }
+  if (ready) ready.netReady(confirmed, m!.readyDelay!, m!.readyAuto ?? 0);
 }
 
 // ============================================================================================== snapshots
@@ -573,11 +605,12 @@ function hashField(h: Hash, f: Playground): void {
   h.int(f.level);
   h.num(f.pauseAngle);
   h.bool(f.fallBeat);
-  if (f.sameDraw) {
-    // same draw: the field's own random numbers (nothing is added to the hash without it)
+  if (f.sameDraw || f.ownDraws) {
+    // same draw, own draws: the field's own random numbers (nothing is added to the hash without them)
     h.int(f.layoutDraws.current);
     h.int(f.capsuleDraws.current);
     h.int(f.rewardDraws.current);
+    if (f.ownDraws) h.int(f.ownMoreDraws.current);
   }
   const c = f.capsule;
   hashSprite(h, c);

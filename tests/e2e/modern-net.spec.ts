@@ -57,9 +57,10 @@ test('a two-player network match between two pages', async ({ browser }) => {
     await expect.poll(async () => (await info(p)).state, { timeout: 20_000 }).toBe(2);
     expect((await info(p)).players).toBe(2);
   }
-  // GET READY: Enter on the host starts the round everywhere
+  // GET READY: in a network match it waits for every player (MatchSetup.readyDelay): Enter on both
   await expect.poll(async () => (await info(b)).dialog, { timeout: 15_000 }).toBe(true);
   await a.keyboard.press('Enter');
+  await b.keyboard.press('Enter');
   for (const p of [a, b]) await expect.poll(async () => (await info(p)).dialog, { timeout: 15_000 }).toBe(false);
   for (const k of ['ArrowLeft', 'Comma', 'ArrowDown']) {
     await a.keyboard.press(k);

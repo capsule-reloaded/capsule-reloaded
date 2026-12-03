@@ -7,6 +7,8 @@ import { Bug, Hints, Modal, Title } from './ui.tsx';
 import { Icon } from './icons.tsx';
 import { Logo } from './logo.tsx';
 import { quickStart } from './local.tsx';
+import { clock, dailyOf, dailyView } from './daily.ts';
+import { langTag } from './dailyScreen.tsx';
 import { isTvApp } from '../input/sets.ts';
 import { mode2008Page, REPO_URL } from './options.tsx';
 
@@ -23,6 +25,16 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
   const ctx = useMenu();
   const { t, go } = ctx;
   const quick = quickStart(ctx);
+  const today = dailyOf();
+  const dailyRec = dailyView(today);
+  const date = new Date(today.day * 86400000);
+  const dayNum = date.getUTCDate();
+  let month = '';
+  try {
+    month = new Intl.DateTimeFormat(langTag(ctx), { month: 'short', timeZone: 'UTC' }).format(date).replace('.', '');
+  } catch {
+    month = String(date.getUTCMonth() + 1);
+  }
   return (
     <div class="screen home">
       <div class="home-title">
@@ -65,15 +77,33 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
               </span>
             </button>
           )}
-          <button class="tile" onClick={() => go('online')}>
-            <span class="tile-art badge-ico">
-              <Icon name="globe" />
-            </span>
-            <span class="tile-text">
-              <Title text={t('online')} tone="white" size={1.6} />
-              <small>{t('onlineSub')}</small>
-            </span>
-          </button>
+          <div class="home-pair">
+            <button class="tile" onClick={() => go('online')}>
+              <span class="tile-art badge-ico">
+                <Icon name="globe" />
+              </span>
+              <span class="tile-text">
+                <Title text={t('online')} tone="white" size={1.6} />
+                <small>{t('onlineSub')}</small>
+              </span>
+            </button>
+            {/* the daily challenge: today's date on a little calendar page, and this device's best of the day */}
+            <button class="tile daily-tile" onClick={() => go('daily')}>
+              <span class="tile-art">
+                <span class="cal-page" aria-hidden="true">
+                  <small>{month}</small>
+                  <b>{dayNum}</b>
+                </span>
+              </span>
+              <span class="tile-text">
+                <Title text={t('daily')} tone="white" size={1.6} />
+                <small>
+                  {dailyRec.best > 0 ? t('dailyBestSub', { time: clock(dailyRec.best) }) : t('dailySub')}
+                  {dailyRec.streak > 1 ? ` · 🔥 ${dailyRec.streak}` : ''}
+                </small>
+              </span>
+            </button>
+          </div>
         </div>
         <div class="home-small">
           <button class="chip" onClick={() => go('howto')}>

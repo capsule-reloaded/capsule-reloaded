@@ -54,6 +54,15 @@ async function home(page: Page): Promise<void> {
   await onScreen(page, 'home');
 }
 
+/** The modern pause menu with the keyboard: down to Leave the match, Enter, right to Leave in the question, Enter. */
+async function leaveByPause(page: Page): Promise<void> {
+  await key(page, 'ArrowDown', 250);
+  await key(page, 'ArrowDown', 250);
+  await key(page, 'Enter', 400);
+  await key(page, 'ArrowRight', 250);
+  await key(page, 'Enter', 400);
+}
+
 /** A gamepad of the standard mapping that the test presses (navigator.getGamepads answers it). */
 async function addPad(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -143,9 +152,11 @@ test('every screen with a gamepad alone', async ({ page }) => {
   await onScreen(page, 'local');
   await padPress(page, PAD_B);
   await onScreen(page, 'home');
-  // down to Online, down to the row of small buttons (the one under the middle: Controls)
+  // down to Online (Daily challenge beside it), down to the row of small buttons (How to play, under Online), right
+  // to Controls
   await padPress(page, PAD_DOWN);
   await padPress(page, PAD_DOWN);
+  await padPress(page, PAD_RIGHT);
   await padPress(page, PAD_A);
   await onScreen(page, 'controls');
   await padPress(page, PAD_B);
@@ -179,13 +190,12 @@ test('a one-player game from the menus: played, paused, left back to the menus',
   expect((await info(page)).back).toBe('pause');
   for (const k of ['ArrowLeft', 'Comma', 'ArrowRight', 'ArrowRight', 'Period', 'ArrowDown']) await key(page, k, 120);
   await page.waitForTimeout(1200);
-  // pause: the game's own pause panel
+  // pause: the modern pause menu (the game's own panel stays for the 2008 pages and network matches)
   await key(page, 'Escape', 600);
-  await expect.poll(async () => (await info(page)).dialog).toBe(true);
+  await onScreen(page, 'pause');
   expect((await info(page)).back).toBe('back');
-  // EXIT TO MAIN MENU
-  await key(page, 'ArrowDown', 300);
-  await key(page, 'Enter', 300);
+  // Leave the match, asked first (the question's focus is on Keep playing)
+  await leaveByPause(page);
   await expect.poll(async () => (await info(page)).phase, { timeout: 15_000 }).toBe('menus');
   await onScreen(page, 'home');
   expect(errors).toEqual([]);
@@ -208,9 +218,8 @@ test('two players join with their keys and play side by side', async ({ page }) 
   for (const k of ['KeyS', 'ArrowLeft', 'KeyA', 'Comma', 'KeyD', 'ArrowDown']) await key(page, k, 120);
   await page.waitForTimeout(1500);
   await key(page, 'Escape', 600);
-  await expect.poll(async () => (await info(page)).dialog).toBe(true);
-  await key(page, 'ArrowDown', 300);
-  await key(page, 'Enter', 300);
+  await onScreen(page, 'pause');
+  await leaveByPause(page);
   await expect.poll(async () => (await info(page)).phase, { timeout: 15_000 }).toBe('menus');
   // Play again keeps the line-up: two players
   await onScreen(page, 'home');

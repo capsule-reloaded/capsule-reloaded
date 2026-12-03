@@ -2,7 +2,7 @@
 
 import type { JSX } from 'preact';
 
-export type IconName = 'globe' | 'pad' | 'cup' | 'gear' | 'exit' | 'keyboard' | 'remote' | 'touch' | 'link' | 'home' | 'retro' | 'users' | 'help';
+export type IconName = 'globe' | 'pad' | 'cup' | 'gear' | 'exit' | 'keyboard' | 'remote' | 'touch' | 'link' | 'home' | 'retro' | 'users' | 'help' | 'bot' | 'calendar' | 'share' | 'play' | 'restart';
 
 export function Icon(props: { name: IconName; class?: string }): JSX.Element {
   const p = { fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const;
@@ -94,6 +94,44 @@ export function Icon(props: { name: IconName; class?: string }): JSX.Element {
           <rect x="3" y="4" width="18" height="12" rx="1.5" />
           <path d="M9 20h6M12 16v4" />
           <path d="M7 8h5v3H7z" fill="currentColor" stroke="none" />
+        </g>
+      );
+      break;
+    case 'bot':
+      body = (
+        <g {...p}>
+          <rect x="4.5" y="8" width="15" height="11" rx="3" />
+          <path d="M12 8V4.5M9.5 4.5h5M2.5 12.5v3M21.5 12.5v3" />
+          <circle cx="9" cy="13" r="1.3" fill="currentColor" />
+          <circle cx="15" cy="13" r="1.3" fill="currentColor" />
+          <path d="M9.5 16.5h5" />
+        </g>
+      );
+      break;
+    case 'calendar':
+      body = (
+        <g {...p}>
+          <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+          <path d="M3.5 10h17M8 3v4M16 3v4" />
+        </g>
+      );
+      break;
+    case 'share':
+      body = (
+        <g {...p}>
+          <path d="M12 15V3.5M7.5 8 12 3.5 16.5 8" />
+          <path d="M5 12.5v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+        </g>
+      );
+      break;
+    case 'play':
+      body = <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />;
+      break;
+    case 'restart':
+      body = (
+        <g {...p}>
+          <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
+          <path d="M4 4v4.5h4.5" />
         </g>
       );
       break;

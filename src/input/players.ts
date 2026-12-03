@@ -107,6 +107,7 @@ export class PadReader {
       const gp = padOf(set.id);
       return gp ? padBits(gp, false) : 0;
     }
+    if (set.kind === 'cpu') return 0;
     let bits = 0;
     for (const [code, b] of Object.entries(TOUCH_BITS)) if (this.touch.down.has(code)) bits |= b;
     return bits;

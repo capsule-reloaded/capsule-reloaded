@@ -115,7 +115,7 @@ describe('MQTT codec', () => {
 describe("Capsule's own rooms", () => {
   it('meet on topics of their own, never on those of Boom Buds', () => {
     // Boom Buds: `boombuds/1/<hash of "boombuds:CODE">`; its LAN games on `boombuds/lan/1/...`
-    expect(roomTopic('ABC234')).toMatch(/^capsule-reloaded\/1\/[0-9a-f]{16}$/);
+    expect(roomTopic('ABC234')).toMatch(/^capsule-reloaded\/2\/[0-9a-f]{16}$/);
     expect(roomTopic('ABC234')).not.toContain('boombuds');
   });
 });

@@ -8,7 +8,7 @@ import { useLayoutEffect, useState } from 'preact/hooks';
 import './menu.css';
 import type { CapsuleApp } from '../game/app.ts';
 import { SND } from '../game/app.ts';
-import { Ctx, type DeviceKind, type LocalStart, type MenuContext, type ScreenId, type ShownResult } from './ctx.ts';
+import { Ctx, DIFFICULTY_NAMES, type DeviceKind, type LocalStart, type MenuContext, type PauseHost, type ScreenId, type ShownResult } from './ctx.ts';
 import { BUG_IDLE, MenuArt } from './art.ts';
 import { MenuBackground } from './background.ts';
 import { focusables, Nav } from './nav.ts';
@@ -22,6 +22,9 @@ import { HowTo } from './howto.tsx';
 import { Scores } from './scores.tsx';
 import { Result } from './result.tsx';
 import { Online, type OnlineState } from './online.tsx';
+import { DailyScreen } from './dailyScreen.tsx';
+import { Pause } from './pause.tsx';
+import { DemoOverlay } from './demo.tsx';
 import type { ControlPrefs, ControlSet } from '../input/sets.ts';
 import { isTouchOnly, isTvApp, padSetName } from '../input/sets.ts';
 import type { PadReader } from '../input/players.ts';
@@ -32,6 +35,8 @@ export interface MenusHost {
   /** the TV app: leave it (AndroidHost.exit) */
   leave(): void;
   online: OnlineState;
+  /** the local match, for its pause menu */
+  pause: PauseHost;
 }
 
 const BUILTIN_NAMES: Record<string, StringKey> = { 'kb-arrows': 'kbArrows', 'kb-esdf': 'kbEsdf', 'kb-ijkl': 'kbIjkl', 'kb-numpad': 'kbNumpad' };
@@ -98,6 +103,8 @@ export class Menus {
     });
     this.nav.onBack = () => {
       if (this.root.querySelector('.modal-wrap')) return;
+      // the pause menu of a match: Back (Esc, B, the remote's Back) goes back to the game
+      if (this.screen === 'pause') return this.host.pause.resume();
       if (this.screen === 'home') {
         // the TV's Back on the main menu: leave the app (asked first)
         if (isTvApp()) {
@@ -135,6 +142,7 @@ export class Menus {
     this.result = result;
     this.isOpen = true;
     this.stack = screen === 'home' ? [] : ['home'];
+    this.root.classList.remove('overlay');
     this.root.classList.add('open');
     this.background.start();
     this.show(screen);
@@ -142,11 +150,28 @@ export class Menus {
     this.playMusic();
   }
 
+  /**
+   * The menus over the game, without their background or music: the pause menu of a match (navigated as the menus
+   * are) or the demo's few words (nothing to press: any input ends the demo, src/menu/modernPage.ts).
+   */
+  openOverlay(screen: 'pause' | 'demo'): void {
+    this.result = null;
+    this.isOpen = true;
+    this.stack = [];
+    this.background.stop();
+    this.root.classList.add('open', 'overlay');
+    this.show(screen);
+    if (screen === 'pause') {
+      this.nav.start();
+      this.startAction = () => this.host.pause.resume();
+    } else this.nav.stop();
+  }
+
   /** The menus go away (a match starts). */
   close(): void {
     this.nav.stop();
     this.isOpen = false;
-    this.root.classList.remove('open');
+    this.root.classList.remove('open', 'overlay');
     this.background.stop();
     this.startAction = null;
     this.backAction = null;
@@ -230,6 +255,7 @@ export class Menus {
   setName(set: ControlSet | null): string {
     if (!set) return '?';
     if (set.kind === 'touch') return text(this.lang, 'touch');
+    if (set.kind === 'cpu') return `${text(this.lang, 'bot')} · ${text(this.lang, DIFFICULTY_NAMES[set.cpu ?? 0])}`;
     if (set.kind === 'pad') return set.padName === 'TV remote' ? text(this.lang, 'remote') : padSetName(set);
     if (set.name) return set.name;
     const k = BUILTIN_NAMES[set.id];
@@ -268,6 +294,7 @@ export class Menus {
       keyboards: !(isTouchOnly() || isTvApp()) || this.keyboardSeen,
       result: this.result,
       online: this.host.online,
+      pause: this.screen === 'pause' ? this.host.pause : null,
       redraw: () => this.redraw(),
     };
   }
@@ -301,6 +328,15 @@ function App(props: { menus: Menus }): JSX.Element {
       break;
     case 'result':
       screen = <Result />;
+      break;
+    case 'daily':
+      screen = <DailyScreen />;
+      break;
+    case 'pause':
+      screen = <Pause />;
+      break;
+    case 'demo':
+      screen = <DemoOverlay />;
       break;
     default:
       screen = <Home askLeave={menus.askLeave} onLeaveAnswer={(yes) => (yes ? menus.host.leave() : ((menus.askLeave = false), menus.redraw()))} />;

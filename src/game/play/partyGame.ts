@@ -25,7 +25,7 @@ import { CapsuleMenu } from '../menu/capsuleMenu.ts';
 import { padKeys, PARTY_H, PARTY_W } from '../modern.ts';
 import { AppState, STATE_GAME } from '../state.ts';
 import { roundCompleteText } from '../translations.ts';
-import { PG_APPEARING, PG_COMPLETE, PG_OVER, PG_PLAYING, PG_READY, Playground } from './playground.ts';
+import { ownDrawsOn, PG_APPEARING, PG_COMPLETE, PG_OVER, PG_PLAYING, PG_READY, Playground } from './playground.ts';
 import { reloadedText } from './reloadedTexts.ts';
 import { TheGame } from './theGame.ts';
 
@@ -149,8 +149,8 @@ export class PartyGame extends TheGame {
     const app = this.app;
     const n = this.players;
     app.seedRandom();
-    // same draw: the seed of the fields' own numbers for this round
-    if (app.sameDrawOn()) app.startDraws();
+    // same draw, own draws: the seed of the fields' own numbers for this round
+    if (app.sameDrawOn() || ownDrawsOn(app)) app.startDraws();
     this.levels = levels.map((l) => (l >>> 0 > 20 ? 20 : l));
     this.level = this.levels[0];
     this.level2 = this.levels[1];
@@ -511,6 +511,7 @@ export class PartyGame extends TheGame {
   }
 
   override showGetReady(): void {
+    this.resetReady();
     this.stopTick();
     const lines = [this.text(L.GET_READY), `${this.text(L.LEVEL)} ${this.levels.map((l) => digits(l, 2)).join(' - ')}`, this.tally(), this.text(L.ENTER_START)];
     const d = (this.dlgReady = this.newPanel(this.panelWidth(lines), 150));

@@ -2,7 +2,8 @@
 // and loss (inputs may be lost, control messages arrive in order), each running its own copy of a game
 // through a NetMatch (src/net/netMatch.ts), on a virtual clock.
 
-import { NetMatch, STEP_MS, type MatchNet, type NetGame, type NetMatchEvent, type NetStart, type NetMatchOptions } from '../src/net/netMatch.ts';
+import { cpuNumber } from '../src/input/sets.ts';
+import { NetMatch, READY_DELAY, STEP_MS, type MatchNet, type NetGame, type NetMatchEvent, type NetStart, type NetMatchOptions } from '../src/net/netMatch.ts';
 import { decodeInputMsg } from '../src/net/mesh.ts';
 import type { InputMsg } from '../src/net/rollback.ts';
 import type { CtlMsg } from '../src/net/netSession.ts';
@@ -193,14 +194,25 @@ export function connect<S>(
   makeGame: (start: NetStart, i: number) => NetGame<S>,
   opts: (i: number) => NetMatchOptions<S> = () => ({}),
   levels?: number[],
+  /** the controls of slot i, as the lobby names them (a bot: cpu<n>.<difficulty>); `pad<j>` by default */
+  ctlOf?: (slot: number) => string | undefined,
+  /** GET READY's wait after the last player (MatchSetup.readyDelay, as the lobby sets it); below 0: the original's */
+  readyDelay = READY_DELAY,
 ): { machines: Machine<S>[]; start: NetStart } {
   const ids = perMachine.map((_, i) => 100 + i);
   const names = perMachine.map((_, i) => `M${i}`);
   const nets = ids.map((id, i) => new FakeNet(hub, id, ids[0], names[i]));
   for (const n of nets) n.members = nets.filter((x) => x !== n).map((x) => ({ id: x.myId, name: x.name }));
   const slots = perMachine.flatMap((k, i) => Array.from({ length: k }, (_, j) => ({ owner: ids[i], ctl: `pad${j}`, name: k > 1 ? `${names[i]} ${j + 1}` : names[i] })));
+  slots.forEach((s, i) => (s.ctl = ctlOf?.(i) ?? s.ctl));
   const players = slots.length as 1 | 2 | 3 | 4;
-  const start: NetStart = { match: 1, setup: { players, mode: 0, levels: levels ?? slots.map(() => 5), roundsToWin: 3, seed: 0x5eed1234 }, slots };
+  // (as the lobby starts network matches, LobbyModel.start: every field from its own random numbers; GET READY waits
+  // for every player, the bots at once)
+  const start: NetStart = { match: 1, setup: { players, mode: 0, levels: levels ?? slots.map(() => 5), roundsToWin: 3, seed: 0x5eed1234, ownDraws: players >= 2 }, slots };
+  if (players >= 2 && readyDelay >= 0) {
+    start.setup.readyDelay = readyDelay;
+    start.setup.readyAuto = slots.reduce((bits, s, i) => (cpuNumber(s.ctl) ? bits | (1 << i) : bits), 0);
+  }
   const machines = nets.map((net, i) => {
     const game = makeGame(start, i);
     const match = new NetMatch<S>(game, net, start, { now: () => hub.now, ...opts(i) });

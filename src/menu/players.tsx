@@ -17,6 +17,7 @@ export function setIcon(s: ControlSet | null): JSX.Element {
   if (!s) return <Icon name="users" />;
   if (s.kind === 'keys') return <Icon name="keyboard" />;
   if (s.kind === 'touch') return <Icon name="touch" />;
+  if (s.kind === 'cpu') return <Icon name="bot" />;
   if (s.padName === TV_REMOTE) return <Icon name="remote" />;
   return <Icon name="pad" />;
 }
@@ -104,6 +105,20 @@ export function ButtonTest(props: { set: ControlSet | null }): JSX.Element {
   );
 }
 
+/** A bot's place on its card (where a person's card tests their buttons): its face and its difficulty, as pips. */
+function BotFace(props: { difficulty: number }): JSX.Element {
+  return (
+    <div class="bot-face" aria-hidden="true">
+      <Icon name="bot" class="ico bot-ico" />
+      <span class="pips">
+        {[0, 1, 2, 3].map((k) => (
+          <i class={k <= props.difficulty ? 'on' : ''} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
 /** A player of the line-up. A card is one stop of the navigation; Enter goes into it (src/menu/nav.ts). */
 export function PlayerCard(props: {
   index: number;
@@ -141,7 +156,13 @@ export function PlayerCard(props: {
           </button>
         )}
       </div>
-      {props.local !== false ? <ButtonTest set={props.set} /> : props.set && <SetKeys set={props.set} />}
+      {props.set?.kind === 'cpu' ? (
+        <BotFace difficulty={props.set.cpu ?? 0} />
+      ) : props.local !== false ? (
+        <ButtonTest set={props.set} />
+      ) : (
+        props.set && <SetKeys set={props.set} />
+      )}
       <div class="pc-body">
         {props.children}
         {props.onPick && (

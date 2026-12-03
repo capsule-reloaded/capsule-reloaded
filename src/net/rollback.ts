@@ -2,12 +2,17 @@
 // are new).
 //
 // Every peer simulates the full game deterministically from the same inputs. Local inputs are applied
-// after an optional input delay and broadcast; remote inputs are predicted (last known input repeated)
-// until they arrive. When a confirmed input differs from the prediction, the session restores the
-// snapshot taken before that tick and re-simulates up to the present.
+// after an optional input delay and broadcast; remote inputs are predicted (by default the last known input
+// repeated, see `predict`) until they arrive. When a confirmed input differs from the prediction, the session
+// restores the last snapshot taken before that tick and re-simulates up to the present.
+//
+// Snapshots are taken every SNAP_EVERY ticks only: saving a state costs far more than playing a frame again
+// (about 0.5 ms against 0.02 ms for the game's muted frames), and on a slow link a correction goes back 30 to 50
+// frames. Each saved snapshot recycles the memory of the one its ring slot held.
 
 export interface RollbackGame<S> {
-  saveState(): S;
+  /** `recycle`: a snapshot of this game no longer needed, whose memory may be reused */
+  saveState(recycle?: S): S;
   loadState(s: S): void;
   /** Advance one tick with one input value per player slot. `replay` is true when re-simulating. */
   step(inputs: Uint8Array, tick: number, replay: boolean): void;
@@ -32,8 +37,18 @@ export const HISTORY = 512; // input ring buffer size in ticks (8.5 s at 60 Hz)
  * ticks still needed.
  */
 export const AHEAD = HISTORY / 4;
-/** state snapshots kept: a rollback never goes deeper than maxPrediction + 1 ticks */
-const SNAPS = 64;
+/** a snapshot every this many ticks */
+export const SNAP_EVERY = 4;
+/** snapshots kept (SNAPS * SNAP_EVERY ticks back): a rollback never goes deeper than maxPrediction + SNAP_EVERY ticks */
+const SNAPS = 48;
+/** the largest maxPrediction a session may be given (a rollback must find its snapshot in the ring) */
+export const MAX_PREDICTION = 90;
+
+/**
+ * How a remote player's input is predicted for a tick not received yet: from the last one received (`last`, at
+ * tick `lastTick`), for tick `t`. The default repeats it.
+ */
+export type Predict = (last: number, lastTick: number, t: number, player: number) => number;
 
 export class RollbackSession<S> {
   readonly players: number;
@@ -48,6 +63,10 @@ export class RollbackSession<S> {
   private used: Int16Array[];
   private lastConfirmed: Int32Array;
   private snapshots: (S | undefined)[] = new Array(SNAPS);
+  /** the tick each ring slot's snapshot is of */
+  private snapTicks = new Int32Array(SNAPS).fill(-1);
+  /** how remote inputs not received yet are predicted (null: the last one repeated) */
+  predict: Predict | null = null;
   /** local players whose inputs every peer knows anyway (empty slots): never broadcast */
   readonly quiet = new Set<number>();
   /** players taken over: their inputs are sent again from `from` until tick `until` (peers may have missed them) */
@@ -60,6 +79,13 @@ export class RollbackSession<S> {
    * tick as we last heard it is that much behind its tick now.
    */
   readonly delayTicks: Float64Array;
+  /**
+   * Ticks we are ahead of each remote player's machine, averaged over its messages (about a second): every message
+   * tells the sender's tick when it was sent; with the one-way delay added, each says where that machine is now.
+   * The average of all of them, not the newest only, so that the jitter of the link cancels out.
+   */
+  private advantage: Float64Array;
+  private advantageSeen: Uint8Array;
   private game: RollbackGame<S>;
   /** Called with each locally produced input message, to be broadcast to all peers. */
   send: (msg: InputMsg) => void = () => {};
@@ -85,7 +111,10 @@ export class RollbackSession<S> {
     this.remoteNow = new Int32Array(players);
     this.remoteAck = new Int32Array(players).fill(-1);
     this.delayTicks = new Float64Array(players);
+    this.advantage = new Float64Array(players);
+    this.advantageSeen = new Uint8Array(players);
     this.snapshots[0] = game.saveState();
+    this.snapTicks[0] = 0;
     // The first ticks of every player are neutral (nobody can have pressed anything yet): this machine's players'
     // first `inputDelay` ticks, the others' first `peerDelay` (a machine with a longer delay sends the rest)
     for (let p = 0; p < players; p++) for (let t = 0; t < (this.local.has(p) ? inputDelay : peerDelay); t++) this.record(p, t, 0);
@@ -131,6 +160,13 @@ export class RollbackSession<S> {
     if (!Number.isInteger(msg.tick) || !Array.isArray(msg.inputs)) return;
     const horizon = this.tick + AHEAD;
     if (Number.isInteger(msg.now) && msg.now > this.remoteNow[p]) this.remoteNow[p] = Math.min(msg.now, horizon);
+    if (Number.isInteger(msg.now) && msg.now >= 0 && msg.now <= horizon) {
+      const a = this.tick - (msg.now + this.delayTicks[p]);
+      if (!this.advantageSeen[p]) {
+        this.advantageSeen[p] = 1;
+        this.advantage[p] = a;
+      } else this.advantage[p] += (a - this.advantage[p]) / 64;
+    }
     // (nobody can have acknowledged inputs this machine has not made yet: a larger ack would stop it sending them)
     if (Number.isInteger(msg.ack) && msg.ack > this.remoteAck[p]) this.remoteAck[p] = Math.min(msg.ack, this.tick + this.inputDelay - 1);
     for (let k = 0; k < msg.inputs.length; k++) {
@@ -147,7 +183,18 @@ export class RollbackSession<S> {
   private inputFor(p: number, t: number): number {
     if (this.isKnown(p, t)) return this.inputs[p][t % HISTORY];
     const c = this.lastConfirmed[p];
-    return c >= 0 ? this.inputs[p][c % HISTORY] : 0;
+    const last = c >= 0 ? this.inputs[p][c % HISTORY] : 0;
+    return this.predict && !this.local.has(p) ? this.predict(last, c, t, p) & 0xff : last;
+  }
+
+  /** Every player's input at tick t when all of them are known (on every machine the same), else null. */
+  confirmedInputs(t: number, out = new Uint8Array(this.players)): Uint8Array | null {
+    if (t < 0 || t <= this.tick - HISTORY + 2) return null;
+    for (let p = 0; p < this.players; p++) {
+      if (!this.isKnown(p, t)) return null;
+      out[p] = this.inputs[p][t % HISTORY];
+    }
+    return out;
   }
 
   private simulate(t: number, replay: boolean): void {
@@ -158,7 +205,11 @@ export class RollbackSession<S> {
       this.used[p][t % HISTORY] = v;
     }
     this.game.step(ins, t, replay);
-    this.snapshots[(t + 1) % SNAPS] = this.game.saveState();
+    if ((t + 1) % SNAP_EVERY === 0) {
+      const i = ((t + 1) / SNAP_EVERY) % SNAPS;
+      this.snapshots[i] = this.game.saveState(this.snapshots[i]);
+      this.snapTicks[i] = t + 1;
+    }
   }
 
   /**
@@ -177,16 +228,30 @@ export class RollbackSession<S> {
     return adv;
   }
 
+  /** `frameAdvantage`, averaged over the messages of about a second (`advantage`): the jitter of the links cancels out. */
+  smoothAdvantage(): number {
+    let adv = 0;
+    let any = false;
+    for (let p = 0; p < this.players; p++) {
+      if (this.local.has(p) || !this.advantageSeen[p]) continue;
+      adv = any ? Math.max(adv, this.advantage[p]) : this.advantage[p];
+      any = true;
+    }
+    return adv;
+  }
+
   /** Re-simulate from the earliest mispredicted tick, if any. */
   private resolveRollback(): void {
     if (this.rollbackFrom >= this.tick) {
       this.rollbackFrom = Infinity;
       return;
     }
-    const from = this.rollbackFrom;
+    // the last snapshot at or before the first tick to play again (the ticks before it play as they did)
+    const from = this.rollbackFrom - (this.rollbackFrom % SNAP_EVERY);
     this.rollbackFrom = Infinity;
-    const snap = this.snapshots[from % SNAPS];
-    if (snap === undefined) throw new Error(`no snapshot for tick ${from}`);
+    const i = (from / SNAP_EVERY) % SNAPS;
+    const snap = this.snapshots[i];
+    if (snap === undefined || this.snapTicks[i] !== from) throw new Error(`no snapshot for tick ${from}`);
     this.game.loadState(snap);
     const n = this.tick - from;
     this.rollbacks++;
@@ -197,7 +262,7 @@ export class RollbackSession<S> {
 
   /** True when the next advance() would stall because we are too far ahead of confirmations. */
   wouldStall(): boolean {
-    return this.tick - this.confirmedTick() > this.maxPrediction;
+    return this.tick - this.confirmedTick() > Math.min(this.maxPrediction, MAX_PREDICTION);
   }
 
   /**

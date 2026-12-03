@@ -6,7 +6,7 @@
 
 import { connectedPads, padOf, padSetId, parsePadId, shortPadName, TV_REMOTE } from './gamepads.ts';
 
-export type ControlKind = 'keys' | 'pad' | 'touch';
+export type ControlKind = 'keys' | 'pad' | 'touch' | 'cpu';
 
 /** The six keys of a keyboard set: left, right, down (drop), turn anticlockwise, turn clockwise, up (menus). */
 export const ACTIONS = ['left', 'right', 'down', 'ccw', 'cw', 'up'] as const;
@@ -23,6 +23,29 @@ export interface ControlSet {
   padName?: string;
   padRank?: number;
   builtin?: boolean;
+  /** a bot (src/input/cpu.ts): its difficulty, 0 Easy to 3 Hardest */
+  cpu?: number;
+}
+
+/**
+ * A bot is a control set too, so that a line-up, Play again and an online lobby keep it as they keep a person's
+ * controls: `cpu<n>.<difficulty>`, n telling two bots of one line-up apart (cpu1.2: the first bot, Hard).
+ */
+const CPU_ID = /^cpu(\d)\.([0-3])$/;
+
+export function cpuId(n: number, difficulty: number): string {
+  return `cpu${n}.${difficulty}`;
+}
+
+export function cpuSet(id: string): ControlSet | null {
+  const m = CPU_ID.exec(id);
+  return m ? { id, name: '', kind: 'cpu', cpu: Number(m[2]) } : null;
+}
+
+/** The number of a bot (cpu<n>.d), 0 for a person's controls. */
+export function cpuNumber(id: string): number {
+  const m = CPU_ID.exec(id);
+  return m ? Number(m[1]) : 0;
 }
 
 /**
@@ -104,7 +127,7 @@ export class ControlPrefs {
     const pad = parsePadId(id);
     if (pad) return { id, name: '', kind: 'pad', padName: pad.name, padRank: pad.rank };
     if (id === 'touch') return TOUCH_SET;
-    return null;
+    return cpuSet(id);
   }
 
   /** The keyboard set a key belongs to (for "press a key to join"). */
@@ -117,6 +140,7 @@ export class ControlPrefs {
 export function setsClash(a: ControlSet, b: ControlSet): boolean {
   if (a.id === b.id) return true;
   if (a.kind === 'keys' && b.kind === 'keys') return a.keys!.some((k) => b.keys!.includes(k));
+  if (a.kind === 'cpu' && b.kind === 'cpu') return cpuNumber(a.id) === cpuNumber(b.id);
   return false;
 }
 
@@ -132,6 +156,7 @@ export function isTouchOnly(): boolean {
 export function setHere(set: ControlSet, keyboards: boolean, touch: boolean): boolean {
   if (set.kind === 'keys') return keyboards;
   if (set.kind === 'touch') return touch;
+  if (set.kind === 'cpu') return true;
   return !!padOf(set.id);
 }
 

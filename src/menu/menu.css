@@ -1027,3 +1027,118 @@ kbd sub { font-size: 0.55em; font-weight: 700; opacity: 0.75; margin-left: 0.1em
   .chip:hover .ico { color: #fff; }
   .tile:hover { transform: translateY(-0.08em); box-shadow: 0 0.6em 1.4em rgba(0, 0, 0, 0.45); }
 }
+
+/* ------------------------------------------------------------------- the menus over a game (pause, demo) */
+/* the game shows through: no background of the menus' own, the pause menu darkens it, the demo leaves it bright */
+#menu-root.overlay { background: transparent; }
+#menu-root.overlay .menu-bg { display: none; }
+#menu-root.overlay .screen-wrap { animation: menu-in 0.18s ease-out; }
+
+.pause-screen { align-items: center; justify-content: center; background: rgba(2, 6, 20, 0.72); backdrop-filter: blur(3px); }
+.pause-box { width: min(58em, 96vw); display: flex; flex-direction: column; gap: 1em; animation: result-in 0.3s cubic-bezier(0.2, 1.3, 0.4, 1); }
+.pause-head { display: flex; justify-content: center; }
+.pause-grid { display: grid; grid-template-columns: minmax(14em, 0.8fr) 1.2fr; gap: 1.2em; align-items: start; }
+.pause-actions { display: flex; flex-direction: column; gap: 0.7em; padding-top: 0.2em; }
+.pause-actions .btn { justify-content: flex-start; width: 100%; }
+.pause-actions .btn .ico { width: 1.2em; height: 1.2em; }
+.pause-side { display: flex; flex-direction: column; gap: 0.9em; min-width: 0; }
+.pause-players { display: flex; flex-direction: column; gap: 0.45em; }
+.pp-row { display: flex; align-items: center; gap: 0.6em; min-width: 0; }
+.pp-dev { display: inline-flex; align-items: center; gap: 0.35em; color: var(--muted); font-size: 0.85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-dev .ico { width: 1.1em; height: 1.1em; }
+.pp-row .pc-keys { font-size: 0.72em; }
+#menu-root .btn.danger { color: #ffc2c2; }
+
+.demo-screen { pointer-events: none; padding: 1em 1.6em 1.4em; justify-content: flex-end; align-items: center; }
+.demo-badge {
+  padding: 0.1em 0.6em;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #3a2400;
+  font: 400 0.8em 'Lilita One', system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.demo-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.4em 1.4em 0.4em 0.8em;
+  border-radius: 999px;
+  background: rgba(3, 8, 23, 0.78);
+  border: 0.12em solid rgba(255, 210, 58, 0.75);
+  color: #fff;
+  font: 400 1.25em 'Lilita One', system-ui, sans-serif;
+  letter-spacing: 0.03em;
+  animation: demo-pulse 2.2s ease-in-out infinite;
+}
+.demo-mark { width: 2.2em; height: auto; overflow: visible; }
+@keyframes demo-pulse { 50% { box-shadow: 0 0 1.6em rgba(255, 210, 58, 0.5); transform: scale(1.04); } }
+
+/* ------------------------------------------------------------------------------- the daily challenge */
+.home-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7em; }
+.home-pair .tile { min-width: 0; }
+.home-pair .tile-art { width: 4em; }
+.home-pair .tile-text small { overflow: hidden; text-overflow: ellipsis; }
+.daily-tile { background: linear-gradient(180deg, rgba(120, 60, 170, 0.9), rgba(54, 22, 98, 0.94)); border-color: rgba(220, 170, 255, 0.4); }
+.daily-tile:hover { border-color: #e3c4ff; }
+.cal-page {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: 2.7em;
+  border-radius: 0.45em;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0.2em 0.5em rgba(0, 0, 0, 0.45);
+  transform: rotate(-6deg);
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.cal-page small { display: block; width: 100%; text-align: center; background: #e5303a; color: #fff; font: 800 0.6em/1.6 system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.06em; }
+.cal-page b { color: #1d1d2a; font: 400 1.45em/1.15 'Lilita One', system-ui, sans-serif; }
+.daily-tile:hover .cal-page, .daily-tile:focus .cal-page { transform: rotate(4deg) scale(1.08); }
+
+.daily-body { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; overflow-y: auto; }
+.daily-panel { width: min(40em, 96vw); display: flex; flex-direction: column; align-items: center; gap: 0.8em; text-align: center; padding: 1.1em 1.6em 1.2em; }
+.daily-date { display: flex; align-items: center; gap: 0.5em; }
+.daily-date .cal { width: 1.6em; height: 1.6em; color: var(--blue-2); }
+.daily-level { display: flex; flex-direction: column; align-items: center; gap: 0.35em; }
+.daily-level .ptext { align-self: center; }
+.daily-rule { color: var(--muted); max-width: 30em; margin: 0; }
+.daily-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; width: 100%; margin: 0.2em 0; }
+.daily-stats .stat { display: flex; flex-direction: column; align-items: center; gap: 0.35em; padding: 0.55em 0.4em; border-radius: 0.8em; background: rgba(0, 0, 0, 0.28); border: 0.08em solid var(--line); }
+.daily-stats .stat small { color: var(--muted); font-size: 0.75em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.daily-stats .ptext { align-self: center; }
+.streak { display: inline-flex; align-items: center; gap: 0.25em; }
+.flame { font-size: 1.3em; line-height: 1; }
+.daily-acts { display: flex; gap: 0.7em; flex-wrap: wrap; justify-content: center; }
+.daily-acts .btn .ico, .result-acts .btn .ico { width: 1.1em; height: 1.1em; }
+.daily-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6em; width: 100%; margin-top: 0.2em; }
+.daily-foot .btn .ico { width: 1.1em; height: 1.1em; }
+.share-line { width: 100%; padding: 0.6em 0.9em; border-radius: 0.6em; background: rgba(0, 0, 0, 0.4); border: 0.08em dashed var(--gold); color: var(--gold-2); font-weight: 600; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
+.daily-kicker { display: inline-flex; align-items: center; gap: 0.4em; color: var(--blue-2); font-weight: 700; font-size: 0.9em; }
+.daily-kicker .ico { width: 1.1em; height: 1.1em; }
+.daily-result .result-head .badge { animation: card-in 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); }
+
+/* -------------------------------------------------------------------------------------------- bots */
+.bot-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9em;
+  height: 4.75em;
+  border-radius: 0.5em;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0 0.5em, rgba(255, 255, 255, 0.015) 0.5em 1em);
+  border: 0.08em solid rgba(120, 170, 255, 0.2);
+}
+.bot-ico { width: 2.6em; height: 2.6em; color: var(--pc); filter: drop-shadow(0 0 0.4em color-mix(in srgb, var(--pc) 45%, transparent)); }
+.pips { display: flex; gap: 0.3em; }
+.pips i { width: 0.75em; height: 0.75em; border-radius: 50%; background: rgba(255, 255, 255, 0.14); border: 0.08em solid rgba(255, 255, 255, 0.25); }
+.pips i.on { background: var(--pc); border-color: #fff; }
+.add-bot .ico { width: 1.15em; height: 1.15em; }
+.pcard.join .add-bot { margin-top: 0.2em; }
+
+@media (max-height: 520px) {
+  .pause-grid { grid-template-columns: 1fr; }
+  .pause-screen { justify-content: flex-start; overflow-y: auto; }
+}

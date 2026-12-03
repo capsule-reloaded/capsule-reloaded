@@ -6,9 +6,12 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useMenu, PLAYER_COLOURS, type ShownResult } from './ctx.ts';
-import { Hints, Panel, PixelText, Title } from './ui.tsx';
+import { Bug, Hints, Panel, PixelText, Title } from './ui.tsx';
 import { PlayerBug } from './players.tsx';
 import { quickStart } from './local.tsx';
+import { Icon } from './icons.tsx';
+import { clock, dayLabel } from './daily.ts';
+import { DailyStats, dailyPlayer, langTag, share, shareLine } from './dailyScreen.tsx';
 
 /** the most a name holds (the original's 25 bytes, one for its end) */
 const NAME_MAX = 24;
@@ -87,7 +90,8 @@ export function Result(): JSX.Element {
   const { t, game, result, app } = ctx;
   const quick = quickStart(ctx);
   const r = result;
-  const [entry, setEntry] = useState(() => !!r && !r.recorded && r.players === 1 && app.bestRank(r.raw) >= 0);
+  // (a daily challenge's time stays with the day: the game's own tables are for its own TIME CHALLENGE)
+  const [entry, setEntry] = useState(() => !!r && !r.daily && !r.recorded && r.players === 1 && app.bestRank(r.raw) >= 0);
   const [rank, setRank] = useState(-1);
   let headline = t('gameOver');
   if (r && r.players > 1) headline = r.winner >= 0 ? t('winner', { name: r.names[r.winner] ?? t('player', { n: r.winner + 1 }) }) : t('draw');
@@ -96,6 +100,7 @@ export function Result(): JSX.Element {
     const [m, s, h] = app.splitTime(ms);
     return `${m}:${String(s).padStart(2, '0')}.${String(h).padStart(2, '0')}`;
   };
+  if (r?.daily) return <DailyResult />;
   return (
     <div class="screen result">
       <div class="result-box">
@@ -163,6 +168,55 @@ export function Result(): JSX.Element {
               </div>
             </>
           )}
+        </Panel>
+      </div>
+      <Hints />
+    </div>
+  );
+}
+
+/** The end of a daily challenge: the time (or not cleared), today's numbers, Share, and another try. */
+function DailyResult(): JSX.Element {
+  const ctx = useMenu();
+  const { t } = ctx;
+  const o = ctx.result!.daily!;
+  const d = o.daily;
+  const [shown, setShown] = useState('');
+  const line = shareLine(ctx, d, o.record);
+  return (
+    <div class="screen result">
+      <div class="result-box daily-result">
+        <Panel colour="yellow" framed class="result-panel">
+          <div class="result-head">
+            <span class="daily-kicker">
+              <Icon name="calendar" /> {t('daily')} · {dayLabel(d, langTag(ctx))}
+            </span>
+            {o.ms > 0 && <Bug colour={2} size={3.4} mood="laugh" />}
+            <Title text={o.ms > 0 ? t('dailyCleared', { time: clock(o.ms) }) : t('dailyNotCleared')} size={2.6} />
+            {o.newBest && <span class="badge">{t('dailyNewBest')}</span>}
+          </div>
+          <DailyStats record={o.record} />
+          {shown && <div class="share-line">{shown}</div>}
+          <div class="row center result-acts">
+            <button
+              class="btn primary big"
+              data-autofocus=""
+              onClick={() => ctx.startLocal({ players: [dailyPlayer(ctx)], mode: 1, levels: [d.level], roundsToWin: 3, sameDraw: false, daily: d })}
+            >
+              ▶ {t('rematch')}
+            </button>
+            <button
+              class="btn"
+              onClick={async () => {
+                if (!(await share(ctx, line))) setShown(line);
+              }}
+            >
+              <Icon name="share" /> {t('share')}
+            </button>
+            <button class="btn" onClick={() => ctx.go('home')}>
+              {t('mainMenu')}
+            </button>
+          </div>
         </Panel>
       </div>
       <Hints />

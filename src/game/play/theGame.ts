@@ -14,7 +14,7 @@ import { CapsuleMenu } from '../menu/capsuleMenu.ts';
 import { AppState, STATE_GAME } from '../state.ts';
 import { Bug, BUG_ANIM_DIE, BUG_ANIM_IDLE } from './bug.ts';
 import { ID_COLOUR } from './capsuleSprite.ts';
-import { PG_APPEARING, PG_COMPLETE, PG_OVER, PG_PLAYING, PG_READY, Playground } from './playground.ts';
+import { ownDrawsOn, PG_APPEARING, PG_COMPLETE, PG_OVER, PG_PLAYING, PG_READY, Playground } from './playground.ts';
 import { reloadedText } from './reloadedTexts.ts';
 import { roundCompleteText } from '../translations.ts';
 import { padKeys } from '../modern.ts';
@@ -102,6 +102,14 @@ export class TheGame extends AppState {
   /** what `update` returns: 1 run, 0 leave to `nextState`, 2 quit */
   runState = 1;
 
+  // Network matches only (`MatchSetup.readyDelay`, src/game/modern.ts `applyPads`).
+  /** GET READY: the players who pressed CONFIRM since it opened (bits, left to right) */
+  readyMask = 0;
+  /** GET READY: frames until it closes, once every player is ready; -1: not everybody yet; -2: closed */
+  readyIn = -1;
+  /** GET READY: the players its line names as awaited (-1: no line drawn yet) */
+  readyShown = -1;
+
   // What follows is used by corrections only (src/game/fixes.ts); the original has none of it.
   /** `exactClock`: the part of the time-challenge clock that is less than a millisecond */
   timeFrac = 0;
@@ -170,8 +178,8 @@ export class TheGame extends AppState {
   setupLevel(lvl: number, lvl2: number): void {
     const app = this.app;
     app.seedRandom();
-    // same draw: the seed of the fields' own numbers for this round (none of the game's numbers is drawn)
-    if (app.sameDrawOn()) app.startDraws();
+    // same draw, own draws: the seed of the fields' own numbers for this round (none of the game's numbers is drawn)
+    if (app.sameDrawOn() || ownDrawsOn(app)) app.startDraws();
     if (this.players === 2) {
       if (lvl >>> 0 > 20) lvl = 20;
       if (lvl2 >>> 0 > 20) lvl2 = 20;
@@ -833,8 +841,42 @@ export class TheGame extends AppState {
     tick.stop(1);
   }
 
+  /** Network matches: a new GET READY waits for everybody again (`netReady`). */
+  protected resetReady(): void {
+    this.readyMask = 0;
+    this.readyIn = -1;
+    this.readyShown = -1;
+  }
+
+  /**
+   * Network matches (`MatchSetup.readyDelay`): GET READY closes once every player has pressed CONFIRM (`pressed`:
+   * the players who pressed it in this frame; `auto`: players ready at once, the computer's), `delay` frames after
+   * the last press. That frame is then known on every machine before it comes, however late the last press
+   * reaches them, so nobody's capsule starts at a frame that a late press moves. The panel's second line names the
+   * players it waits for.
+   */
+  netReady(pressed: number, delay: number, auto: number): void {
+    const d = this.dlgReady;
+    if (!d) return;
+    this.readyMask |= pressed;
+    const all = (1 << this.players) - 1;
+    const waiting = all & ~(this.readyMask | auto);
+    if (this.readyIn === -1 && waiting === 0) this.readyIn = delay;
+    if (this.readyIn === 0) {
+      this.readyIn = -2;
+      this.app.onKeyDown(VK.RETURN);
+    } else if (this.readyIn > 0) this.readyIn--;
+    if (waiting !== this.readyShown) {
+      this.readyShown = waiting;
+      const who: number[] = [];
+      for (let p = 0; p < this.players; p++) if (waiting & (1 << p)) who.push(p + 1);
+      d.drawLineTop(who.length ? `${reloadedText('WAITING_FOR', this.app.language.current)} ${who.join(' - ')}` : '', CENTER, 1, 1);
+    }
+  }
+
   /** ShowGetReady */
   showGetReady(): void {
+    this.resetReady();
     this.stopTick();
     const d = (this.dlgReady = this.newPanel(350, 150));
     if (this.players === 1) {

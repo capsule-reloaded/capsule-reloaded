@@ -30,13 +30,16 @@ THE WHOLE GAME
 All 25 levels, NORMAL and TIME CHALLENGE, the Flasher and Bomber special capsules, best scores and best times, the interlude and the ending. The same pictures, sounds, music and rules as the original, in seven languages: English, Finnish, Swedish, German, French, Spanish and Italian.
 
 UP TO FOUR PLAYERS
-Two, three or four fields side by side on one TV, played in rounds. Clear three or more bugs with one capsule and teasing capsules land in another player's field. Each player can start at a different level, which makes a fair match between a parent and a child, or everyone can get the same bugs and capsules, so that only skill counts.
+Two, three or four fields side by side on one TV, played in rounds. Clear three or more bugs with one capsule and teasing capsules land in another player's field. Each player can start at a different level, which makes a fair match between a parent and a child, or everyone can get the same bugs and capsules, so that only skill counts. Short of players? Add bots, from Easy to Hardest.
 
 PLAY ONLINE
-Play with friends on other TVs, computers or phones: share a room code, or find the games on your home network.
+Play with friends on other TVs, computers or phones: share a room code, or find the games on your home network. Made to stay smooth even on slow connections.
+
+DAILY CHALLENGE
+Every day, the same level with the same bugs and capsules for everyone in the world. Beat your best time and keep your streak going.
 
 MADE FOR THE TV
-Play with the TV remote, Bluetooth gamepads (one per player) or a keyboard. A remote and one gamepad are enough for two players. New menus are made for the remote, and the original menus are still there. Sixty frames a second, the original's sharp picture, and its mistakes fixed: smooth falling parts, an exact clock, proper translations. No accounts, no ads, no in-app purchases.
+Play with the TV remote, Bluetooth gamepads (one per player) or a keyboard. A remote and one gamepad are enough for two players. New menus are made for the remote, and the 2008 game with its own menus is one button away. Sixty frames a second, the original's sharp picture, and its mistakes fixed: smooth falling parts, an exact clock, proper translations. No accounts, no ads, no in-app purchases.
 
 Capsule Reloaded is a fan project, not affiliated with Jani Immonen. It is made for people who own a copy of the original game, so that they can keep playing it on today's computers, phones and TVs.
 

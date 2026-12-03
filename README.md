@@ -70,6 +70,12 @@ today** in its top right corner.
   not luck.
 - **Online.** Create a game and share its code, link or QR code; games on the same network show up by
   themselves. Every device can bring several players, up to four in all ([Play online](#play-online)).
+- **Bots.** "Add a bot" fills a place with a computer player, Easy, Medium, Hard or Hardest, in local and online
+  games (online, the host's device plays them). They play with the same buttons a person has.
+- **Daily challenge.** Every day one TIME CHALLENGE level with the same bugs and capsules for everyone in the
+  world. Your best time, attempts and days in a row are kept on the device, and Share copies a line to brag with.
+- **Pause menu and demo.** In a local game Back opens a pause menu (continue, start again, volumes, controls,
+  leave). Left alone on the home screen, the game plays a demo match between bots; any button brings the menus back.
 - **Best scores without a keyboard.** A best score or time asks for a name, typed or picked letter by letter
   with the remote or a gamepad, and goes into the game's own tables.
 - **The original, with its bugs fixed.** The same pictures, sounds, music, menus, timings, rules and random
@@ -266,9 +272,15 @@ several players on one device and the rest elsewhere.
 
 The devices meet through free public message relays, then play over direct connections between them (WebRTC);
 nothing of the game goes through a server. Each device runs the whole game from everybody's buttons: your own
-buttons act at once, and when another player's press reaches your device a moment later, the game corrects
-itself (rollback), so it stays smooth even on a slow connection. The pause panel opens for everybody; "Exit to
-main menu" in it ends the game for everybody and brings them back to the lobby.
+buttons act at once on your field, and when another player's press reaches your device a moment later, the game
+corrects itself (rollback). The other players' fields are shown from the presses that have arrived, a fraction
+of a second late (as late as the slowest connection), so they never jump; nobody can tell when someone else
+pressed a key. Each field draws its capsules from random numbers of its own, so a late press of another player
+never changes yours. The game does not wait for a slow device: with up to 300 ms between two devices nothing
+shows, and at 600 ms it still plays without stopping. GET READY waits until every player has pressed
+OK (it shows who it still waits for; computer players are ready at once), and the round starts a third of a
+second after the last press, at the same moment everywhere. The pause panel opens for everybody; "Exit to main menu"
+in it ends the game for everybody and brings them back to the lobby.
 
 **Without internet** (a LAN party): start the game with `npm start` (or `Launch.bat`) on one computer
 ([Run it on your computer](#run-it-on-your-computer)) and open the address it prints on the other devices.
@@ -316,6 +328,7 @@ Comments in the code cite the specification of the original by short tags (`spec
 | `node tools/dev/perf.ts` | Time to make a frame, in the menus, in a game and in the ending |
 | `node tools/dev/motion.ts` | How evenly the falling capsule slides, falls and drops on screens of 60 to 240 Hz: the original on such a screen, the page before and now |
 | `node tools/dev/snapshot-perf.ts` | Time to save and load the game for rollback, and to play a frame again, with two and four players |
+| `node tools/dev/net-latency.ts [frames] [ms...]` | Network matches of 2 to 4 devices on slow links (latency, jitter, loss): waits, corrections, fields shown wrong, sounds cut |
 | `node tools/make-app-icons.ts` | The icons, from `tools/brand/app-icon.svg` |
 | `node --test android/tests/tv-adapter.cjs` | The TV app's controller adapter |
 

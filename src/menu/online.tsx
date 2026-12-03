@@ -5,7 +5,7 @@
 
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useMenu, type MenuContext } from './ctx.ts';
+import { useMenu, DIFFICULTY_NAMES, type MenuContext } from './ctx.ts';
 import { Hints, Panel, PixelText, Stepper, Title, Toggle, TopBar } from './ui.tsx';
 import { PlayerBug, PlayerCard, ControlPicker, useDeviceChanges, useJoinListener } from './players.tsx';
 import { qrPicture } from './qr.ts';
@@ -16,7 +16,8 @@ import { LobbyModel, savedName, saveName, LEVEL_MAX, ROUNDS_MAX, MAX_PLAYERS, ty
 import type { NetStart } from '../net/netMatch.ts';
 import { loadLineup, saveLineup } from '../input/lineup.ts';
 import { playingNow, firstPlayer } from './local.tsx';
-import { setHere } from '../input/sets.ts';
+import { cpuId, cpuNumber, cpuSet, setHere } from '../input/sets.ts';
+import { Icon } from './icons.tsx';
 import type { StringKey } from './strings.ts';
 
 /** What the online screens keep while the menus go and come back (a match in between). */
@@ -123,7 +124,8 @@ function CodeInput(props: { onSubmit: (code: string) => void; busy?: boolean }):
 /** This machine's players for the lobby: those of the last local line-up whose controls are here (else the first). */
 function myStartPlayers(ctx: MenuContext): LocalPlayer[] {
   const l = loadLineup();
-  let ids = playingNow(ctx, l.players);
+  // (the local line-up's bots stay at home: in a room the host adds them)
+  let ids = playingNow(ctx, l.players).filter((id) => !cpuNumber(id));
   if (!ids.length) ids = [firstPlayer(ctx)];
   return ids.map((id) => ({ ctl: id, label: ctx.setName(ctx.prefs.find(id)), level: l.levels[id] ?? l.level }));
 }
@@ -400,6 +402,15 @@ function Lobby(props: { model: LobbyModel }): JSX.Element {
   const canAdd = total < MAX_PLAYERS;
   const entry = (id: string, level = 1): LocalPlayer => ({ ctl: id, label: ctx.setName(ctx.prefs.find(id)), level });
   const setMine = (next: LocalPlayer[]) => model.setWanted([...next, ...model.absent]);
+  /** Host: a bot joins (numbered apart from the other bots), Medium or as the last bot added. */
+  const addBot = () => {
+    const taken = new Set(mine.map((x) => cpuNumber(x.ctl)));
+    let k = 1;
+    while (taken.has(k)) k++;
+    const last = [...mine].reverse().map((x) => cpuSet(x.ctl)).find((s) => !!s);
+    setMine([...mine, entry(cpuId(k, last?.cpu ?? 1))]);
+    sound('ok');
+  };
   useJoinListener(canAdd && picker === null, myIds, (id) => {
     if (model.myPlayers.some((p) => p.ctl === id)) return;
     setMine([...model.myPlayers, entry(id)]);
@@ -486,6 +497,12 @@ function Lobby(props: { model: LobbyModel }): JSX.Element {
                 <button class="btn small" onClick={() => setPicker('add')}>
                   ＋ {t('addHere')}
                 </button>
+                {/* bots are the host's: it plays them for everybody */}
+                {model.isHost && (
+                  <button class="btn small ghost add-bot" onClick={addBot}>
+                    <Icon name="bot" /> {t('addBot')}
+                  </button>
+                )}
               </div>
             ) : (
               <div class="pcard empty" key={`e${i}`} aria-hidden="true">
@@ -494,16 +511,25 @@ function Lobby(props: { model: LobbyModel }): JSX.Element {
             );
           }
           const own = p.owner === net.myId;
+          const bot = cpuSet(p.ctl);
           return (
             <PlayerCard
               index={i}
-              set={own ? ctx.prefs.find(p.ctl) : null}
+              set={bot ?? (own ? ctx.prefs.find(p.ctl) : null)}
               name={p.name}
-              note={own ? undefined : p.label}
+              note={bot ? undefined : own ? undefined : p.label}
               local={own}
-              onPick={own ? () => setPicker(p.ctl) : undefined}
-              onRemove={own && mine.length > 1 ? () => setMine(mine.filter((x) => x.ctl !== p.ctl)) : undefined}
+              onPick={own && !bot ? () => setPicker(p.ctl) : undefined}
+              onRemove={own && (bot || mine.length > 1) ? () => setMine(mine.filter((x) => x.ctl !== p.ctl)) : undefined}
             >
+              {own && bot && (
+                <Stepper
+                  label={t('difficulty')}
+                  value={bot.cpu ?? 1}
+                  options={DIFFICULTY_NAMES.map((k, d) => ({ value: d, label: t(k) }))}
+                  onChange={(d) => setMine(mine.map((x) => (x.ctl === p.ctl ? entry(cpuId(cpuNumber(p.ctl), d), x.level) : x)))}
+                />
+              )}
               {view.rules.sameLevel ? (
                 <div class="setting level-fixed">
                   <label>{game(39)}</label>

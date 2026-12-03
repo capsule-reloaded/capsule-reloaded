@@ -27,6 +27,8 @@ const TEXTS = {
   PURE_2008_LINE_2: ['ONLY THE WORST BUGS FIXED', 'VAIN PAHIMMAT VIRHEET KORJATTU', 'BARA DE VÄRSTA BUGGARNA RÄTTADE', 'NUR DIE SCHLIMMSTEN FEHLER BEHOBEN', 'SEULS LES PIRES BUGS CORRIGÉS', 'SOLO LOS PEORES FALLOS CORREGIDOS', 'CORRETTI SOLO I BUG PEGGIORI'],
   /** `backToTodayItem`: the item of the main menu that leaves the 2008 mode for the new menus */
   BACK_TO_TODAY: ['BACK TO TODAY', 'TAKAISIN NYKYAIKAAN', 'TILLBAKA TILL I DAG', 'ZURÜCK INS HEUTE', "RETOUR À AUJOURD'HUI", 'VOLVER A HOY', 'TORNA A OGGI'],
+  /** network games: under GET READY, the players it still waits for (their numbers follow, left to right) */
+  WAITING_FOR: ['WAITING FOR', 'ODOTETAAN', 'VÄNTAR PÅ', 'WARTEN AUF', 'EN ATTENTE DE', 'ESPERANDO A', 'IN ATTESA DI'],
 } as const;
 
 export type ReloadedText = keyof typeof TEXTS;

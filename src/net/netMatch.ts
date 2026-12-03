@@ -3,6 +3,20 @@
 // delay; the other machines' pads are predicted (the last one known, repeated) until they arrive, and a wrong
 // prediction is corrected by going back to the snapshot before it and playing the frames again, muted.
 //
+// Slow links (Erwin, 3 December 2026: "super tolerant to ping ... People should not even notice"). In Capsule each
+// player plays their own field, so:
+// - this machine's field is always played at once, the others' pads predicted as far ahead as the slowest link
+//   needs (`updateDelays`: up to 1.5 s); the game waits for the others only when they are really silent;
+// - the other players' fields are shown from a view (src/game/netView.ts) that plays only the frames whose pads
+//   every machine has, a steady number of frames behind (`playView`): a moment late, never corrected on screen;
+// - each field draws from random numbers of its own (MatchSetup.ownDraws), so another player's late pad never
+//   changes this machine's capsules;
+// - a sound corrected after a late pad is started whole and a little late, never cut (src/engine/sound.ts,
+//   followRules);
+// - the time sync averages a second of messages and gives back one frame at most once a second (twice when far
+//   ahead).
+// tools/dev/net-latency.ts measures all of it; tests/net-latency.test.ts keeps it.
+//
 // What the menus do with it:
 //   const m = new NetMatch(game, net, start);   // `start` from LobbyModel (host: lobby.start(), others: onStart)
 //   m.onEvent = (e) => ...;                     // see NetMatchEvent
@@ -28,16 +42,23 @@
 // that lost a link and hears no decision from the host gives up after LOST_GIVE_UP_MS (reason 'dropped'). The
 // others are told (event 'left'). The host leaving ends the match (as in Boom Buds: there is no host migration).
 
-import { RollbackSession, type RollbackGame, type InputMsg } from './rollback.ts';
+import { RollbackSession, MAX_PREDICTION, type RollbackGame, type InputMsg, type Predict } from './rollback.ts';
 import { encodeInputMsg } from './mesh.ts';
 import type { CtlMsg } from './netSession.ts';
 import type { MatchSetup } from '../game/modern.ts';
+import { CapsuleApp } from '../game/app.ts';
+import { FieldView } from '../game/netView.ts';
+import { followRules } from '../engine/sound.ts';
+
+/** PAD.CONFIRM (src/game/modern.ts) */
+const PAD_CONFIRM = 64;
 
 /** What the match needs of the game (CapsuleApp with its modern hooks, src/game/modern.ts). */
 export interface NetGame<S = unknown> {
   /** one frame (1/60 s) with these pads, one byte per player, left to right */
   stepPads(pads: Uint8Array): void;
-  saveState(): S;
+  /** `recycle`: a snapshot no longer needed, whose memory may be reused */
+  saveState(recycle?: S): S;
   loadState(s: S): void;
   checksum(): number;
   /** while frames are played again: no sound reaches the speakers */
@@ -127,11 +148,54 @@ export const LOST_REPORT_MS = 2_000;
 /** ... and gives up after this long without the host's decision (ms) */
 export const LOST_GIVE_UP_MS = 15_000;
 /** a takeover further back than this cannot be followed (the snapshots kept for going back, src/net/rollback.ts) */
-const TAKEOVER_BACK = 60;
+const TAKEOVER_BACK = 120;
+/**
+ * Frames the game plays at most ahead of the others' pads before it waits for them, on a fast link; slower links
+ * get more (`updateDelays`), up to MAX_PREDICTION (1.5 s).
+ */
+export const MIN_PREDICTION = 20;
+/** the view of the other fields (`playView`) stays this many frames more behind the game than it has to */
+const VIEW_MARGIN = 2;
+/**
+ * Network games: frames between the last player's press on GET READY and its end (MatchSetup.readyDelay). Every
+ * machine must hear of that press before play starts (this, and the panel's closing of 18 frames), or its own
+ * capsule starts late and jumps. Measured (tools/dev/net-latency.ts with NETLAT_STARTS, 15 starts each, one-way
+ * delays spread from 60 to 140 %): without it 3 starts of 15 corrected at 300 ms and 15 of 15 at 600 ms; with 10
+ * frames none up to 450 ms and 8 of 15 at 600 ms; with 20 frames none, also at 600 ms. No countdown: a third of a
+ * second is too short to show one.
+ */
+export const READY_DELAY = 20;
+/** frames ahead of the slowest machine (averaged) from which the time sync gives frames back */
+const SYNC_AHEAD = 2.5;
+
+/**
+ * The other players' fields shown from a copy of the game that plays only the frames whose pads every machine has
+ * (src/game/netView.ts, FieldView): a moment late, never corrected.
+ */
+export interface NetView {
+  /** frames played (the next one to play) */
+  readonly tick: number;
+  /** play the next frame with everybody's pads */
+  step(pads: Uint8Array): void;
+  /** the game's picture takes the other players' fields from the view (or draws them itself) */
+  show(on: boolean): void;
+  checksum(): number;
+  dispose(): void;
+}
+
+/** The view of the real game (CapsuleApp); none for another game. */
+export function gameView(game: NetGame<unknown>, start: NetStart, remote: number[]): NetView | null {
+  if (!(game instanceof CapsuleApp) || remote.length === 0 || !game.match) return null;
+  return new FieldView(game, start.setup, remote);
+}
 
 export interface NetMatchOptions<S> {
   /** frames between a local pad and the frame it applies to (default 1) */
   inputDelay?: number;
+  /** the other players' fields from confirmed frames only (default: `gameView`; false: none) */
+  view?: false | ((game: NetGame<S>, start: NetStart, remote: number[]) => NetView | null);
+  /** how the other machines' pads are predicted until they arrive (default: the last one repeated) */
+  predict?: Predict | null;
   /** whether the game's pause panel is open (machines are then given more time before they count as gone) */
   paused?: () => boolean;
   /** the clock (ms), for tests */
@@ -154,6 +218,15 @@ export class NetMatch<S = unknown> {
   result: unknown = undefined;
   /** desyncs seen (statistics) */
   desyncs = 0;
+  /** frames given back by the time sync (statistics) */
+  gaveBack = 0;
+  /** the other players' fields, from confirmed frames only (null: drawn live) */
+  view: NetView | null = null;
+  /** frames the view is behind the game (it follows the largest wait for the others' pads of the last moments) */
+  private viewDelay = 1;
+  private viewCalm = 0;
+  /** frames the view could not play when it was due (statistics: another player's field stood still a frame) */
+  viewHolds = 0;
   private pausedFn: (() => boolean) | undefined;
   private now: () => number;
   private acc = 0;
@@ -186,6 +259,8 @@ export class NetMatch<S = unknown> {
   constructor(game: NetGame<S>, net: MatchNet, start: NetStart, opts: NetMatchOptions<S> = {}) {
     this.game = game;
     this.net = net;
+    // (GET READY waits for every player, the bots at once: MatchSetup.readyDelay and readyAuto, set by the host in
+    // the start every machine has, LobbyModel.start)
     this.start = start;
     this.pausedFn = opts.paused;
     this.now = opts.now ?? (() => performance.now());
@@ -193,13 +268,25 @@ export class NetMatch<S = unknown> {
     this.owners = start.slots.map((s) => s.owner);
     this.localSlots = start.slots.flatMap((s, i) => (s.owner === net.myId ? [i] : []));
     const adapter: RollbackGame<S> = {
-      saveState: () => game.saveState(),
+      saveState: (r) => game.saveState(r),
       loadState: (s) => game.loadState(s),
       step: (inputs, tick, replay) => this.simulate(inputs, tick, replay),
       checksum: () => game.checksum(),
     };
     const delay = opts.inputDelay ?? 1;
     this.rb = new RollbackSession<S>(adapter, n, this.localSlots, delay, Math.min(delay, 1));
+    if (opts.predict) this.rb.predict = opts.predict;
+    const remote = start.slots.flatMap((s, i) => (s.owner !== net.myId ? [i] : []));
+    if (opts.view !== false) {
+      try {
+        this.view = (opts.view ?? gameView)(game, start, remote);
+      } catch (e) {
+        // (the fields are then drawn live, as without a view)
+        console.error('network match: no view of the other fields', e);
+        this.view = null;
+      }
+      this.view?.show(true);
+    }
     const round = start.match & 0xff;
     this.rb.send = (msg) => net.sendInput(encodeInputMsg({ ...msg, round }));
     // a player's pads only from the machine that plays it (late pads of a machine taken over are ignored)
@@ -209,6 +296,8 @@ export class NetMatch<S = unknown> {
     net.inMatch = true;
     net.paused = false;
     if (!this.isHost) net.aborted = false;
+    // sounds corrected after a late pad: whole and a little late, never cut (src/engine/sound.ts)
+    followRules.gentle = true;
     // machines that left between the start message and now
     this.checkMembers();
   }
@@ -223,9 +312,31 @@ export class NetMatch<S = unknown> {
   }
 
   /** Statistics (tests, a debug overlay). */
-  stats(): { tick: number; confirmed: number; rollbacks: number; rolledBackTicks: number; maxRollback: number; stalls: number; desyncs: number } {
+  stats(): {
+    tick: number;
+    confirmed: number;
+    rollbacks: number;
+    rolledBackTicks: number;
+    maxRollback: number;
+    stalls: number;
+    desyncs: number;
+    gaveBack: number;
+    viewTick: number;
+    viewHolds: number;
+  } {
     const rb = this.rb;
-    return { tick: rb.tick, confirmed: rb.confirmedTick(), rollbacks: rb.rollbacks, rolledBackTicks: rb.rolledBackTicks, maxRollback: rb.maxRollback, stalls: rb.stalls, desyncs: this.desyncs };
+    return {
+      tick: rb.tick,
+      confirmed: rb.confirmedTick(),
+      rollbacks: rb.rollbacks,
+      rolledBackTicks: rb.rolledBackTicks,
+      maxRollback: rb.maxRollback,
+      stalls: rb.stalls,
+      desyncs: this.desyncs,
+      gaveBack: this.gaveBack,
+      viewTick: this.view ? this.view.tick : -1,
+      viewHolds: this.viewHolds,
+    };
   }
 
   /** The names of the machines everybody waits for (none while the game runs). */
@@ -284,12 +395,15 @@ export class NetMatch<S = unknown> {
     const rb = this.rb;
     const now = this.now();
     this.acc += Math.max(0, Math.min(dtMs, 250));
-    // time sync: while this machine runs ahead of the slowest one (beyond what the network delay explains), it
-    // gives back one frame at most ten times a second (a gentle slowdown)
+    // time sync: while this machine runs ahead of the slowest one (beyond what the network delay explains, averaged
+    // over a second of its messages), it gives back one frame, at most once a second, twice when far ahead: a frame
+    // shown twice now and then is not seen, and the others' pads arrive in time all the same (they are predicted)
     if (now - this.delaysAt > 1000) this.updateDelays();
-    if (rb.frameAdvantage() > 1.5 && now - this.gaveBackAt > 100) {
+    const adv = rb.smoothAdvantage();
+    if (adv > SYNC_AHEAD && now - this.gaveBackAt > (adv > 2 * SYNC_AHEAD ? 500 : 1000)) {
       this.acc -= STEP_MS;
       this.gaveBackAt = now;
+      this.gaveBack++;
     }
     let steps = 0;
     while (this.acc >= STEP_MS && steps < MAX_STEPS && !this.ended) {
@@ -301,7 +415,7 @@ export class NetMatch<S = unknown> {
       steps++;
     }
     if (steps >= MAX_STEPS) this.acc = Math.min(this.acc, STEP_MS);
-    this.afterFrames();
+    this.afterFrames(steps);
     return steps;
   }
 
@@ -314,14 +428,18 @@ export class NetMatch<S = unknown> {
     this.poll();
     if (this.ended) return false;
     const ok = this.advance(pad);
-    this.afterFrames();
+    this.afterFrames(ok ? 1 : 0);
     return ok;
   }
 
   private advance(pad: (slot: number) => number): boolean {
-    // (the players this machine took over stand still)
+    // (the players this machine took over stand still; on GET READY they press CONFIRM, so that it does not wait for
+    // them: every machine gets these pads from this one, as any others)
     const me = this.net.myId;
-    const ok = this.rb.advance((p) => (this.start.slots[p]?.owner === me ? pad(p) & 0xff : 0));
+    const ready = this.waitsForReady();
+    const ok = this.rb.advance((p) =>
+      this.start.slots[p]?.owner === me ? pad(p) & 0xff : this.owners[p] === me && ready && (this.rb.tick & 1) === 0 ? PAD_CONFIRM : 0,
+    );
     const now = this.now();
     if (ok) {
       if (this.stalledSince >= 0) {
@@ -335,29 +453,99 @@ export class NetMatch<S = unknown> {
     return ok;
   }
 
+  /** The game shows GET READY (as this machine has it now). */
+  private waitsForReady(): boolean {
+    const s = this.game instanceof CapsuleApp ? (this.game.state as { dlgReady?: unknown } | null) : null;
+    return !!s && !!s.dlgReady;
+  }
+
   private catchUpSound(): void {
     if (!this.soundBehind) return;
     this.soundBehind = false;
     this.game.syncSound?.();
   }
 
-  private afterFrames(): void {
+  private afterFrames(steps: number): void {
     this.rb.sync();
     this.catchUpSound();
     this.checkSums();
     this.checkEnd();
+    if (!this.ended) this.playView(steps);
     if (this.pausedFn) this.net.paused = this.pausedFn();
+  }
+
+  private viewPads = new Uint8Array(0);
+
+  /**
+   * The view plays as many frames as the game did (`steps`), from the pads every machine has, a steady number of
+   * frames behind the game: the largest wait for the others' pads lately, so that it rarely has to wait itself.
+   * Late, it plays one frame more (more only when far behind: after a wait for the others).
+   */
+  private playView(steps: number): void {
+    const v = this.view;
+    if (!v) return;
+    const rb = this.rb;
+    const conf = rb.confirmedTick();
+    const wait = Math.max(0, rb.tick - (conf + 1));
+    if (wait + VIEW_MARGIN > this.viewDelay) {
+      this.viewDelay = wait + VIEW_MARGIN;
+      this.viewCalm = 0;
+    } else if (wait + VIEW_MARGIN + 1 < this.viewDelay && (this.viewCalm += steps) >= 60) {
+      this.viewDelay--;
+      this.viewCalm = 0;
+    }
+    const late = rb.tick - this.viewDelay - v.tick;
+    let n = Math.min(late, steps + (late > steps + 2 ? 1 : 0));
+    if (late > steps + 30) n = Math.min(late, 8);
+    if (n < steps && v.tick > 0) this.viewHolds += steps - Math.max(0, n);
+    if (this.viewPads.length !== rb.players) this.viewPads = new Uint8Array(rb.players);
+    for (let k = 0; k < n; k++) {
+      const t = v.tick;
+      const pads = rb.confirmedInputs(t, this.viewPads);
+      if (!pads) {
+        this.viewHolds += n - k;
+        break;
+      }
+      v.step(pads);
+      // the view and the game must agree (a fault there would show wrong fields: they are then drawn live)
+      if (t % HASH_EVERY === HASH_EVERY - 1) {
+        const h = this.sums.get(t);
+        if (h !== undefined && t <= conf && h !== v.checksum() >>> 0) {
+          console.error(`network match: the view of the other fields differs from the game at frame ${t}`);
+          this.dropView();
+          return;
+        }
+      }
+    }
+    v.show(true);
+  }
+
+  private dropView(): void {
+    this.view?.dispose();
+    this.view = null;
   }
 
   /** The one-way delay to each other machine (half the round trip measured by the pings). */
   private updateDelays(): void {
     this.delaysAt = this.now();
     const rb = this.rb;
+    let worst = 0;
     for (let p = 0; p < rb.players; p++) {
       if (rb.local.has(p)) continue;
-      rb.delayTicks[p] = this.net.rtt(this.start.slots[p].owner) / 2 / STEP_MS;
+      const rtt = this.net.rtt(this.start.slots[p].owner);
+      // (a round trip measured now and then: the delay follows it smoothly)
+      const d = rtt / 2 / STEP_MS;
+      rb.delayTicks[p] = rb.delayTicks[p] > 0 && d > 0 ? rb.delayTicks[p] + (d - rb.delayTicks[p]) * 0.3 : d;
+      worst = Math.max(worst, rtt);
     }
+    // how far the game may play ahead of the others' pads before it waits for them: the slowest link with room
+    // for its jitter. The highest round trip of the last moments counts (it falls by 2 % a second).
+    this.rttHigh = Math.max(worst, this.rttHigh * 0.98);
+    rb.maxPrediction = Math.max(MIN_PREDICTION, Math.min(MAX_PREDICTION, Math.ceil(((this.rttHigh / 2) * 1.5) / STEP_MS) + 12));
   }
+
+  /** the highest round trip to another machine lately (ms) */
+  private rttHigh = 0;
 
   /** The machines nothing was heard from for a moment (or all the others), and those of them that left the game window. */
   private late(): [string[], string[]] {
@@ -384,6 +572,8 @@ export class NetMatch<S = unknown> {
 
   private finish(reason: EndReason, result?: unknown): void {
     if (this.ended) return;
+    this.dropView();
+    followRules.gentle = false;
     this.ended = reason;
     this.result = result;
     this.net.inMatch = false;
@@ -493,6 +683,8 @@ export class NetMatch<S = unknown> {
       return this.finish('desync');
     }
     this.rb.forceFrom(p, from);
+    // (the view played frames with pads that change now: the fields are drawn live from here)
+    if (this.view && from < this.view.tick) this.dropView();
     this.owners[p] = net.hostId;
     this.tellOut(was);
   }
@@ -587,6 +779,8 @@ export class NetMatch<S = unknown> {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.dropView();
+    followRules.gentle = false;
     if (!this.ended) {
       this.net.inMatch = false;
       this.net.paused = false;

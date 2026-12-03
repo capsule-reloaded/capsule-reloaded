@@ -245,6 +245,17 @@ export class SoundWave {
 }
 
 /**
+ * How `SoundFollower.follow` treats sounds that are not music while a network match runs (src/net/netMatch.ts sets
+ * `gentle`). There a correction comes from another player's pad that arrived late: the sound it makes was not
+ * started when it should have been, and a sound predicted for that player may not have happened. Started where
+ * the model is, the sound would be heard cut at its start; stopped, cut at its end. Gently: a sound the model
+ * started up to `wholeMs` ago is started whole, a little late, and an older one not at all; a sound the output
+ * plays and the model does not plays on to its end; two starts of the same sound up to `sameMs` apart count as
+ * one. Music (looping voices) always follows the model exactly. What the game computes is not changed.
+ */
+export const followRules = { gentle: false, wholeMs: 250, sameMs: 120 };
+
+/**
  * A SoundOutput between the model and the host's output that remembers what each voice was last told (modern
  * pages only, src/game/modern.ts). While the game is re-simulated with the sound muted (network rollback), the
  * model runs on and the output hears nothing; `follow` then makes the output match the model: voices the model
@@ -320,7 +331,8 @@ export class SoundFollower implements SoundOutput {
           else if (bytes < w.size) toldAt = bytes;
           else t.playing = false; // it has ended by itself
         }
-        if (at < 0) {
+        if (followRules.gentle && !m.loop && !t.loop) this.gently(w, i, t, at, toldAt, m, slack);
+        else if (at < 0) {
           if (t.playing) this.stop(w.index, i);
         } else if (!t.playing || t.loop !== m.loop || Math.abs(toldAt - at) > slack) {
           if (t.playing) this.stop(w.index, i);
@@ -331,5 +343,38 @@ export class SoundFollower implements SoundOutput {
       }
     }
     void out;
+  }
+
+  /** `follow` for a sound that is not music, `followRules.gentle`. */
+  private gently(
+    w: SoundWave,
+    i: number,
+    t: { playing: boolean; loop: boolean; tick: number; from: number; frequency: number; volume: number },
+    at: number,
+    toldAt: number,
+    m: { volume: number; frequency: number },
+    slack: number,
+  ): void {
+    if (at < 0) {
+      // (the output plays it to its end)
+      t.playing = false;
+      return;
+    }
+    const perMs = (m.frequency * 2) / 1000;
+    if (t.playing) {
+      if (Math.abs(toldAt - at) <= Math.max(slack, followRules.sameMs * perMs) || at > toldAt) {
+        // one start of the sound, or the output started it after the model: it plays on (where the model is now)
+        t.from = at;
+        t.tick = this.clock.ticks();
+        return;
+      }
+    }
+    if (at <= followRules.wholeMs * perMs) {
+      if (t.playing) this.stop(w.index, i);
+      this.play(w.index, i, false, 0, m.volume, m.frequency);
+    } else Object.assign(t, { playing: true, loop: false, frequency: m.frequency, volume: m.volume });
+    // the output's start counts as the model's (it ends when the model's ends)
+    t.from = at;
+    t.tick = this.clock.ticks();
   }
 }

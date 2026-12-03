@@ -3,6 +3,7 @@
 // and slider knobs and a small one as a helper; the game shows three big ones beside the field.
 
 import { ftol } from '../../engine/num.ts';
+import type { Rng } from '../../engine/rng.ts';
 import { ANIM_ONCE, ANIM_PINGPONG } from '../../engine/sprite.ts';
 import { SND, type CapsuleApp } from '../app.ts';
 import { CapsuleSprite, ID_BLUE, ID_COLOUR, ID_RED, ID_YELLOW } from './capsuleSprite.ts';
@@ -18,6 +19,8 @@ export interface BugField {
   redCount: number;
   /** the game state that owns the field: its three big bugs beside the field (red, blue, yellow) */
   game: { hudBug: Bug[] };
+  /** where the field's draws other than bugs, capsules and rewards come from (the game's numbers but in own draws) */
+  readonly moreDraws?: Rng;
   /** the falling capsule: type 0 = a normal capsule */
   capsule: { type: number };
   killCounter: number;
@@ -66,7 +69,8 @@ export class Bug extends CapsuleSprite<BugField> {
       default:
         return;
     }
-    const s = app.rng.int(15, 25);
+    // (own draws in a network match: the field's own numbers, src/game/play/playground.ts)
+    const s = (pg?.moreDraws ?? app.rng).int(15, 25);
     this.addAnimation(sheet, IDLE, 11, s, ANIM_PINGPONG);
     this.addAnimation(sheet, hud ? DIE_HUD : DIE_FIELD, hud ? 13 : 7, 10, ANIM_ONCE);
     this.addAnimation(sheet, LAUGH, 66, 30, ANIM_ONCE);

@@ -67,6 +67,23 @@ const LEVELS: [minRow: number, interval: number, startLevel: number, maxLevel: n
 const HALF_PI = 1.5707963705062866; // float64 (the float32 value of pi / 2 widened)
 const TWO_PI = 6.2831854820251465; // float64 (the float32 value of 2 pi widened)
 
+/**
+ * Network matches (src/game/netView.ts): fields whose picture is taken from another copy of the game, which plays
+ * only the frames every machine agrees on (another player's field, shown a moment late but never corrected).
+ * Empty on the classic pages and in local games.
+ */
+export const shownInstead = new WeakMap<Playground, Surface>();
+
+/**
+ * Own draws: in a network match (`MatchSetup.ownDraws`, src/game/modern.ts) of two players or more without same
+ * draw, every field draws what it does from random numbers of its own (`Playground.ownDraws`), so that what one
+ * player does never changes another player's capsules or bugs. Off elsewhere: the game's numbers, as the original.
+ */
+export function ownDrawsOn(app: CapsuleApp): boolean {
+  const m = app.match;
+  return m !== null && m.ownDraws === true && m.players >= 2 && !app.sameDrawOn();
+}
+
 /** IsRealCell: the cell holds a piece. */
 export function isRealCell(c: Cell | undefined): c is Piece {
   return c !== null && c !== undefined && c !== WALL;
@@ -149,24 +166,38 @@ export class Playground implements BugField {
   readonly layoutDraws = new Rng(1);
   readonly capsuleDraws = new Rng(1);
   readonly rewardDraws = new Rng(1);
+  /**
+   * Own draws (`ownDrawsOn`), set by `init`: as same draw, but the three sequences start from a seed of this field's
+   * own (the round's `app.drawSeed` and the player), and everything else the field does after its border's colour
+   * (its bugs' idle speed, a Flasher's colours as it falls, the moves of a teasing capsule) comes from a fourth one,
+   * `moreDraws`. In a network match the other players' pads arrive late: with the game's numbers, a late pad that
+   * changes how many numbers another field drew would change this field's next capsule, after it was shown.
+   */
+  ownDraws = false;
+  readonly ownMoreDraws = new Rng(1);
 
   private get app(): CapsuleApp {
     return this.game.app;
   }
 
-  /** Where this field's bugs come from: its own numbers (same draw), or the game's. */
+  /** Where this field's bugs come from: its own numbers (same draw, own draws), or the game's. */
   private get bugDraws(): Rng {
-    return this.sameDraw ? this.layoutDraws : this.app.rng;
+    return this.sameDraw || this.ownDraws ? this.layoutDraws : this.app.rng;
   }
 
-  /** Where this field's capsules come from: its own numbers (same draw), or the game's. */
+  /** Where this field's capsules come from: its own numbers (same draw, own draws), or the game's. */
   private get draws(): Rng {
-    return this.sameDraw ? this.capsuleDraws : this.app.rng;
+    return this.sameDraw || this.ownDraws ? this.capsuleDraws : this.app.rng;
   }
 
-  /** Where this field's rewards come from: its own numbers (same draw), or the game's. */
+  /** Where this field's rewards come from: its own numbers (same draw, own draws), or the game's. */
   private get rewards(): Rng {
-    return this.sameDraw ? this.rewardDraws : this.app.rng;
+    return this.sameDraw || this.ownDraws ? this.rewardDraws : this.app.rng;
+  }
+
+  /** Where the rest of what this field does draws from: its own numbers (own draws), or the game's. */
+  get moreDraws(): Rng {
+    return this.ownDraws ? this.ownMoreDraws : this.app.rng;
   }
 
   // ------------------------------------------------------------------------------------- small accessors
@@ -375,11 +406,18 @@ export class Playground implements BugField {
     if (r !== 1) return r;
     // same draw: this field's own numbers start from the level's seed, as every other field's
     this.sameDraw = game.app.sameDrawOn();
-    if (this.sameDraw) {
-      const seed = game.app.drawSeed;
+    this.ownDraws = ownDrawsOn(game.app);
+    if (this.sameDraw || this.ownDraws) {
+      // (own draws: a seed per field, from the round's and the player's)
+      let seed = game.app.drawSeed;
+      if (this.ownDraws) {
+        seed = Math.imul((seed ^ Math.imul(playerIndex + 1, 0x9e3779b1)) >>> 0, 0x85ebca6b);
+        seed = (seed ^ (seed >>> 13)) >>> 0;
+      }
       this.layoutDraws.seed(seed);
       this.capsuleDraws.seed((seed ^ 0x3c6ef372) >>> 0);
       this.rewardDraws.seed((seed ^ 0xa54ff53a) >>> 0);
+      this.ownMoreDraws.seed((seed ^ 0x510e527f) >>> 0);
     }
     for (let col = 0; col < COLS; col++) {
       for (let row = 0; row < ROWS; row++) this.grid[col * ROWS + row] = col === 0 || col === 13 ? WALL : null;
@@ -768,6 +806,28 @@ export class Playground implements BugField {
 
   /** Draw: redraw the inside of the field's picture and copy the picture to (x, y) of `dst`. */
   draw(dst: Surface, x: number, y: number): void {
+    const instead = this.stars === null ? shownInstead.get(this) : undefined;
+    if (instead !== undefined) {
+      // a network match: this field's picture from the copy of the game that plays confirmed frames
+      // (src/game/netView.ts); what drawing does to the field is done all the same
+      this.drawUnseen(dst, x, y);
+      if (x + 336 <= dst.width && y + 480 <= dst.height) dst.blit(x, y, instead, null, 0);
+      else dst.stretchBlit({ left: x, top: y, right: x + 336, bottom: dst.height }, instead, null, 0);
+      return;
+    }
+    this.paint();
+    if (x + 336 <= dst.width && y + 480 <= dst.height) {
+      dst.blit(x, y, this.surface, null, 0);
+      // the falling capsule shown apart (src/engine/between.ts `lifting`) goes where the field goes
+      between.placeLifts(x, y);
+    } else {
+      dst.stretchBlit({ left: x, top: y, right: x + 336, bottom: dst.height }, this.surface, null, 0);
+      between.placeLifts(x, y, false);
+    }
+  }
+
+  /** Redraw the inside of the field's own picture (`surface`): its pieces and falling capsule, or its stars. */
+  paint(): void {
     const surface = this.surface;
     surface.fill(0, { left: 24, top: 0, right: 312, bottom: 456 });
     if (this.stars === null) {
@@ -781,14 +841,6 @@ export class Playground implements BugField {
       this.capsule.drawCapsule(surface);
     } else {
       this.stars.draw(surface);
-    }
-    if (x + 336 <= dst.width && y + 480 <= dst.height) {
-      dst.blit(x, y, surface, null, 0);
-      // the falling capsule shown apart (src/engine/between.ts `lifting`) goes where the field goes
-      between.placeLifts(x, y);
-    } else {
-      dst.stretchBlit({ left: x, top: y, right: x + 336, bottom: dst.height }, surface, null, 0);
-      between.placeLifts(x, y, false);
     }
   }
 }

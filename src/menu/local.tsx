@@ -6,14 +6,15 @@
 
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { useMenu, PLAYER_COLOURS, type LocalStart, type MenuContext } from './ctx.ts';
+import { useMenu, DIFFICULTY_NAMES, PLAYER_COLOURS, type LocalStart, type MenuContext } from './ctx.ts';
 import { Hints, Panel, PixelText, Stepper, Title, Toggle, TopBar } from './ui.tsx';
 import { ControlPicker, PlayerBug, PlayerCard, useDeviceChanges, useJoinListener } from './players.tsx';
 import { Icon } from './icons.tsx';
 import { levelOf, loadLineup, saveLineup, LEVEL_MAX, ROUNDS_MAX, type Lineup } from '../input/lineup.ts';
 import { MAX_PLAYERS } from '../input/bits.ts';
 import { connectedPads, padSetId, TV_REMOTE } from '../input/gamepads.ts';
-import { isTvApp, setHere, setsClash, type ControlSet } from '../input/sets.ts';
+import { cpuId, cpuNumber, isTvApp, setHere, setsClash, type ControlSet } from '../input/sets.ts';
+
 
 /** The first player of a device: a gamepad on a TV (else its remote), the touch buttons on a phone, the arrow keys elsewhere. */
 export function firstPlayer(ctx: MenuContext): string {
@@ -115,6 +116,28 @@ export function LocalGame(): JSX.Element {
 
   const remove = (id: string) => update((l) => ({ ...l, players: l.players.filter((p) => p !== id) }));
 
+  /** A bot joins (Medium, or the difficulty of the last bot added), numbered apart from the line-up's other bots. */
+  const addBot = () => {
+    const taken = new Set(lineup.players.map(cpuNumber));
+    let k = 1;
+    while (taken.has(k)) k++;
+    const last = [...shown].reverse().map((id) => prefs.find(id)).find((s) => s?.kind === 'cpu');
+    add(cpuId(k, last?.cpu ?? 1));
+  };
+
+  /** A bot's difficulty: its control set id changes (cpu<n>.<d>), its place and its own level stay. */
+  const setDifficulty = (id: string, d: number) =>
+    update((l) => {
+      const next = cpuId(cpuNumber(id), d);
+      const levels = { ...l.levels };
+      if (levels[id] !== undefined) {
+        levels[next] = levels[id];
+        delete levels[id];
+      }
+      return { ...l, players: l.players.map((p) => (p === id ? next : p)), levels };
+    });
+  const difficulties = DIFFICULTY_NAMES.map((k, i) => ({ value: i, label: t(k) }));
+
   const start = () => {
     if (!shown.length) {
       sound('no');
@@ -156,7 +179,8 @@ export function LocalGame(): JSX.Element {
               const set = prefs.find(id);
               const own = lineup.levels[id];
               return (
-                <PlayerCard index={i} set={set} onPick={() => setPicker(id)} onRemove={() => remove(id)}>
+                <PlayerCard index={i} set={set} onPick={set?.kind === 'cpu' ? undefined : () => setPicker(id)} onRemove={() => remove(id)}>
+                  {set?.kind === 'cpu' && <Stepper label={t('difficulty')} value={set.cpu ?? 1} options={difficulties} onChange={(v) => setDifficulty(id, v)} />}
                   {ownLevels ? (
                     <div class="own-level">
                       <Stepper
@@ -198,6 +222,9 @@ export function LocalGame(): JSX.Element {
                   </ul>
                   <button class="btn small" onClick={() => setPicker('add')}>
                     ＋ {t('addPlayer')}
+                  </button>
+                  <button class="btn small ghost add-bot" onClick={addBot}>
+                    <Icon name="bot" /> {t('addBot')}
                   </button>
                 </div>
               );

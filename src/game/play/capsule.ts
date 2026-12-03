@@ -7,6 +7,7 @@
 // normal capsule steered by random input, sent by the other player).
 
 import { between } from '../../engine/between.ts';
+import type { Rng } from '../../engine/rng.ts';
 import type { Joystick } from '../../engine/input.ts';
 import { f32, ftol, idiv, type Rect } from '../../engine/num.ts';
 import { ANIM_LOOP, ANIM_ONCE, Sprite } from '../../engine/sprite.ts';
@@ -193,7 +194,7 @@ export class Capsule extends CapsuleSprite<Playground> {
         app.playSound(SND.BONUS);
         this.o = 0;
         this.addAnimation(app.capsules, [22], 1, 999999, ANIM_LOOP);
-        const r = app.rng.int(0, 2);
+        const r = this.moreDraws().int(0, 2);
         this.addAnimation(app.capsules, r === 0 ? [4, 5, 6, 7, 8] : r === 1 ? [13, 14, 15, 16, 17] : [22, 23, 24, 25, 26], 5, 15, ANIM_ONCE);
         this.addAnimation(app.capsules, [4], 1, 999999, ANIM_LOOP);
         this.addAnimation(app.capsules, [13], 1, 999999, ANIM_LOOP);
@@ -224,7 +225,7 @@ export class Capsule extends CapsuleSprite<Playground> {
       this.computeLandingY();
     } else if (this.type === CAPSULE_FLASHER) {
       if (this.anim === 1) return this.dying();
-      const r = app.rng.int(0, 2);
+      const r = this.moreDraws().int(0, 2);
       this.setAnimation(r === 0 ? 0 : r === 1 ? 2 : 3);
     }
     this.processInput(dt);
@@ -282,10 +283,11 @@ export class Capsule extends CapsuleSprite<Playground> {
     let cw: number;
     let ccw: number;
     if (this.type === CAPSULE_TEASER) {
-      left = app.rng.int(0, 50) === 0 ? 1 : 0;
-      right = app.rng.int(0, 50) === 0 ? 1 : 0;
+      const rng = this.moreDraws();
+      left = rng.int(0, 50) === 0 ? 1 : 0;
+      right = rng.int(0, 50) === 0 ? 1 : 0;
       down = 1;
-      cw = app.rng.int(0, 20) === 0 ? 1 : 0;
+      cw = rng.int(0, 20) === 0 ? 1 : 0;
       ccw = 0;
     } else {
       const kb = app.keyboard;
@@ -697,6 +699,11 @@ export class Capsule extends CapsuleSprite<Playground> {
         return;
       }
     }
+  }
+
+  /** The random numbers of the capsule's field (own draws in a network match), else the game's. */
+  private moreDraws(): Rng {
+    return this.pg ? this.pg.moreDraws : this.app!.rng;
   }
 
   /** Draw: the bomb, then the main half and the partner half (or the special capsule's sprite). */

@@ -21,8 +21,9 @@
 //   host -> one    : set-level {ctl, level}  |  kick {} (the machine is removed from the room, src/net/netSession.ts)
 
 import type { NetSession } from '../net/netSession.ts';
-import type { NetSetup, NetSlot, NetStart } from '../net/netMatch.ts';
+import { READY_DELAY, type NetSetup, type NetSlot, type NetStart } from '../net/netMatch.ts';
 import { LanBeacon, lanKeys } from '../net/lan.ts';
+import { cpuNumber } from '../input/sets.ts';
 
 /** players in a game at most (all machines together) */
 export const MAX_PLAYERS = 4;
@@ -236,7 +237,11 @@ export function cleanStart(v: unknown): NetStart | null {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return null;
   return {
     match,
-    setup: { players: n as NetSetup['players'], mode: 0, levels: levels.map((l) => clampLevel(l)), roundsToWin: clampRounds(setup.roundsToWin), seed, ...(setup.sameDraw === true ? { sameDraw: true } : {}) },
+    setup: { players: n as NetSetup['players'], mode: 0, levels: levels.map((l) => clampLevel(l)), roundsToWin: clampRounds(setup.roundsToWin),
+      seed,
+      ...(setup.sameDraw === true ? { sameDraw: true } : setup.ownDraws === true ? { ownDraws: true } : {}),
+      ...(Number.isInteger(setup.readyDelay) ? { readyDelay: Math.max(0, Math.min(600, Number(setup.readyDelay))), readyAuto: (Number(setup.readyAuto) || 0) & ((1 << n) - 1) } : {}),
+    },
     slots: slots.map((x: Record<string, unknown>) => ({ owner: Number(x?.owner) || 0, ctl: String(x?.ctl ?? '').slice(0, 40), name: String(x?.name ?? '').slice(0, 40) })),
   };
 }
@@ -372,13 +377,17 @@ export class LobbyModel {
     const waiting: LobbyPlayer[] = [];
     const list: LobbyMachine[] = [];
     for (const id of machines) {
-      const own = this.wants.get(id) ?? [];
+      // bots (src/input/cpu.ts) are the host's only: it plays them and sends their pads as its own players' pads
+      const own = (this.wants.get(id) ?? []).filter((p) => id === net.myId || !cpuNumber(p.ctl));
       const who = id === net.myId ? net.name : net.memberName(id);
+      const people = own.filter((p) => !cpuNumber(p.ctl));
       let placed = 0;
-      own.forEach((p, k) => {
+      own.forEach((p) => {
         // (the same level for everyone: the players' own levels wait for when it is off)
         const level = this.view.rules.sameLevel ? (this.view.rules.level ?? 1) : p.level;
-        const entry: LobbyPlayer = { owner: id, ctl: p.ctl, label: p.label, level, name: own.length > 1 ? `${who} ${k + 1}` : who };
+        const bot = cpuNumber(p.ctl);
+        const name = bot ? `Bot ${bot}` : people.length > 1 ? `${who} ${people.indexOf(p) + 1}` : who;
+        const entry: LobbyPlayer = { owner: id, ctl: p.ctl, label: p.label, level, name };
         if (players.length < MAX_PLAYERS) {
           players.push(entry);
           placed++;
@@ -411,8 +420,14 @@ export class LobbyModel {
       roundsToWin: v.rules.roundsToWin,
       seed,
     };
-    // the same bugs and capsules for everyone: part of the start message, so every machine plays the same game
+    // the same bugs and capsules for everyone: part of the start message, so every machine plays the same game;
+    // otherwise every field draws from random numbers of its own (MatchSetup.ownDraws), so that a player's pads
+    // arriving late never change another player's capsules
     if (v.rules.sameDraw) setup.sameDraw = true;
+    else setup.ownDraws = true;
+    // GET READY waits for every player (a rule of network games, MatchSetup.readyDelay); the bots are ready at once
+    setup.readyDelay = READY_DELAY;
+    setup.readyAuto = v.players.reduce((bits, p, i) => (cpuNumber(p.ctl) ? bits | (1 << i) : bits), 0);
     const slots: NetSlot[] = v.players.map((p) => ({ owner: p.owner, ctl: p.ctl, name: p.name }));
     const start: NetStart = { match: ++this.matches, setup, slots };
     this.net.setOpen(false);
