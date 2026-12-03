@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>The 2008 capsule-dropping puzzle game Capsule SE, rebuilt for the browser and the TV.</b><br>
-  Line up four of a colour and get rid of the bugs, alone or two on one screen.<br>
+  Line up four of a colour and get rid of the bugs, alone or up to four on one screen, or online.<br>
   Rebuilt from the original frame for frame, with its bugs fixed. Nothing to install.
 </p>
 
@@ -18,6 +18,8 @@
   <a href="#play-on-a-tv">Play on a TV</a>
   &nbsp;·&nbsp;
   <a href="#how-to-play">How to play</a>
+  &nbsp;·&nbsp;
+  <a href="#play-online">Play online</a>
   &nbsp;·&nbsp;
   <a href="docs/DIFFERENCES.md">Differences from the original</a>
   &nbsp;·&nbsp;
@@ -40,32 +42,48 @@ The game was not rewritten from memory: it was rebuilt from a written specificat
 frame the remake draws was compared with the frame the original draws for the same key presses. 248,788 frames
 were checked that way and all of them are identical ([how](docs/VERIFICATION.md)). On top of that exact copy,
 Capsule Reloaded corrects the original's mistakes that a player can notice, each one a switch that can be
-turned back: add `?2008` to the game's address to play it the 2008 way (the original's fall, controls and
-scoring), with its bugs fixed.
+turned back, and adds new menus made for the TV, games of up to four players on one screen, and online play.
+The original menus are still there: add `?classic` to the game's address for the game with the original's
+menus, or `?2008` to play it the 2008 way (the original's fall, controls and scoring), with its bugs fixed.
 
 ## Features
 
 - **The whole game.** 25 levels, NORMAL and TIME CHALLENGE, two players side by side with rounds and teasing
   capsules, the special capsules (Flasher and Bomber), best scores and best times, the interlude after level 20
   and the ending.
+- **New menus, made for the TV and the sofa.** The game opens with the original's intro, then menus of its own
+  over a live background drawn from the game's pictures: capsules fall and turn, now and then pop, and the bugs
+  watch from the bottom of the screen. A bug points at what you choose, as in the original menus. Everything
+  works with a TV remote, a gamepad, a keyboard, a mouse or a touch screen, in the game's seven languages. The
+  original menus are one choice away (Options, or `?classic`), and the 2008 mode too.
+- **Up to four players on one screen.** Players join by pressing a key of a free keyboard set or holding a
+  gamepad button; each has a card with their device, a live test of their buttons and their start level. Three
+  and four players play side by side on a wide picture, with the two-player rules: rounds, draws, and teasing
+  capsules sent to each opponent in turn. The line-up is kept: Play again starts the same game in one press,
+  and a player whose gamepad is unplugged waits for it.
+- **Online.** Create a game and share its code, link or QR code; games on the same network show up by
+  themselves. Every device can bring several players, up to four in all ([Play online](#play-online)).
+- **Best scores without a keyboard.** A best score or time asks for a name, typed or picked letter by letter
+  with the remote or a gamepad, and goes into the game's own tables.
 - **The original, with its bugs fixed.** The same pictures, sounds, music, menus, timings, rules and random
   numbers, in seven languages (English, Finnish, Swedish, German, French, Spanish, Italian). What was wrong is
   corrected: capsule parts fall smoothly, the tick stops under the panels, the time-challenge
   clock is exact, two players who finish together draw the round, the machine translations of 2008 are proper
   Spanish and Italian, texts are centred and letters whole, and more. Every change is listed in
   [Differences from the original](docs/DIFFERENCES.md) with the switch that undoes it.
-- **A few additions.** A music volume slider (SETTINGS, SOUNDS), the browser's language from the first start,
-  and the mouse in the menus.
+- **A few additions to the original menus.** A music volume slider (SETTINGS, SOUNDS), the browser's language
+  from the first start, and the mouse.
 - **It looks right again.** Windows 8 and later draw the original with a black box around every bug, capsule
   and letter. Capsule Reloaded shows the game as it was drawn in 2008
   ([before and after](docs/DIFFERENCES.md#1-what-is-different-because-of-the-platform)).
 - **Free and complete.** The original was shareware; Capsule Reloaded is the full game, levels 21 to 25 and
   the ending included.
-- **Keyboard, mouse, gamepads, touch, TV remote.** Two key sets as in the original, with the default keys of
-  Boom Buds (change them in SETTINGS, CONTROLS), the mouse in the menus, one gamepad per player, on-screen
-  buttons on phones and tablets.
+- **Keyboard, mouse, gamepads, touch, TV remote.** Four keyboard sets built in, with the default keys of
+  Boom Buds, and more recorded in Controls; gamepads known by their name, one per player; on-screen buttons on
+  phones and tablets; the mouse and touch everywhere in the menus. The original menus have two key sets as in
+  the original (change them in SETTINGS, CONTROLS).
 - **Your scores stay.** Settings, best scores and best times are kept in the browser, in the original's own
-  file format: a `Settings.dat` of the Windows game is read as it is.
+  file format: a `Settings.dat` of the Windows game is read as it is. Both menus share them.
 - **The same on every screen, and smooth.** Sixty frames a second everywhere, as the original on a 60 Hz screen,
   so speeds and timings never depend on the screen; a faster screen (a 165 Hz laptop) shows the moving things
   between frames at every refresh. The falling capsule is shown at its exact place, to a fraction of the game's
@@ -73,18 +91,19 @@ scoring), with its bugs fixed.
   millisecond on a laptop.
 
 <p align="center">
-  <img src="docs/img/menu.png" width="32%" alt="The main menu">
-  <img src="docs/img/two-players.png" width="32%" alt="Two players side by side">
-  <img src="docs/img/level-14.png" width="32%" alt="Level 14, one player">
+  <img src="docs/img/modern-home.webp" width="32%" alt="The home screen: Play, Online, How to play, Controls, Best scores and Options over falling capsules">
+  <img src="docs/img/modern-local.webp" width="32%" alt="Setting up a local game: two players have joined with their keyboard sets, two places are free">
+  <img src="docs/img/four-players.webp" width="32%" alt="Four players side by side; the fourth field is out of the round">
 </p>
 
 ## Ways to play
 
 | | Where | How to start | Controls |
 |---|---|---|---|
-| 💻 | **Computer**<br>Windows, macOS, Linux, ChromeOS | Open **[capsule-reloaded.github.io](https://capsule-reloaded.github.io/)** in Chrome, Edge, Firefox or Safari | Keyboard (two players), mouse in the menus, USB or Bluetooth gamepads (one each) |
+| 💻 | **Computer**<br>Windows, macOS, Linux, ChromeOS | Open **[capsule-reloaded.github.io](https://capsule-reloaded.github.io/)** in Chrome, Edge, Firefox or Safari | Keyboard (up to four players), mouse in the menus, USB or Bluetooth gamepads (one each) |
 | 📱 | **Phone or tablet**<br>Android, iPhone, iPad | Open the same address and hold the device sideways. *Add to Home screen* gives it an icon and the full screen | On-screen buttons, Bluetooth gamepads or keyboard |
 | 📺 | **TV**<br>Android TV, Google TV | The Capsule Reloaded app, in a free beta on Google Play: [three steps](#play-on-a-tv) | TV remote (one player), Bluetooth gamepads (one each), keyboard |
+| 🌐 | **Online**<br>any of the above, together | **Online** on the home screen: [create a game or join one](#play-online) | Each device its own |
 | 🏠 | **Your own computer, offline** | [`Launch.bat` or `npm start`](#run-it-on-your-computer): the phones, tablets and computers of your network play from it, even without internet | All of the above |
 
 The website updates itself: a game opened again after a release runs the new version.
@@ -110,13 +129,13 @@ beta. [Report a problem](https://github.com/capsule-reloaded/capsule-reloaded/is
 | On the TV | Move | Drop faster | Turn | Pause, back |
 |---|---|---|---|---|
 | Gamepad | d-pad or left stick | down | A / B | Start |
-| TV remote | ◀ ▶ | ▼ | OK | Back |
+| TV remote | ◀ ▶ | ▼ | OK, and ▲ the other way | Back |
 | Keyboard | <kbd>←</kbd> <kbd>→</kbd> | <kbd>↓</kbd> | <kbd>,</kbd> / <kbd>.</kbd> | <kbd>Esc</kbd> |
 
-A remote and one gamepad are enough for two players: in a two-player game the gamepad is PLAYER 1 (the left
-field) and the remote PLAYER 2 (the right field). With two gamepads, each has a field and the remote works the
-menus. Typing a name for the best-score tables needs a keyboard (USB or Bluetooth) for now; without one the
-entry is "NAMELESS". Developers can build and install the app themselves: [android/README.md](android/README.md).
+The app opens on the new menus, where each player joins with their own remote, gamepad or keyboard set: a
+remote and one gamepad are enough for two players, a remote and three gamepads for four. A best score's name is picked
+letter by letter with the remote or a gamepad. Developers can build and install the app themselves:
+[android/README.md](android/README.md).
 
 ## Run it on your computer
 
@@ -141,7 +160,8 @@ npm start
 ### Play with other devices on your network
 
 The launcher also prints your computer's address on the network, for example `http://192.168.1.20:8080`.
-Phones, tablets and other computers can open it to play, even without internet.
+Phones, tablets and other computers can open it to play, even without internet, and play together
+([Play online](#play-online)).
 
 | Command | What it does |
 |---|---|
@@ -159,20 +179,50 @@ level.
 
 | Controls | Move | Drop faster | Turn anticlockwise | Turn clockwise |
 |---|---|---|---|---|
-| Keyboard, one player (and the right field with two) | <kbd>←</kbd> <kbd>→</kbd> | <kbd>↓</kbd> | <kbd>,</kbd> | <kbd>.</kbd> |
-| Keyboard, left field with two players | <kbd>S</kbd> <kbd>F</kbd> | <kbd>D</kbd> | <kbd>A</kbd> | <kbd>Q</kbd> |
-| Gamepad | d-pad or left stick | down | A (or X, LB) | B (or Y, RB) |
-| TV remote | ◀ ▶ | ▼ | OK | |
+| Keyboard, arrow set | <kbd>←</kbd> <kbd>→</kbd> | <kbd>↓</kbd> | <kbd>,</kbd> | <kbd>.</kbd> |
+| Keyboard, left set | <kbd>S</kbd> <kbd>F</kbd> | <kbd>D</kbd> | <kbd>A</kbd> | <kbd>Q</kbd> |
+| Keyboard, right set (new menus) | <kbd>J</kbd> <kbd>L</kbd> | <kbd>K</kbd> | <kbd>;</kbd> | <kbd>P</kbd> |
+| Keyboard, number pad (new menus) | <kbd>4</kbd> <kbd>6</kbd> | <kbd>5</kbd> | <kbd>0</kbd> | <kbd>Enter</kbd> |
+| Gamepad | d-pad or left stick | down | A (or X, LB; LT in the new menus) | B (or Y, RB; RT in the new menus) |
+| TV remote | ◀ ▶ | ▼ | OK | ▲ (new menus) |
 | Touch screen | ◀ ▶ | ▼ | ↺ | ↻ |
 
 These are the controls of [Boom Buds](https://boom-buds.github.io/), and the keys are places on the keyboard:
-on an AZERTY or QWERTZ keyboard they are the keys in the same places, and SETTINGS, CONTROLS names them as
-that keyboard prints them (and changes them).
+on an AZERTY or QWERTZ keyboard they are the keys in the same places, and the menus name them as that keyboard
+prints them. **Controls** in the new menus and SETTINGS, CONTROLS in the original menus change them; each
+menu keeps its own keys. In the original menus the arrow set plays alone, or the right field with two players,
+and the left set the left field.
 
-In the menus <kbd>↑</kbd> <kbd>↓</kbd> choose, <kbd>Enter</kbd> accepts, <kbd>Esc</kbd> goes back and
-<kbd>←</kbd> <kbd>→</kbd> move a slider. The mouse works there too: point at an item and click it, click the
-lines at the bottom of a panel, drag a slider or turn the wheel; the right button goes back. In a game
-<kbd>Esc</kbd> (Start on a gamepad) pauses.
+### The menus
+
+The menus open after the intro (any key or button skips it). **Play** sets up a game on this screen: every
+player joins by pressing a key of a free keyboard set (<kbd>,</kbd> or <kbd>.</kbd> for the arrow keys,
+<kbd>A</kbd> or <kbd>Q</kbd> for the left set) or by holding a button of their gamepad (OK on the TV remote)
+for a moment. Each player's card shows their buttons light up as they press them, with a capsule that moves
+and turns as theirs will. One player chooses NORMAL or TIME CHALLENGE and a start level; two to four players
+choose the rounds to win, and each a start level (a higher one is a handicap). The fields are in the order the
+players joined, left to right. Three and four players play side by side on a wide picture.
+
+| In the menus | Move | Choose | Back | Start a game |
+|---|---|---|---|---|
+| Keyboard | arrows | <kbd>Enter</kbd> | <kbd>Esc</kbd> | <kbd>Enter</kbd> on Start |
+| Gamepad | d-pad or either stick | A | B | Start |
+| TV remote | arrows | OK | Back | OK on Start |
+
+A setting with arrows on both sides (a start level, the rounds) changes with <kbd>Enter</kbd> / A, then left
+and right. The mouse and touch work everywhere. In a game, <kbd>Esc</kbd> (Start, the remote's Back) opens the
+pause panel; EXIT TO MAIN MENU comes back to the menus. **Online** creates a game (a six-letter code, a link and
+a QR code to share) or joins one; every device says when it is ready and the host starts. **How to play** has a
+small field that plays by itself until you touch your controls. **Controls** draws each gamepad and keyboard set
+with what each button does, lit while held, and records new keyboard sets.
+
+`?classic` in the address opens the original menus (with today's fixes), `?2008` the 2008 mode. There
+<kbd>↑</kbd> <kbd>↓</kbd> choose, <kbd>Enter</kbd> accepts, <kbd>Esc</kbd> goes back and <kbd>←</kbd>
+<kbd>→</kbd> move a slider. The mouse works too: point at an item and click it, click the lines at the bottom
+of a panel, drag a slider or turn the wheel; the right button goes back. In a game <kbd>Esc</kbd> (Start on a
+gamepad) pauses.
+
+### The game
 
 - **Special capsules.** Removing three or more bugs with one capsule earns one. Set the **Flasher** on a
   capsule part and every part of that colour disappears. Fly the **Bomber** over a bug and press a turn key to
@@ -185,9 +235,38 @@ lines at the bottom of a panel, drag a slider or turn the wheel; the right butto
   draw the round, which is then played again. Removing three or more bugs with one capsule sends teasing
   capsules to the other field. Each player can start at a different level, which makes a fair match between a
   parent and a child.
-- With two gamepads, the first plays the left field (PLAYER 1) and the second the right one (PLAYER 2).
+- **Three and four players** play the same way: a full field is out of the round while the others play on, the
+  first to clear the bugs (or the last one left) wins the round, and teasing capsules go to each opponent in
+  turn.
+- In the original menus, with two gamepads, the first plays the left field (PLAYER 1) and the second the right
+  one (PLAYER 2).
 - <kbd>F12</kbd> shows the frame rate. <kbd>Alt</kbd>+<kbd>Enter</kbd> or a double click outside the menus'
   panels switches to full screen.
+
+## Play online
+
+Up to four players can play together on different devices: one computer, phone, tablet or TV each, or
+several players on one device and the rest elsewhere.
+
+1. On the home screen choose **Online**, then **Create a game**. The game gets a code of six letters and
+   digits, a link and a QR code.
+2. The others choose **Online** and type the code, open the link, or scan the QR code. Games on the same home
+   network are listed by themselves: pick one to join it.
+3. Each device adds its players by pressing a button on their keyboard keys or gamepad, as in a local game,
+   and each player chooses a start level. The host chooses the rounds to win. When every device says it is
+   ready, the host starts the game. A device without players can stay in the room and watch.
+
+The devices meet through free public message relays, then play over direct connections between them (WebRTC);
+nothing of the game goes through a server. Each device runs the whole game from everybody's buttons: your own
+buttons act at once, and when another player's press reaches your device a moment later, the game corrects
+itself (rollback), so it stays smooth even on a slow connection. The pause panel opens for everybody; "Exit to
+main menu" in it ends the game for everybody and brings them back to the lobby.
+
+**Without internet** (a LAN party): start the game with `npm start` (or `Launch.bat`) on one computer
+([Run it on your computer](#run-it-on-your-computer)) and open the address it prints on the other devices.
+They then meet through that computer and find each other's games by themselves. `?relay=local` in the address
+does the same with any copy of the game served by that computer; `?relay=public` uses the public relays even
+there.
 
 ## Development
 
@@ -228,6 +307,7 @@ Comments in the code cite the specification of the original by short tags (`spec
 | `node tools/dev/shots.ts <script> 500,1200` | Writes frames of a script as pictures (the ones of this page were made that way) |
 | `node tools/dev/perf.ts` | Time to make a frame, in the menus, in a game and in the ending |
 | `node tools/dev/motion.ts` | How evenly the falling capsule slides, falls and drops on screens of 60 to 240 Hz: the original on such a screen, the page before and now |
+| `node tools/dev/snapshot-perf.ts` | Time to save and load the game for rollback, and to play a frame again, with two and four players |
 | `node tools/make-app-icons.ts` | The icons, from `tools/brand/app-icon.svg` |
 | `node --test android/tests/tv-adapter.cjs` | The TV app's controller adapter |
 
@@ -256,9 +336,12 @@ with the `version.json` of the site, so players get a new release the next time 
 | Path | Contents |
 |---|---|
 | [`src/engine`](src/engine) | The original's engine as the game uses it: surfaces with its exact pixel arithmetic, sprites, bitmap font, particles, the C runtime's random numbers, the sound model, IMA ADPCM decoding |
-| [`src/game`](src/game) | The game: application and state machine, settings file, languages, menus (`menu/`), playing field and game state (`play/`), intro and scenes (`scenes/`). No browser code: it runs the same in Node and in a page |
+| [`src/game`](src/game) | The game: application and state machine, settings file, languages, the original menus (`menu/`), playing field and game state (`play/`), intro and scenes (`scenes/`), and `modern.ts`, the way in for the new menus and network play (matches of 1 to 4 players driven by one input byte per player and frame, snapshots for rollback). No browser code: it runs the same in Node and in a page |
+| [`src/menu`](src/menu) | The new menus (Preact, HTML over the game): home, local game, online lobby, how to play, controls, options, best scores, the live background |
+| [`src/input`](src/input) | Players and their controls for the new menus: keyboard sets, gamepads by name, the TV remote, touch, the line-up |
+| [`src/net`](src/net) | Network play: rooms on public MQTT relays, WebRTC between the devices, games on the home network, rollback (`rollback.ts`, `netMatch.ts`) |
 | [`src/platform`](src/platform) | The page around the game: display, keyboard, gamepads, touch, sound output, storage |
-| [`server`](server) | Local server for `npm start` |
+| [`server`](server) | Local server for `npm start`, with the relay that network games use there (`?relay=local`) |
 | [`tools/ref`](tools/ref) | The key presses of every recording (`scripts`) and the `Settings.dat` files they start from (`settings`) |
 | [`tools/dev`](tools/dev), [`tools/lib`](tools/lib) | Replay and comparison, pictures, script generators |
 | [`ref`](ref) | Fingerprints of the original's frames for every script |
@@ -270,7 +353,8 @@ with the `version.json` of the site, so players get a new release the next time 
 - [Differences from the original](docs/DIFFERENCES.md): every deliberate change, and the original's oddities
   that were kept
 - [Verification](docs/VERIFICATION.md): what was compared with the original, how, and where the checks stop
-- [Roadmap](docs/ROADMAP.md): the first release, modern menus, network play, up to four players on one screen
+- [Roadmap](docs/ROADMAP.md): the first release, phase 2 (new menus, network play, up to four players on one
+  screen), and what comes next
 
 ## Credits
 

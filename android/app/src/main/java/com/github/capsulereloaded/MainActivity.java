@@ -193,6 +193,20 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         /** A match is coming: the sounds still loading decode at full speed (one at a time in the menus). */
         @JavascriptInterface public void hurrySounds() { if (nativeAudio != null) nativeAudio.hurry(); }
         @JavascriptInterface public void stopSounds() { if (nativeAudio != null) nativeAudio.stopAll(); }
+        /**
+         * A voice the page keeps control of (src/platform/androidSound.ts): a handle for the calls below, 0 when
+         * not started (the page then plays it itself). `volume` is a gain from 0 to 1, `rate` 0.5 to 2.
+         */
+        @JavascriptInterface public int playStream(String path, double volume, double rate, boolean loop) {
+            return nativeAudio == null ? 0 : nativeAudio.playStream(path, volume, rate, loop);
+        }
+        @JavascriptInterface public void stopStream(int stream) { if (nativeAudio != null) nativeAudio.stopStream(stream); }
+        @JavascriptInterface public void setStreamVolume(int stream, double volume) { if (nativeAudio != null) nativeAudio.setStreamVolume(stream, volume); }
+        /** false: a rate outside 0.5 to 2, nothing changed (the page hands the voice to Web Audio) */
+        @JavascriptInterface public boolean setStreamRate(int stream, double rate) { return nativeAudio != null && nativeAudio.setStreamRate(stream, rate); }
+        @JavascriptInterface public void setStreamLoop(int stream, boolean loop) { if (nativeAudio != null) nativeAudio.setStreamLoop(stream, loop); }
+        /** The page played a sound with Web Audio (`reason`: music, offset, rate...), for getAudioInfo. */
+        @JavascriptInterface public void noteWebSound(String reason) { if (nativeAudio != null) nativeAudio.noteWebSound(reason); }
         @JavascriptInterface public String getAudioInfo() { return nativeAudio == null ? "{}" : nativeAudio.diagnostics(); }
         @JavascriptInterface public void ready() {
             runOnUiThread(() -> {
@@ -461,7 +475,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
 
     @Override protected void onPause() {
         resumed = false;
-        if (nativeAudio != null) nativeAudio.setActive(false);
+        if (nativeAudio != null) { nativeAudio.setActive(false); nativeAudio.stopAll(); }
         // (tv.js lets go of everything: the sticks are sent again from their next movement)
         lastAxes.clear();
         emit(json("type", "lifecycle", "action", "pause"));

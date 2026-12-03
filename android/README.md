@@ -10,8 +10,8 @@ and it is kept close to it on purpose: a fix made there can be carried over here
   them in the standard mapping (A = 0, B = 1, Start = 9, d-pad = 12 to 15, left stick = axes 0 and 1). The
   remote is one more gamepad, called "TV remote": its arrows are the d-pad, OK is A, Back is B in the menus and
   Start during play. Keyboards and mice reach the WebView as usual. The website never loads `tv.js`.
-- **Sound** (`NativeAudio.java`): a mixer on Android's `SoundPool` that the page can use for its short effects
-  (the WebView's own audio output adds a noticeable delay on TVs). The game does not use it yet: see
+- **Sound** (`NativeAudio.java`): the game's effects play through Android's own mixer (`SoundPool`), because
+  the WebView's audio output adds a noticeable delay on TVs; the music stays in the page (Web Audio). See
   [Sound](#sound).
 - **Picture**: full screen, the TV's 4K mode at the current refresh rate when it has one (never 4K at 30 Hz)
   and its low-latency game mode. How the 800 x 600 picture is scaled in that window is the page's business.
@@ -22,6 +22,10 @@ played on a Google TV emulator with a virtual remote and a virtual gamepad ([TES
 not been on a real television yet.
 
 ## Controls
+
+The app loads the default page, so it opens on the modern menus. There `__capsule.backMeans()` answers `'back'`
+on every menu screen (Back goes to the previous screen; on the main menu it asks whether to leave the app) and
+during a game's dialogs, and `'pause'` during play.
 
 | On the TV | Move | Drop faster | Turn | Pause | In menus |
 |---|---|---|---|---|---|
@@ -51,7 +55,7 @@ The page finds the app as `window.AndroidHost` (absent on the website), and `tv.
 | The app gives (`window.AndroidHost`) | |
 | --- | --- |
 | `exit()` | closes the app. The game calls it when the player chooses to leave, from its main menu. |
-| `playSound(path, volume)`, `preloadSounds(json)`, `hurrySounds()`, `stopSounds()`, `getAudioInfo()` | the native mixer, see [Sound](#sound) |
+| `playStream(path, volume, rate, loop)`, `stopStream`, `setStreamVolume`, `setStreamRate`, `setStreamLoop`, `preloadSounds(json)`, `hurrySounds()`, `noteWebSound(reason)`, `stopSounds()`, `getAudioInfo()` | the native mixer, see [Sound](#sound). `playSound(path, volume)` is Boom Buds' call for a sound played once; kept, unused here |
 | `getDisplayInfo()` | JSON: the TV's output mode, the WebView's size in physical pixels, the density |
 | `getDevices()` | JSON: Android's input devices, and which of them are forwarded as gamepads (`bridged`) |
 | `showKeyboard()` | the on-screen keyboard for the focused text field (`tv.js` calls it on OK) |
@@ -119,33 +123,82 @@ publishing\0-build-sideload-apk.bat -WebDir tests\standin      # from android\ (
 
 ## Sound
 
-`NativeAudio.java` and its part of `AndroidHost` are those of Boom Buds, unchanged. Nothing in Capsule Reloaded calls
-them yet: the game's sounds go through Web Audio, and whether a television needs the native mixer for them is
-to be judged on a real one (see the roadmap). How it works: the page asks for the sounds it will need
-(`preloadSounds('["sounds/blop.wav", ...]')`, loaded in the background, one at a time until `hurrySounds()`),
-and plays one with `playSound(path, volume)`. That returns `false` when the sound is not loaded (yet, or
-never): the page then plays it itself, with Web Audio. Music stays on Web Audio in any case: `SoundPool` is for
-short sounds (Android's source gives it 1 MB of decoded sound per file, about 23 s at 22050 Hz mono, and a
-longer one is cut; not tried here).
+The game's effects play through Android's own mixer, `SoundPool` (`NativeAudio.java`), and the music through
+the WebView's Web Audio, as on the website. The WebView's audio output adds a noticeable delay on TVs (Boom Buds,
+which does the same, found it on real ones); a sample already loaded in `SoundPool` starts at once. The page's
+side is `src/platform/androidSound.ts`: in the app (`window.AndroidHost` with `playStream`) the page's sound is
+an `AndroidSound`; everywhere else it is the plain `WebSound` (`src/platform/audio.ts`), unchanged.
 
-- **Formats.** `SoundPool` plays what Android's own decoders read. Checked on the Android 16 emulator:
-  **16-bit PCM `.wav`** loads (22050 Hz mono was tried; not heard, the emulator ran without sound), and Boom
-  Buds ships **Ogg Vorbis `.ogg`**.
-  MP3, AAC and FLAC are on Android's list too (not tried here). **Not the original game's `.wav` files as they
-  are**: they are IMA ADPCM, which `SoundPool` refuses ("decoder status -10000") and which the WebView's own
-  `decodeAudioData` refuses as well. The page does not need either: it decodes the sounds itself
-  (`src/engine/wav.ts`, the same samples as the original) and plays them with Web Audio. For the native mixer
-  they would have to be shipped a second time as PCM `.wav`.
-- **Stored, not compressed.** The mixer opens a sound inside the APK (`AssetManager.openFd`), which only works
-  for a file stored without compression. `app/build.gradle` says so for `.ogg` and `.wav`
-  (`androidResources { noCompress += ["ogg", "wav"] }`; checked in the built APK, where the test page's `.wav`
-  is "Stored"). Another extension has to be added to that list.
-- **Paths.** `playSound` and `preloadSounds` take the URL the page would fetch: absolute
-  (`https://appassets.androidplatform.net/assets/sounds/blop.wav?v=1`) or relative to `index.html`
-  (`./sounds/blop.wav`, `sounds/blop.wav`). One trap: a relative path that starts with `assets/` loses that
+**What goes native, and what not.** The game's sound model (`src/engine/sound.ts`) starts, stops, loops, changes
+the volume (hundredths of a decibel) and the frequency of each voice, and starts a voice from a byte offset when
+the page shows again after being hidden. A voice goes to `SoundPool` only when it can play it exactly as Web
+Audio would; anything else plays with Web Audio, as before:
+
+| Voice | Where | Why |
+| --- | --- | --- |
+| The 21 effects, started from their beginning | `SoundPool` | the delay |
+| The two music tracks (`menumusic`, `gamemusic`) | Web Audio | 25 and 40 s once decoded: `SoundPool` keeps at most 1 MB of decoded sound per file, and music is not timing-critical |
+| A voice started elsewhere than at its beginning (the page shown again with a voice in the middle, e.g. the looping tick) | Web Audio | `SoundPool` always starts at the beginning |
+| A rate outside 0.5 to 2 times the file's own | Web Audio | `SoundPool` clamps the rate to that range |
+| An effect not loaded yet | Web Audio | nothing waits; the rest is then loaded at full speed |
+
+The page remembers which side plays each voice, so that its stop, volume, rate and looping go to the same side
+(`playStream` gives a handle; `stopStream`, `setStreamVolume`, `setStreamRate` and `setStreamLoop` take it). The
+game never changes a native voice's rate out of range: the only frequency it sets is the menus' blop, from 22050
+to 44100 Hz on a 22050 Hz sound (rate 1 to 2). It never changes a voice's looping while it plays either (the
+tick always loops, every other sound never). Should either happen, Web Audio takes the voice over where it is.
+Volumes are DirectSound's: gain 10^(volume / 2000), the formula of the Web Audio side, given to `SoundPool` as a
+gain from 0 to 1.
+
+**The sounds.** The originals are IMA ADPCM, which `SoundPool` refuses ("decoder status -10000"). Gradle's
+`nativeSounds` task (`tools/build/pcm-sounds.ts`) writes the 21 effects as 16-bit PCM mono `.wav` files, decoded
+by the game's own decoder (`src/engine/wav.ts`), so their samples are exactly the ones Web Audio plays. They go
+into the app only, under `native-sounds/` (1.1 MB, stored uncompressed: `noCompress` in `app/build.gradle`,
+which `AssetManager.openFd` needs); the website (`npm run build`, `dist/`) does not have them. A ready web
+folder without the game's sounds (`tests/standin`) gives none.
+
+**Loading.** At start-up the page asks for every effect (`preloadSounds`). They decode one at a time while the
+intro shows, so that it keeps its frame rate, and all at once (`hurrySounds`) from the first key press, or as
+soon as a sound is needed before it is loaded. Paths are relative to `index.html` (`native-sounds/blop.wav`).
+Four pools of 16 streams: the game never has more than 7 voices on one pool (the 21 effects in turn over the
+four pools, the tick's two voices on one).
+
+**Silence.** Nothing sounds before the first key press, on either side (the page's rule for Web Audio). When
+the page is hidden (the app in the background) it stops its voices on both sides; when it shows again it starts
+every voice the game considers playing from where the game has it: from the beginning on `SoundPool`, from
+elsewhere on Web Audio. `onPause` also stops every native sound. Losing the window's focus without a pause (a
+panel of the TV over the app) leaves the page's voices playing, on both sides, as Web Audio always did; only
+the sounds of Boom Buds' `playSound` stop then.
+
+**Diagnostics.** `AndroidHost.getAudioInfo()` gives `loaded` and `requested` sounds, `plays` (native),
+`streams` (of them, the page's voices), `fallbacks` (asked for natively but not loaded, or no stream free), `web`
+(sounds the page played with Web Audio on purpose, by reason: `music`, `offset`, `rate`, `handedOver`),
+`loadMs` and `lastError`.
+
+**How it was checked.** `tests/android-sound.test.ts` records every call the game makes to its sound output in
+scripted games (the menus into a one-player and a two-player game, with and without the corrections; the volume
+screen's blop rising to 44100 Hz; the tick of one and two fields; pauses; bombs) and gives them both to
+`WebSound` alone and to `AndroidSound` with a stand-in for the app. After every call each voice must be the same
+in both: playing or not, from the same byte, at the same rate, looping or not, at the same gain, started by the
+same call. Every effect went native, the music never, and nothing went to Web Audio for an offset, a rate or a
+hand-over. With the page hidden and shown every 13 frames of a two-player game, the voices caught in the middle
+went to Web Audio and the rest stayed native, again the same voices in both. The same test checks that the PCM
+files hold exactly the decoded samples. `NativeAudioTest` checks the Java side with a stand-in for `SoundPool`
+(handles, rates, gains, loops, focus, diagnostics).
+
+Only a real TV can tell how much earlier the effects are heard, and whether the effects (`SoundPool`, usage
+`GAME`) and the music (the WebView) come out equally loud through the TV's speakers and through a soundbar.
+
+Other details:
+
+- **Formats.** `SoundPool` plays what Android's own decoders read: 16-bit PCM `.wav` (checked on the Android 16
+  emulator), Ogg Vorbis (Boom Buds), MP3, AAC and FLAC (Android's list; not tried here). Not IMA ADPCM, which
+  the WebView's `decodeAudioData` refuses as well; the page decodes those itself.
+- **Paths.** The calls take the URL the page would fetch: absolute
+  (`https://appassets.androidplatform.net/assets/native-sounds/blop.wav`) or relative to `index.html`
+  (`./native-sounds/blop.wav`, `native-sounds/blop.wav`). A relative path that starts with `assets/` loses that
   first folder (it is taken for the app's own `/assets/` prefix), and Vite puts the files it bundles in a folder
-  called `assets`. Give absolute URLs (`new URL(path, location.href).href`), or keep the sounds in a folder of
-  their own (`public/sounds/`).
+  called `assets`: keep sounds in a folder of their own.
 
 ## Icon and banner
 

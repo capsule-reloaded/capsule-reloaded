@@ -30,7 +30,7 @@ async function fingerprints(page: import('@playwright/test').Page, script: Scrip
 test('the page starts and runs the game at sixty frames a second, in real time', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('./');
+  await page.goto('./?classic');
   await page.waitForFunction(() => !!(window as unknown as { __capsule?: unknown }).__capsule);
   const read = () =>
     page.evaluate(() => {
@@ -50,7 +50,7 @@ test('the page starts and runs the game at sixty frames a second, in real time',
 });
 
 test('on a 165 Hz screen: still sixty frames a second, and a picture at every refresh, most of them between two frames', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./?classic');
   await page.waitForFunction(() => !!(window as unknown as { __capsule?: unknown }).__capsule);
   await page.waitForTimeout(500);
   const r = await page.evaluate(async () => {
@@ -94,7 +94,7 @@ test('on a 165 Hz screen: still sixty frames a second, and a picture at every re
 // the intro and first menu; menus up to a two-player game; a one-player game played to GAME OVER; busy play
 for (const name of ['intro', 'menu-start2p', 'game-over-a', 'game-mash-b']) {
   test(`the frames made in the browser are the original's (${name})`, async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./?classic');
     await page.waitForFunction(() => !!(window as unknown as { __capsule?: unknown }).__capsule);
     const { script, meta } = load(name);
     // from the first frame, through the menus (the scripts' short cuts are for the tests in Node)
@@ -111,7 +111,7 @@ test.describe('a screen with two pixels to a pixel of the game', () => {
   test.use({ deviceScaleFactor: 2 });
 
   test('a capsule shown apart (a lift): where it is drawn, the screen shows the picture as it is; half a pixel lower, one screen pixel lower', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./?classic');
     await page.waitForFunction(() => !!(window as unknown as { __capsule?: unknown }).__capsule);
     await page.evaluate(() => {
       const c = (window as unknown as { __capsule: { shell: { step: () => void }; game: { frameCount: number } } }).__capsule;
@@ -165,7 +165,7 @@ test.describe('a screen with two pixels to a pixel of the game', () => {
 });
 
 test('what the screen shows is the game\'s picture, pixel for pixel', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./?classic');
   await page.waitForFunction(() => !!(window as unknown as { __capsule?: unknown }).__capsule);
   // stop the game on one frame, read its picture, and compare it with a screenshot of the canvas (800 x 600 at 1:1)
   const game = await page.evaluate(() => {

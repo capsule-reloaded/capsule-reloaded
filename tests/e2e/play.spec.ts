@@ -48,7 +48,7 @@ async function onScreen(page: Page, screen: number, key: string): Promise<void> 
 test('from the first menu into a game and back, with the keyboard', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('./');
+  await page.goto('./?classic');
   await page.waitForFunction(() => !!(window as unknown as { __capsule?: unknown }).__capsule);
   // first run: the language list (screen 15), then the main menu (1), players (2), mode (3), start level (4)
   await onScreen(page, 15, 'Enter');

@@ -15,6 +15,12 @@ export const BLIT_MIRROR_X = 4;
 export const BLIT_MIRROR_Y = 8;
 export const BLIT_NOCLIP = 0x10;
 
+/** Snapshots: the side of a tile of `Surface.tiles`, and its log2. */
+export const TILE = 32;
+const TILE_SHIFT = 5;
+/** the number given to the tiles drawn into last (every surface draws from the same count, so numbers never repeat) */
+let tileClock = 0;
+
 export class Surface {
   width = 0;
   height = 0;
@@ -31,6 +37,15 @@ export class Surface {
   cols = 1;
   rows = 1;
   name = '';
+  /**
+   * Snapshots of a running game (src/game/modern.ts) only: per tile of TILE x TILE pixels, a number that changes
+   * whenever something is drawn into it (`track`), so that a snapshot copies only the tiles that changed. Null (no
+   * tracking, the original's surfaces) unless `track` was called; a new picture (`create`, `free`) stops it.
+   */
+  tiles: Uint32Array | null = null;
+  tileCols = 0;
+  /** `tiles`: rectangles whose drawing does not count (the caller draws them whole before it reads them) */
+  volatile: readonly Rect[] = [];
 
   constructor(width = 0, height = 0) {
     if (width > 0 && height > 0) this.create(width, height);
@@ -41,6 +56,7 @@ export class Surface {
     this.width = width;
     this.height = height;
     this.pixels = new Uint32Array(width * height);
+    this.tiles = null;
     this.clip = { left: 0, top: 0, right: width, bottom: height };
     this.colorKey = 0;
     this.hasKey = false;
@@ -65,6 +81,7 @@ export class Surface {
     this.width = 0;
     this.height = 0;
     this.pixels = new Uint32Array(0);
+    this.tiles = null;
     this.clip = { left: 0, top: 0, right: 0, bottom: 0 };
     this.colorKey = 0;
     this.hasKey = false;
@@ -78,6 +95,25 @@ export class Surface {
     return this.width > 0;
   }
 
+  /** Snapshots: from now on, note which tiles are drawn into (`tiles`). Every tile counts as changed. */
+  track(): void {
+    this.tileCols = Math.ceil(this.width / TILE);
+    const rows = Math.ceil(this.height / TILE);
+    this.tiles = new Uint32Array(this.tileCols * rows).fill(++tileClock);
+  }
+
+  /** The tiles of [l, r) x [t, b) have changed (`tiles`). */
+  private touch(l: number, t: number, r: number, b: number): void {
+    for (const v of this.volatile) if (l >= v.left && t >= v.top && r <= v.right && b <= v.bottom) return;
+    const tiles = this.tiles!;
+    const v = ++tileClock;
+    const x0 = Math.max(0, l) >> TILE_SHIFT;
+    const x1 = (Math.min(this.width, r) - 1) >> TILE_SHIFT;
+    const y0 = Math.max(0, t) >> TILE_SHIFT;
+    const y1 = (Math.min(this.height, b) - 1) >> TILE_SHIFT;
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0, i = ty * this.tileCols + x0; tx <= x1; tx++, i++) tiles[i] = v;
+  }
+
   // ------------------------------------------------------------------------------------------ pixels
 
   /** GetPixelRaw: 0 outside the surface. */
@@ -89,6 +125,7 @@ export class Surface {
   /** SetPixelRaw */
   setPixelRaw(x: number, y: number, raw: number): void {
     if (x < 0 || y < 0 || x >= this.width || y >= this.height) return;
+    if (this.tiles) this.touch(x, y, x + 1, y + 1);
     this.pixels[y * this.width + x] = raw >>> 0;
   }
 
@@ -100,6 +137,7 @@ export class Surface {
   /** PutPixel: no clip rectangle, surface bounds only. */
   putPixel(x: number, y: number, rgb: number): void {
     if (x < 0 || y < 0 || x >= this.width || y >= this.height) return;
+    if (this.tiles) this.touch(x, y, x + 1, y + 1);
     this.pixels[y * this.width + x] = rgb & 0xffffff;
   }
 
@@ -199,6 +237,7 @@ export class Surface {
     // DirectDraw refuses a source rectangle that leaves the source surface, or a destination outside this one
     if (sx < 0 || sy < 0 || sx + w > src.width || sy + h > src.height) return;
     if (x < 0 || y < 0 || x + w > this.width || y + h > this.height) return;
+    if (this.tiles) this.touch(x, y, x + w, y + h);
     const sp = src.pixels;
     const dp = this.pixels;
     const sW = src.width;
@@ -266,6 +305,7 @@ export class Surface {
     if (D.left < 0 || D.top < 0 || D.right > this.width || D.bottom > this.height) return;
     const keyed = (flags & BLIT_KEY) !== 0;
     if (keyed && !src.hasKey) return;
+    if (this.tiles) this.touch(D.left, D.top, D.right, D.bottom);
     const xs = stretchMap(sw, dw, true);
     const ys = stretchMap(sh, dh, false);
     const sp = src.pixels;
@@ -301,6 +341,7 @@ export class Surface {
     const r = rect ? rect.right : this.width;
     const b = rect ? rect.bottom : this.height;
     if (r <= l || b <= t) return; // DirectDraw rejects an empty or inverted rectangle
+    if (this.tiles) this.touch(l, t, r, b);
     const c = rgb & 0xffffff;
     const p = this.pixels;
     for (let y = t; y < b; y++) p.fill(c, y * this.width + l, y * this.width + r);
@@ -329,6 +370,7 @@ export class Surface {
     const rr = Math.min(rect ? rect.right : this.width, c.right);
     const bb = Math.min(rect ? rect.bottom : this.height, c.bottom);
     if (rr - l < 1 || bb - t < 1) return;
+    if (this.tiles) this.touch(l, t, rr, bb);
     const p = this.pixels;
     if (r === g && g === b) {
       // one table lookup per channel (the same value for all three)
@@ -362,6 +404,7 @@ export class Surface {
    */
   plotShape(x: number, y: number, rgb: number, mask: number): void {
     if (!(0 < x && 0 < y && x < this.width - 1 && y < this.height - 1)) return;
+    if (this.tiles) this.touch(x - 1, y - 1, x + 2, y + 2);
     const p = this.pixels;
     const W = this.width;
     const c = rgb & 0xffffff;

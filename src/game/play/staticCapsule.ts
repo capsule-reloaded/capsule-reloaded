@@ -97,6 +97,23 @@ export class StaticCapsule extends CapsuleSprite<Playground> {
     return this.targetRow !== 0;
   }
 
+  /**
+   * What `draw` does to the part's place, without drawing (the modern pages' re-simulated frames,
+   * Playground.drawUnseen); the same code.
+   */
+  followPartner(): void {
+    if (!(this.id & ID_SINGLE) && this.master !== null) {
+      const m = this.master;
+      if (this.id & ID_TOP) {
+        this.x = m.x;
+        this.y = f32(m.y - 24.0);
+      } else if (this.id & ID_RIGHT) {
+        this.x = f32(m.x + 24.0);
+        this.y = m.y;
+      }
+    }
+  }
+
   /** Draw (virtual slot 4): a slave takes its position from its master, here and only here. */
   override draw(surface: Surface | null, flags?: number): void {
     if (!(this.id & ID_SINGLE) && this.master !== null) {

@@ -130,6 +130,11 @@ export class Playground implements BugField {
   rests: Map<StaticCapsule, number> | null = null;
   /** Correction `fallTogether` with the original's jerky fall only: parts move in the frames in which this is true. */
   fallBeat = false;
+  /**
+   * 3 and 4 players only (src/game/play/partyGame.ts): where the field's picture goes on the screen, for its
+   * particles. Null with 1 and 2 players, whose places the original's code knows.
+   */
+  origin: [number, number] | null = null;
 
   private get app(): CapsuleApp {
     return this.game.app;
@@ -535,7 +540,13 @@ export class Playground implements BugField {
     const count = sprite.id & ID_BUG ? 25 : 10;
     let px: number;
     let py: number;
-    if (this.app.fixes.particlesCentred) {
+    const o = this.origin;
+    if (o) {
+      // 3 and 4 players: the field is at `origin` (as `particlesCentred` below, or the original's 12 pixels)
+      const half = this.app.fixes.particlesCentred ? (sprite === this.capsule.bomb ? 7.0 : 12.0) : 12.0;
+      px = ftol(sprite.x + o[0] + half);
+      py = ftol(12.0 + (sprite.y + o[1]));
+    } else if (this.app.fixes.particlesCentred) {
       // correction `particlesCentred`: the particles leave from the middle of what disappears. A part, a bug and a
       // special capsule are 24 pixels wide, the bomb 14 (5 pixels in from the Bomber's edge). The original adds
       // 12 with two players, which puts a bomb's particles 5 pixels right of its middle; with one player it adds
@@ -694,6 +705,25 @@ export class Playground implements BugField {
       this.game.drawSpeed();
     }
     return PG_PLAYING;
+  }
+
+  /**
+   * The modern pages, a re-simulated frame that draws nothing (CapsuleApp.noPicture): what `draw` does besides
+   * drawing. A settled half takes its place from its partner when it is drawn (StaticCapsule.draw), and the stars of
+   * a pause move as they are drawn.
+   */
+  drawUnseen(dst: Surface, x: number, y: number): void {
+    if (this.stars !== null) {
+      this.draw(dst, x, y);
+      return;
+    }
+    const g = this.grid;
+    for (let col = 1; col <= 12; col++) {
+      for (let row = 1; row <= 20; row++) {
+        const c = g[col * ROWS + row];
+        if (isRealCell(c) && (c.id & ID_BUG) === 0) (c as StaticCapsule).followPartner();
+      }
+    }
   }
 
   /** Draw: redraw the inside of the field's picture and copy the picture to (x, y) of `dst`. */

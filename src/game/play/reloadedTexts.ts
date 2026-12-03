@@ -6,6 +6,10 @@
 const TEXTS = {
   /** `drawnRounds`: the result of a round that nobody won (French: a tie, as "match nul" is said of a match) */
   DRAW: ['DRAW', 'TASAPELI', 'OAVGJORT', 'UNENTSCHIEDEN', 'ÉGALITÉ', 'EMPATE', 'PAREGGIO'],
+  /** 3 and 4 players: the name over each field, followed by its number (the word of CONGRATULATIONS PLAYER) */
+  PLAYER: ['PLAYER', 'PELAAJA', 'SPELARE', 'SPIELER', 'JOUEUR', 'JUGADOR', 'GIOCATORE'],
+  /** 3 and 4 players: the winner of a round; # is the player's number */
+  PLAYER_WINS: ['PLAYER # WINS', 'PELAAJA # VOITTAA', 'SPELARE # VINNER', 'SPIELER # GEWINNT', 'LE JOUEUR # GAGNE', 'GANA EL JUGADOR #', 'VINCE IL GIOCATORE #'],
 } as const;
 
 export type ReloadedText = keyof typeof TEXTS;

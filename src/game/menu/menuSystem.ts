@@ -38,7 +38,7 @@ const HINT_BEST_TIMES = 0x13;
 const HINT_CONFIRM = 0x14;
 const HINT_ADJUST = 0x17;
 /** "NAMELESS": the name of a new row of a score table until one is typed */
-const STR_NAMELESS = 0x2c;
+export const STR_NAMELESS = 0x2c;
 
 /** The dark grey of the panels. */
 const PANEL_FILL = 0x101010;
@@ -58,7 +58,7 @@ const KEY_ROWS = [0x1800, 0x1808, 0x1810, 0x1818, 0x1820, 0x1804, 0x180c, 0x1814
  * 16 bits. In the original nothing limits the length: a name that fills its 25 bytes without a terminator runs
  * on into the next field. `max` (the correction `nameLimit`) stops it after that many bytes.
  */
-function widen(bytes: Uint8Array, offset: number, max = bytes.length): string {
+export function widen(bytes: Uint8Array, offset: number, max = bytes.length): string {
   let s = '';
   for (let i = offset; i < bytes.length && i - offset < max; i++) {
     const c = bytes[i];
@@ -72,7 +72,7 @@ function widen(bytes: Uint8Array, offset: number, max = bytes.length): string {
  * The original's wide-to-narrow copy: the low byte of every character and the terminating 0, with
  * no regard for the size of the field it writes to (a 25-character name runs one byte into the next row).
  */
-function narrow(str: string, into: Uint8Array, offset: number): void {
+export function narrow(str: string, into: Uint8Array, offset: number): void {
   for (let i = 0; i < str.length; i++) {
     if (offset + i < into.length) into[offset + i] = str.charCodeAt(i) & 0xff;
   }

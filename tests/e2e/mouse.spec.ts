@@ -146,7 +146,7 @@ test.describe('a browser in English (the main menu comes first)', () => {
   test('the mouse works the menus, with a cursor in the game\'s style that hides during play, after 3 seconds and on a key', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
-    await page.goto('./');
+    await page.goto('./?classic');
     await page.waitForFunction(() => !!(window as unknown as { __capsule?: unknown }).__capsule);
     let p = await at(page, 1);
     await oneToOne(page);
@@ -229,7 +229,7 @@ test.describe('a browser in English (the main menu comes first)', () => {
   });
 
   test('a double click on a menu item is two clicks, not a switch to full screen', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./?classic');
     await page.waitForFunction(() => !!(window as unknown as { __capsule?: unknown }).__capsule);
     const p = await at(page, 1);
     await page.mouse.dblclick(...item(p, 0));

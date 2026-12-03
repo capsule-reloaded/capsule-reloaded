@@ -1,0 +1,238 @@
+// Local game: up to four players on this screen. Players join by pressing a key of a free keyboard set or holding
+// a gamepad button; each card shows the player's device, a live test of their buttons and their start level. One
+// player chooses NORMAL or TIME CHALLENGE; two or more the rounds to win. The line-up is kept (src/input/lineup.ts)
+// for Play again on the main menu and for the next visit: a player whose device is not here waits, and comes
+// back with it.
+
+import type { JSX } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { useMenu, PLAYER_COLOURS, type LocalStart, type MenuContext } from './ctx.ts';
+import { Hints, Panel, PixelText, Stepper, TopBar } from './ui.tsx';
+import { ControlPicker, PlayerBug, PlayerCard, useDeviceChanges, useJoinListener } from './players.tsx';
+import { Icon } from './icons.tsx';
+import { loadLineup, saveLineup, LEVEL_MAX, ROUNDS_MAX, type Lineup } from '../input/lineup.ts';
+import { MAX_PLAYERS } from '../input/bits.ts';
+import { connectedPads, padSetId, TV_REMOTE } from '../input/gamepads.ts';
+import { isTvApp, setHere, setsClash, type ControlSet } from '../input/sets.ts';
+
+/** The first player of a device: a gamepad on a TV (else its remote), the touch buttons on a phone, the arrow keys elsewhere. */
+export function firstPlayer(ctx: MenuContext): string {
+  const pads = connectedPads();
+  if (isTvApp() && pads.length) return padSetId(pads.find((p) => p.id !== TV_REMOTE) ?? pads[0]);
+  if (ctx.touchScreen && !ctx.keyboards) return 'touch';
+  return 'kb-arrows';
+}
+
+/** The players of a line-up who can play now: their device is here, nobody before them uses the same keys. */
+export function playingNow(ctx: MenuContext, ids: string[]): string[] {
+  const out: ControlSet[] = [];
+  for (const id of ids) {
+    const s = ctx.prefs.find(id);
+    if (!s || !setHere(s, ctx.keyboards, ctx.touchScreen)) continue;
+    if (out.some((o) => setsClash(o, s))) continue;
+    out.push(s);
+  }
+  return out.slice(0, MAX_PLAYERS).map((s) => s.id);
+}
+
+function startOf(l: Lineup, players: string[]): LocalStart {
+  return {
+    players,
+    mode: players.length === 1 && l.mode === 1 ? 1 : 0,
+    levels: players.map((id) => l.levels[id] ?? 1),
+    roundsToWin: l.rounds,
+  };
+}
+
+/** The last line-up, if it can play again at once: what Play again starts, and how it reads. */
+export function quickStart(ctx: MenuContext): { start: LocalStart; label: string } | null {
+  const l = loadLineup();
+  if (!l.players.length || !l.played) return null;
+  const players = playingNow(ctx, l.players);
+  if (!players.length) return null;
+  const start = startOf(l, players);
+  const names = players.map((id) => ctx.setName(ctx.prefs.find(id))).join(', ');
+  const what = players.length === 1 ? `${ctx.game(31 + start.mode)} · ${ctx.game(39)} ${start.levels[0]}` : `${ctx.game(36)} ${start.roundsToWin}`;
+  return { start, label: `${names} · ${what}` };
+}
+
+/**
+ * What the game's picture will be: one field per player, left to right, each with its player's bug and start
+ * level, on the 4:3 picture of one and two players or the wide one of three and four.
+ */
+function FieldsPreview(props: { players: string[]; levels: number[] }): JSX.Element {
+  const { t, game } = useMenu();
+  const n = Math.max(1, props.players.length);
+  return (
+    <div class={`fields-preview n${n}`} aria-label={t('fields')}>
+      <div class="fp-screen">
+        {Array.from({ length: n }, (_, i) => (
+          <div class="fp-field" style={{ ['--pc' as string]: PLAYER_COLOURS[i] }}>
+            <PlayerBug i={i} size={1.7} />
+            <span class="fp-level">
+              {game(39)} {props.levels[i] ?? 1}
+            </span>
+          </div>
+        ))}
+      </div>
+      <small>{t('fields')}</small>
+    </div>
+  );
+}
+
+export function LocalGame(): JSX.Element {
+  const ctx = useMenu();
+  const { t, game, prefs, sound, toast } = ctx;
+  const [lineup, setLineup] = useState<Lineup>(() => {
+    const l = loadLineup();
+    if (!playingNow(ctx, l.players).length) l.players = [firstPlayer(ctx), ...l.players.filter((p) => p !== firstPlayer(ctx))];
+    return l;
+  });
+  const [picker, setPicker] = useState<string | 'add' | null>(null);
+  useDeviceChanges();
+  const shown = playingNow(ctx, lineup.players);
+  const waiting = lineup.players.filter((id) => !shown.includes(id) && prefs.find(id)?.kind === 'pad');
+  const canAdd = shown.length < MAX_PLAYERS;
+
+  useEffect(() => saveLineup(lineup), [lineup]);
+
+  const update = (f: (l: Lineup) => Lineup) => setLineup((l) => f({ ...l, levels: { ...l.levels } }));
+
+  const add = (id: string) => {
+    if (!canAdd) return;
+    update((l) => {
+      const now = playingNow(ctx, l.players);
+      if (now.length >= MAX_PLAYERS || now.includes(id)) return l;
+      // a new player goes after those who play now (a waiting player keeps their place further on)
+      const rest = l.players.filter((p) => p !== id && !now.includes(p));
+      return { ...l, players: [...now, id, ...rest] };
+    });
+    sound('ok');
+    toast(t('joined', { name: ctx.setName(prefs.find(id)) }));
+  };
+  useJoinListener(canAdd && picker === null, shown, add);
+
+  const remove = (id: string) => update((l) => ({ ...l, players: l.players.filter((p) => p !== id) }));
+
+  const start = () => {
+    if (!shown.length) {
+      sound('no');
+      return toast(t('needPlayer'), true);
+    }
+    saveLineup({ ...lineup, played: true });
+    ctx.startLocal(startOf(lineup, shown));
+  };
+  useEffect(() => {
+    ctx.setStartAction(start);
+    return () => ctx.setStartAction(null);
+  });
+
+  const one = shown.length <= 1;
+  const levelOptions = Array.from({ length: LEVEL_MAX }, (_, i) => ({ value: i + 1, label: String(i + 1) }));
+  const joinLines: string[] = [];
+  if (ctx.keyboards) joinLines.push(t('joinKeys'));
+  if (connectedPads().some((p) => p.id !== TV_REMOTE) || !isTvApp()) joinLines.push(t('joinPads'));
+  if (isTvApp()) joinLines.push(t('joinRemote'));
+
+  return (
+    <div class="screen local">
+      <TopBar
+        title={t('localTitle')}
+        right={
+          <button class="btn primary big" data-autofocus="" onClick={start}>
+            {t('start')} <span class="chev">▶</span>
+          </button>
+        }
+      />
+      <div class="cards">
+        {Array.from({ length: MAX_PLAYERS }, (_, i) => {
+          const id = shown[i];
+          if (id) {
+            const set = prefs.find(id);
+            return (
+              <PlayerCard index={i} set={set} onPick={() => setPicker(id)} onRemove={() => remove(id)}>
+                <Stepper
+                  label={one ? game(33) : game(39)}
+                  value={lineup.levels[id] ?? 1}
+                  options={levelOptions}
+                  pixel
+                  onChange={(v) => update((l) => ({ ...l, levels: { ...l.levels, [id]: v } }))}
+                />
+              </PlayerCard>
+            );
+          }
+          if (i === shown.length) {
+            return (
+              <div class="pcard empty join" key={`join${i}`}>
+                <PlayerBug i={i} size={2.6} mood="laugh" />
+                <PixelText text={t('joinTitle').toUpperCase()} tone="dim" size={1.3} />
+                <ul class="join-how">
+                  {joinLines.map((l) => (
+                    <li>{l}</li>
+                  ))}
+                </ul>
+                <button class="btn small" onClick={() => setPicker('add')}>
+                  ＋ {t('addPlayer')}
+                </button>
+              </div>
+            );
+          }
+          return (
+            <div class="pcard empty" key={`empty${i}`} aria-hidden="true">
+              <PlayerBug i={i} size={2.2} />
+            </div>
+          );
+        })}
+      </div>
+      {!!waiting.length && <div class="note">{t('waiting', { list: waiting.map((id) => ctx.setName(prefs.find(id))).join(', ') })}</div>}
+      <div class="local-rules">
+        <FieldsPreview players={shown} levels={shown.map((id) => lineup.levels[id] ?? 1)} />
+        {one ? (
+          <Panel title={game(29)} class="modes">
+            <div class="mode-row">
+              {[0, 1].map((m) => (
+                <button class={`mode ${lineup.mode === m ? 'on' : ''}`} aria-pressed={lineup.mode === m} onClick={() => update((l) => ({ ...l, mode: m }))}>
+                  <PixelText text={game(31 + m)} tone={lineup.mode === m ? 'gold' : 'blue'} size={1.4} />
+                  <small>{m === 0 ? t('modeNormalHelp') : t('modeTimeHelp')}</small>
+                </button>
+              ))}
+            </div>
+          </Panel>
+        ) : (
+          <Panel title={`${shown.length} ${game(30).replace(/^\d+\s*/, '')}`} class="modes">
+            <Stepper
+              label={game(36)}
+              help={t('roundsHelp')}
+              value={lineup.rounds}
+              options={Array.from({ length: ROUNDS_MAX }, (_, i) => ({ value: i + 1, label: String(i + 1) }))}
+              pixel
+              onChange={(v) => update((l) => ({ ...l, rounds: v }))}
+            />
+            <div class="small muted">
+              {t('handicap')} {shown.length > 2 ? t('wideNote') : ''}
+            </div>
+          </Panel>
+        )}
+      </div>
+      <Hints
+        extra={
+          <span>
+            <Icon name="users" /> {joinLines[0] ?? ''}
+          </span>
+        }
+      />
+      {picker !== null && (
+        <ControlPicker
+          current={picker === 'add' ? null : picker}
+          used={shown}
+          onClose={() => setPicker(null)}
+          onPick={(id) => {
+            if (picker === 'add') add(id);
+            else update((l) => ({ ...l, players: l.players.map((p) => (p === picker ? id : p)), levels: { ...l.levels, [id]: l.levels[picker] ?? 1 } }));
+            setPicker(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -13,12 +13,13 @@ import { DIK, Joystick, Keyboard, VK } from '../engine/input.ts';
 import { f32, fistp, ftol, Vec2, type Rect } from '../engine/num.ts';
 import { ParticleEmitter } from '../engine/particles.ts';
 import { Rng } from '../engine/rng.ts';
-import { silentOutput, SoundWave, type SoundOutput } from '../engine/sound.ts';
+import { silentOutput, SoundFollower, SoundWave, type SoundOutput } from '../engine/sound.ts';
 import { Surface } from '../engine/surface.ts';
 import { decodeWav } from '../engine/wav.ts';
 import { Writer } from '../engine/writer.ts';
 import { Language } from './language.ts';
 import { TheGame } from './play/theGame.ts';
+import { PartyGame } from './play/partyGame.ts';
 import { MenuSystem } from './menu/menuSystem.ts';
 import type { MouseTaker } from './menu/capsuleMenu.ts';
 import { FinalScene } from './scenes/finalScene.ts';
@@ -26,6 +27,8 @@ import { Intro } from './scenes/intro.ts';
 import { Settings } from './settings.ts';
 import { STATE_FINAL, STATE_GAME, STATE_INTERLUDE, STATE_INTRO, STATE_MENU, type AppState } from './state.ts';
 import { ORIGINAL, type Fixes } from './fixes.ts';
+import * as modern from './modern.ts';
+import type { BestScore, BestTime, Match, MatchResult, MatchSetup, ModernHooks, Snapshot } from './modern.ts';
 
 export const SW = 800;
 export const SH = 600;
@@ -95,6 +98,11 @@ export interface AppOptions {
    * wins, and the menu starts at the main menu instead of the language list.
    */
   language?: number;
+  /**
+   * The modern pages (src/game/modern.ts): the original's menus are never built; when the game would build them (or
+   * quit), `menuRequested` is called and the app idles until `startMatch`. Absent on the classic pages.
+   */
+  modern?: ModernHooks;
 }
 
 /** The 23 sounds in load order, with the number of extra voices (spec: app 4.5). */
@@ -178,7 +186,7 @@ export function curveAttenuation(v: number): number {
 export class CapsuleApp {
   readonly assets: Assets;
   readonly host: Host;
-  readonly options: Required<Omit<AppOptions, 'fixes' | 'language'>>;
+  readonly options: Required<Omit<AppOptions, 'fixes' | 'language' | 'modern'>>;
 
   // ----------------------------------------------------------------------------- engine application
   /** elapsed game time of the frame in seconds (float32), `app+0x50` */
@@ -267,6 +275,28 @@ export class CapsuleApp {
   /** `savesAtOnce`: the settings as they were written last (or loaded) */
   private savedBytes: Uint8Array | null = null;
 
+  // ----------------------------------------------------------- the modern pages (src/game/modern.ts) only
+  /** the modern menus' hooks; null on the classic pages, where nothing of the modern pages happens */
+  modern: ModernHooks | null = null;
+  /** the match being played (`startMatch`): what the game reads instead of the settings; null outside one */
+  match: Match | null = null;
+  /** the match as it was asked for (handed back in the MatchResult) */
+  matchAsked: MatchSetup | null = null;
+  /** while re-simulating frames (network rollback): nothing reaches the SoundOutput, the voices' model runs on */
+  muted = false;
+  /** the pads of the last step (`stepPads`): the dialog keys are their edges */
+  readonly pads = new Uint8Array(modern.MAX_PLAYERS);
+  /** between the voices and the host's output while `modern` is set: what the output heard (`syncSound`) */
+  private follower: SoundFollower | null = null;
+  /** what snapshots leave out, made with the first one */
+  private snapshotRules: Set<object> | null = null;
+  /**
+   * The sound is off (both volumes at 0) but a match needs the voices' model all the same: whether a sound still
+   * plays decides some of the game's random numbers (the music), so every machine of a network game must have it.
+   * The voices are loaded and nothing is heard (`ensureSoundModel`).
+   */
+  soundModelOnly = false;
+
   constructor(assets: Assets, host: Host, options: AppOptions = {}) {
     this.assets = assets;
     this.host = host;
@@ -277,10 +307,11 @@ export class CapsuleApp {
     };
     this.fixes = { ...ORIGINAL, ...options.fixes };
     this.pageLanguage = options.language ?? -1;
+    this.modern = options.modern ?? null;
     this.ticks = this.options.startTicks;
     this.lastTicks = this.ticks;
     const clock = { ticks: () => this.ticks, frequency: this.options.frequency };
-    for (let i = 0; i < SOUND_FILES.length; i++) this.sound.push(new SoundWave(i, clock, () => this.host.sound ?? silentOutput));
+    for (let i = 0; i < SOUND_FILES.length; i++) this.sound.push(new SoundWave(i, clock, () => this.soundOutput(clock)));
     this.particles = new ParticleEmitter(this.rng);
     this.language = new Language(this);
     // the constructor of the original ends with these two
@@ -321,6 +352,12 @@ export class CapsuleApp {
     this.onFrame();
     this.between.endPicture(this.backBuffer);
     this.betweenOk = state !== null && this.state === state && this.active !== 0 && !this.blanked && !this.quitRequested;
+    if (this.modern) {
+      // a frame without a picture (`noPicture`), and the one after it, have no pictures between them and the last
+      const skipped = this.noPicture();
+      if (skipped || this.skippedPicture) this.betweenOk = false;
+      this.skippedPicture = skipped;
+    }
     this.frameCount++;
   }
 
@@ -335,7 +372,11 @@ export class CapsuleApp {
     if (!(alpha < 1) || !this.betweenOk || state === null) return this.backBuffer;
     const b = this.between;
     const out = this.betweenPicture;
-    if (!out.exists) out.create(SW, SH);
+    if (this.modern) {
+      // the modern pages: the picture can change size (3 and 4 players)
+      const bb = this.backBuffer;
+      if (!out.exists || out.width !== bb.width || out.height !== bb.height) out.create(bb.width, bb.height);
+    } else if (!out.exists) out.create(SW, SH);
     useBetween(b);
     b.drawing = true;
     b.alpha = alpha > 0 ? alpha : 0;
@@ -365,7 +406,8 @@ export class CapsuleApp {
       if (this.keyboard.isKeyDown(DIK.ESCAPE) === 0) this.escUsed = false;
     }
     const wantsNav = this.state ? this.state.acceptsJoyNav() : 0;
-    for (let i = 0; i < 2; i++) {
+    // the modern pages give the game pads (`stepPads`), never joysticks
+    for (let i = 0; i < (this.modern ? 0 : 2); i++) {
       const joy = this.joystick[i];
       if (!joy.connected) {
         joy.clear();
@@ -427,8 +469,11 @@ export class CapsuleApp {
     if (this.active !== 0) {
       if (this.state && this.state.getId() !== STATE_FINAL) this.particles.applyForce(GRAVITY, dt);
       this.particles.update(dt);
-      this.particles.drawOffset(this.backBuffer, ORIGIN);
-      this.drawTexts(this.backBuffer, dt);
+      // a re-simulated frame of a match (`noPicture`) does not draw what only the picture shows
+      if (!this.noPicture()) {
+        this.particles.drawOffset(this.backBuffer, ORIGIN);
+        this.drawTexts(this.backBuffer, dt);
+      }
       this.updateFade();
       if (this.quitRequested) return;
     }
@@ -436,11 +481,18 @@ export class CapsuleApp {
     // --- music: the last random number of the frame (5.4)
     if (this.state) {
       const id = this.state.getId();
-      const m = id === STATE_GAME ? this.sound[SND.GAME_MUSIC] : id === STATE_MENU ? this.sound[SND.MENU_MUSIC] : null;
+      let m: SoundWave | null;
+      if (this.modern) {
+        // the modern pages: also the menu music while their menus are shown (`setMenuMusic`)
+        const i = modern.musicNow(this);
+        m = i < 0 ? null : this.sound[i];
+      } else m = id === STATE_GAME ? this.sound[SND.GAME_MUSIC] : id === STATE_MENU ? this.sound[SND.MENU_MUSIC] : null;
       if (this.fixes.musicVolume) {
         // `musicVolume`: with the music volume at 0 the music is never started; its number is drawn all the
         // same, as the original draws it every frame when the sound is off
-        if (m && m.isPlaying(0) === 0 && this.rng.int(0, 3500) === 0 && this.settings.musicVolume !== 0) m.play(0, 0, 0);
+        // same, unheard, in a network match (src/game/modern.ts): whether the music plays decides the random numbers
+        // drawn, and every machine must draw the same, whatever its volume
+        if (m && m.isPlaying(0) === 0 && this.rng.int(0, 3500) === 0 && (this.settings.musicVolume !== 0 || this.match?.seed !== undefined)) m.play(0, 0, 0);
       } else if (m && m.isPlaying(0) === 0 && this.rng.int(0, 3500) === 0) m.play(0, 0, 0);
     }
 
@@ -463,8 +515,11 @@ export class CapsuleApp {
     if (this.settings.showFps !== 0) {
       const fps = 0.0 < dt ? f32(1.0 / dt) : 0.0;
       const text = 'FPS:' + fps.toFixed(2);
-      const x = SW - this.font.textWidth(text);
-      const y = SH - (this.font.lineSpacing + this.font.cellH);
+      // the modern pages: the picture can be wider (3 and 4 players)
+      const W = this.modern ? target.width : SW;
+      const H = this.modern ? target.height : SH;
+      const x = W - this.font.textWidth(text);
+      const y = H - (this.font.lineSpacing + this.font.cellH);
       this.font.drawText(x, y, target, text, 1);
     }
     if (this.cheatsOn === 1) this.font.drawText(0, 0, target, 'CHEATS ON', 1);
@@ -556,6 +611,11 @@ export class CapsuleApp {
 
   /** StartMenu */
   startMenu(): number {
+    if (this.modern) {
+      // the modern pages: their own menus instead of the original's
+      modern.enterIdle(this, null);
+      return 1;
+    }
     if (this.state) {
       this.state.shutdown();
       this.state = null;
@@ -581,7 +641,15 @@ export class CapsuleApp {
       this.state.shutdown();
       this.state = null;
     }
-    const game = new TheGame();
+    let game: TheGame;
+    if (this.match && this.match.players > 2) {
+      // the modern pages: 3 and 4 players on a wider picture (src/game/play/partyGame.ts)
+      this.setPictureSize(modern.PARTY_W, modern.PARTY_H);
+      game = new PartyGame();
+    } else {
+      if (this.modern) this.setPictureSize(SW, SH);
+      game = new TheGame();
+    }
     this.state = game;
     game.init(this);
   }
@@ -606,6 +674,7 @@ export class CapsuleApp {
 
   /** FadeScreen: darken the whole frame; alpha 1 leaves it as it is. */
   fadeScreen(alpha: number): void {
+    if (this.noPicture()) return;
     // noted, for the pictures between this frame and the next (`pictureBetween`)
     this.fadesApplied.push(alpha);
     this.fadeOnto(this.backBuffer, alpha);
@@ -641,6 +710,11 @@ export class CapsuleApp {
         this.blanked = true;
         switch (this.nextState) {
           case 0:
+            if (this.modern) {
+              // the modern pages: EXIT GAME in the pause panel goes back to their menus
+              modern.enterIdle(this, 'quit');
+              break;
+            }
             this.quit();
             return;
           case 1:
@@ -935,6 +1009,155 @@ export class CapsuleApp {
     this.soundStarted = false;
   }
 
+  // ============================================================== the modern pages (src/game/modern.ts)
+
+  /** Where the voices are heard: nowhere while `muted`; on the modern pages through the follower (`syncSound`). */
+  private soundOutput(clock: { ticks(): number; frequency: number }): SoundOutput {
+    if (this.muted || this.soundModelOnly) return silentOutput;
+    if (this.modern) return (this.follower ??= new SoundFollower(() => this.host.sound ?? silentOutput, clock));
+    return this.host.sound ?? silentOutput;
+  }
+
+  /** the last frame drew no picture (`noPicture`) */
+  private skippedPicture = false;
+
+  /**
+   * The modern pages: a muted frame of a match is a re-simulated one (network rollback), whose picture nobody sees:
+   * it draws only what the frames after it read (the game's own picture of its panels, the moving stars of a pause),
+   * not the screen's picture, the particles nor the fades. `backBuffer` is then not this frame's picture: a frame to
+   * be shown must not be muted. (tests/modern-snapshot.test.ts: the same games and pictures with and without it)
+   */
+  noPicture(): boolean {
+    return this.muted && this.match !== null;
+  }
+
+  /** The modern pages: the voices' model, also with the sound off (`soundModelOnly`). */
+  ensureSoundModel(): void {
+    if (this.sound.every((w) => w.voiceCount > 0)) return;
+    this.soundModelOnly = true;
+    this.loadSounds();
+  }
+
+  /** The modern pages: the picture's size (800 x 600, or 1440 x 810 for 3 and 4 players). */
+  setPictureSize(w: number, h: number): void {
+    if (this.backBuffer.width === w && this.backBuffer.height === h) return;
+    this.backBuffer.create(w, h);
+    this.work.create(w, h);
+    this.betweenOk = false;
+  }
+
+  /** The modern pages: the frame clock starts again from `ticks` (no time has passed). */
+  resetFrameClock(): void {
+    this.lastTicks = this.ticks;
+    this.enterUsed = false;
+    this.escUsed = false;
+  }
+
+  /** The modern pages: a match with these choices, faded in from black. Settings.dat is not written. */
+  startMatch(setup: MatchSetup): void {
+    modern.beginMatch(this, modern.checkedSetup(setup));
+  }
+
+  /** The modern pages: one frame (1/60 s) with these pads (one byte per player, left to right: modern.PAD). */
+  stepPads(pads: Uint8Array): void {
+    modern.applyPads(this, pads);
+    this.frame(this.options.ticksPerFrame);
+  }
+
+  /** The modern pages: the intro ends now (the game loads first). */
+  skipIntro(): void {
+    const s = this.state as (AppState & { skip?: () => void }) | null;
+    if (s && s.getId() === STATE_INTRO && s.skip) s.skip();
+  }
+
+  /**
+   * The modern pages: everything the next frames depend on (src/game/modern.ts). `recycle`: a snapshot of this app
+   * that is no longer needed (the oldest of a ring); its memory is reused, which makes saving faster.
+   */
+  saveState(recycle?: Snapshot): Snapshot {
+    this.snapshotRules ??= modern.snapshotSkip(this, []);
+    return modern.saveSnapshot(this, this.snapshotRules, recycle);
+  }
+
+  /** The modern pages: back to a snapshot of this app. The next frame draws the picture. */
+  loadState(s: Snapshot): void {
+    modern.loadSnapshot(this, s);
+    // the background picture the snapshot's game drew from
+    const want = `frame${this.backgroundIndex + 1}.jpg`;
+    if (this.background.name !== want) this.picture(want, this.background, 2);
+    this.betweenOk = false;
+  }
+
+  /** The modern pages: the game's pause panel is up (BACK during play). */
+  paused(): boolean {
+    const s = this.state as (AppState & { dlgPause?: unknown }) | null;
+    return !!s && s.getId() === STATE_GAME && !!s.dlgPause;
+  }
+
+  /** The modern pages: a hash of the game's rules state (src/game/modern.ts). */
+  checksum(): number {
+    return modern.gameChecksum(this);
+  }
+
+  /** The modern pages: what is heard follows the voices' model again (after muted frames or a loadState). */
+  syncSound(): void {
+    if (!this.muted && this.follower) this.follower.follow(this.sound);
+  }
+
+  /** The modern pages, while their menus are shown: the menu music on or off (`now`: start it at once). */
+  setMenuMusic(on: boolean, now = false): void {
+    modern.setMenuMusic(this, on, now);
+  }
+
+  /** The modern pages: the two volume sliders of SOUND VOLUME, 0..100. */
+  volumes(): { effects: number; music: number } {
+    return modern.volumes(this);
+  }
+
+  /** The modern pages: what Enter on SOUND VOLUME does with these slider positions (0..100); saves. */
+  setVolumes(effects: number, music: number): void {
+    modern.setVolumes(this, effects, music);
+  }
+
+  /** The modern pages: a language of the list (lang.cfg written). */
+  setLanguage(n: number): boolean {
+    return modern.setLanguage(this, n);
+  }
+
+  languageNames(): string[] {
+    return this.language.names.slice();
+  }
+
+  languageIndex(): number {
+    return this.language.current;
+  }
+
+  /** A string of the current language file (with the corrections of `translations` when that is on). */
+  text(i: number): string {
+    return this.language.get(i);
+  }
+
+  bestScores(): BestScore[] {
+    return modern.bestScores(this);
+  }
+
+  bestTimes(level: number): BestTime[] {
+    return modern.bestTimes(this, level);
+  }
+
+  bestRank(result: MatchResult): number {
+    return modern.bestRank(this, result);
+  }
+
+  recordBest(result: MatchResult, name: string | null): number {
+    return modern.recordBest(this, result, name);
+  }
+
+  /** The name typed last in a name entry. */
+  lastNameTyped(): string {
+    return modern.lastName(this);
+  }
+
   // ========================================================================================== helpers
 
   /**
@@ -942,6 +1165,13 @@ export class CapsuleApp {
    * and whenever the SETTINGS screen is built; the remake does it at the same moments.
    */
   seedRandom(): void {
+    const m = this.match;
+    if (m && m.seed !== undefined) {
+      // a network match (src/game/modern.ts): the same numbers on every machine, from the match's seed and the
+      // game clock (which every machine starts at the same value)
+      this.rng.seed((m.seed + Math.imul(this.nowMs, 0x9e3779b1)) >>> 0);
+      return;
+    }
     this.rng.seed(this.host.tickCount());
   }
 

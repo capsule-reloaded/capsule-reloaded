@@ -1,21 +1,30 @@
 // Local server (optional): serves the built game (dist/) to this computer and the others of its network, so
-// that phones, tablets and televisions at home can play without internet. Normally the game is played from
-// its website; no server is needed.
+// that phones, tablets and televisions at home can play without internet, with a relay for the room handshake
+// of network games (`attachSignaling`). Normally the game is played from its website and network games meet
+// through public relays; no server is needed. Game traffic never goes through this server once the machines
+// are connected.
 //
 //   npm run build && npm run lan [-- --open]     (port 8080, or the next free one; PORT=xxxx to choose)
 //   npm start                                     (the same, building first when needed: tools/launch.ts)
 //
+// Pages served here meet through this server's relay (a meta tag `capsule-relay` in index.html; `?relay=public`
+// in the address overrides it), and so find the games of the other devices at home by themselves. The relay:
+// WebSocket on /signal; client -> {type:'sub'|'unsub', topic} | {type:'pub', topic, data};
+// server -> {type:'msg', topic, data} (src/net/relay.ts, LocalRelay). Importing this file only gives
+// `attachSignaling` (for a development server); running it starts the server.
 // File names are matched case-sensitively, like GitHub Pages does.
 
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFile, readdir, stat } from 'node:fs/promises';
-import { join, extname, normalize, sep } from 'node:path';
+import { join, extname, normalize, resolve, sep } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { WebSocketServer, type WebSocket } from 'ws';
 
 const FIRST_PORT = Number(process.env.PORT ?? 8080);
-const ROOT = normalize(join(fileURLToPath(new URL('.', import.meta.url)), '..', process.env.DIST ?? 'dist'));
+// (DIST: another folder to serve, relative to the project or absolute)
+const ROOT = normalize(resolve(fileURLToPath(new URL('.', import.meta.url)), '..', process.env.DIST ?? 'dist'));
 const OPEN = process.argv.includes('--open');
 
 const MIME: Record<string, string> = {
@@ -76,7 +85,12 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse): Promise<v
       res.writeHead(304, { 'Last-Modified': lastModified }).end();
       return;
     }
-    const data = await readFile(file);
+    let data = await readFile(file);
+    if (isPage) {
+      // the pages of this server meet through its relay
+      const html = data.toString('utf8').replace('</head>', '  <meta name="capsule-relay" content="local" />\n  </head>');
+      data = Buffer.from(html, 'utf8');
+    }
     res.writeHead(200, {
       'Content-Type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
       'Content-Length': data.length,
@@ -108,30 +122,94 @@ function openBrowser(url: string): void {
   }
 }
 
-const server = createServer((req, res) => {
-  void serveStatic(req, res);
-});
+// ------------------------------------------------------------------------------------- relay
 
-let port = FIRST_PORT;
-server.on('error', (e: NodeJS.ErrnoException) => {
-  // the port is taken (another server, or Capsule Reloaded already running): try the next ones
-  if (e.code === 'EADDRINUSE' && !process.env.PORT && port < FIRST_PORT + 20) server.listen(++port);
-  else {
-    console.error(`Cannot start the server: ${e.message}`);
-    process.exit(1);
+const topics = new Map<string, Set<WebSocket>>();
+
+function unsubscribeAll(ws: WebSocket): void {
+  for (const [t, set] of topics) {
+    set.delete(ws);
+    if (!set.size) topics.delete(t);
   }
-});
-server.on('listening', () => {
-  const local = `http://localhost:${port}/`;
-  console.log('');
-  console.log('  Capsule Reloaded is running');
-  console.log('');
-  console.log(`  On this computer:   ${local}`);
-  for (const ip of lanAddresses()) console.log(`  Other devices:      http://${ip}:${port}/`);
-  console.log('');
-  console.log('  Keep this window open while you play; close it or press Ctrl+C to stop.');
-  console.log(`  (serving ${ROOT})`);
-  console.log('');
-  if (OPEN) openBrowser(local);
-});
-server.listen(port);
+}
+
+function onRelayMessage(ws: WebSocket, raw: string): void {
+  let m: { type?: string; topic?: unknown; data?: unknown };
+  try {
+    m = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  const topic = typeof m.topic === 'string' ? m.topic.slice(0, 200) : '';
+  if (!topic) return;
+  if (m.type === 'sub') {
+    let set = topics.get(topic);
+    if (!set) {
+      set = new Set();
+      topics.set(topic, set);
+    }
+    set.add(ws);
+  } else if (m.type === 'unsub') {
+    topics.get(topic)?.delete(ws);
+  } else if (m.type === 'pub' && typeof m.data === 'string' && m.data.length < 65536) {
+    const out = JSON.stringify({ type: 'msg', topic, data: m.data });
+    for (const peer of topics.get(topic) ?? []) if (peer.readyState === peer.OPEN) peer.send(out);
+  }
+}
+
+/**
+ * Accept relay WebSocket connections on `path` of an existing HTTP server (this one, or a development
+ * server's). Other upgrade requests (e.g. Vite's hot reload socket) are left to their own handlers.
+ */
+export function attachSignaling(server: Server, path = '/signal'): WebSocketServer {
+  const wss = new WebSocketServer({ noServer: true });
+  server.on('upgrade', (req, socket, head) => {
+    const { pathname } = new URL(req.url ?? '/', 'http://x');
+    if (pathname !== path) return;
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  });
+  wss.on('connection', (ws: WebSocket) => {
+    ws.on('message', (data) => onRelayMessage(ws, data.toString()));
+    ws.on('close', () => unsubscribeAll(ws));
+  });
+  return wss;
+}
+
+// ------------------------------------------------------------------------------------- server
+
+function main(): void {
+  const server = createServer((req, res) => {
+    void serveStatic(req, res);
+  });
+  attachSignaling(server);
+
+  let port = FIRST_PORT;
+  server.on('error', (e: NodeJS.ErrnoException) => {
+    // the port is taken (another server, or Capsule Reloaded already running): try the next ones
+    if (e.code === 'EADDRINUSE' && !process.env.PORT && port < FIRST_PORT + 20) server.listen(++port);
+    else {
+      console.error(`Cannot start the server: ${e.message}`);
+      process.exit(1);
+    }
+  });
+  server.on('listening', () => {
+    const local = `http://localhost:${port}/`;
+    console.log('');
+    console.log('  Capsule Reloaded is running');
+    console.log('');
+    console.log(`  On this computer:   ${local}`);
+    for (const ip of lanAddresses()) console.log(`  Other devices:      http://${ip}:${port}/`);
+    console.log('');
+    console.log('  Network games meet through this computer, so they work without internet too.');
+    console.log('  Keep this window open while you play; close it or press Ctrl+C to stop.');
+    console.log(`  (serving ${ROOT})`);
+    console.log('');
+    if (OPEN) openBrowser(local);
+  });
+  server.listen(port);
+}
+
+// run as a program (node server/lan-server.ts), not imported (Windows paths: any case of letters)
+const self = fileURLToPath(import.meta.url);
+const run = process.argv[1] ? resolve(process.argv[1]) : '';
+if (process.platform === 'win32' ? run.toLowerCase() === self.toLowerCase() : run === self) main();

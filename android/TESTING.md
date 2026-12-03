@@ -15,8 +15,11 @@ Gradle then builds the game itself (`npm run build`).
   `window.__capsule.app.audio.unlock()` once, and again later if the game was not there yet; the events waiting
   in the app are taken when the page reads its gamepads.
 - `gradlew.bat test lint -PwebDir=tests/standin` (in `android/`): `DisplayPolicy` (which display mode is 4K at
-  the current refresh rate), `InputMath` (stick dead zones), `NativeAudio.assetPath` (game URLs to packaged
-  files, nothing outside them).
+  the current refresh rate), `InputMath` (stick dead zones), `NativeAudio` with a stand-in for `SoundPool`
+  (game URLs to packaged files and nothing outside them; the page's streams: handles, gains, rates from 0.5 to
+  2, loops, stop; a sound not loaded is left to the page; focus stops only one-shot sounds; diagnostics).
+- `npx vitest run tests/android-sound.test.ts` (repository root): the page's side of the native mixer, see
+  [README.md](README.md#sound), How it was checked.
 
 ## The Google TV emulator
 
@@ -90,6 +93,7 @@ $env:CAPSULE_QA_SERIAL = 'emulator-5556'       # the default
 node android\tests\emulator-smoke.cjs
 node android\tests\emulator-standin.cjs        # only with the APK built from tests/standin
 node android\tests\emulator-game.cjs           # only with the APK built from the game (no -PwebDir)
+node android\tests\emulator-sound.cjs          # only with the APK built from the game (no -PwebDir)
 ```
 
 `emulator-smoke.cjs` works with whatever page is packaged (to be extended with the game's own screens). From a
@@ -122,9 +126,28 @@ both fields play, the gamepad (PLAYER 1) moving the left field's capsule and the
 field's; frames per second; no page errors. It writes `game-ready.png`, `game-pause.png` and
 `game-two-players.png`.
 
+`emulator-sound.cjs` checks the native mixer with the game: the page's sound is the app's (`AndroidSound`); the
+21 effects load in the background before any press, and the music is not asked for; after a press of the remote
+the game's sounds play natively; through the page's sound output an effect, the blop at 44100 Hz (rate 2) and
+the looping tick go native, a start from the middle of a sound and the music go to Web Audio, and
+`getAudioInfo()` counts them by reason; after the app went to the background and came back, effects are native
+again; no page errors. The emulator runs with `-no-audio`: this checks where each sound is played, not what is
+heard.
+
 Not carried over from Boom Buds, because they play its game: `emulator-keyboard.cjs`, `emulator-1997.cjs`,
 `emulator-screenshots.cjs` and `emulator-release-smoke.cjs` (the signed APK, without DevTools). Write their
 like when the game exists.
+
+## Results (2 December 2026, the effects through Android's mixer)
+
+- `gradlew.bat assembleSideloadDebug testSideloadDebugUnitTest` (the real `npm run build`): builds; the APK holds
+  the 21 effects as 16-bit PCM under `assets/native-sounds/`, stored (1.1 MB), and the website's build has none;
+  16 JVM tests pass (9 of them `NativeAudioTest`).
+- `emulator-sound.cjs` on `capsule_tv_qa`: 4 checks pass. The 21 effects loaded one at a time before any press
+  in 4.1 s (8.3 s on a first try just after the emulator started, while Google Play updated itself; that try
+  ended in an ANR of the WebView's drawing, the emulator's graphics being busy, not of the sound code);
+  `getAudioInfo()` then: 21 loaded, 0 failed, 5 native plays, 0 fallbacks, Web Audio only for the music (2) and
+  the test's start from the middle (1).
 
 ## Results (24 November 2026, every correction and addition)
 

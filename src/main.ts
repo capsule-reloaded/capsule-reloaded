@@ -1,6 +1,6 @@
 import dataHashes from 'virtual:capsule-data';
 import { watchForUpdates } from './app/update.ts';
-import { loadAssets, Shell } from './platform/shell.ts';
+import { loadAssets, modernPage, Shell } from './platform/shell.ts';
 
 const BASE = import.meta.env.BASE_URL + 'data/';
 
@@ -15,11 +15,15 @@ async function boot(): Promise<void> {
   watchForUpdates();
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const note = document.getElementById('boot');
+  // the default page: the modern menus (loaded beside the game's files); `?classic` and `?2008` never load them
+  const modern = modernPage() ? import('./menu/modernPage.ts') : null;
   const assets = await loadAssets(BASE, dataUrl, (done, total) => {
     if (note) note.textContent = done < total ? `Loading ${Math.round((done * 100) / total)} %` : '';
   });
   note?.remove();
   const shell = new Shell(canvas, assets);
+  const page = modern ? new (await modern).ModernPage(shell) : null;
+  if (page) shell.driver = page;
   // the Android TV app, tests and debugging reach the game through this
   (window as unknown as { __capsule: unknown }).__capsule = {
     shell,
@@ -27,6 +31,8 @@ async function boot(): Promise<void> {
     game: shell.app,
     backMeans: () => shell.backMeans(),
     fingerprints: (run: Parameters<Shell['fingerprints']>[0]) => shell.fingerprints(run),
+    // the modern page (tests, debugging): its menus, input and phase; null on the classic pages
+    page,
   };
   shell.start();
 }

@@ -8,7 +8,8 @@ import { CapsuleApp, SOUND_FILES, SH, SW, type Assets, type Host, type PictureDa
 import { fixesFrom, LEGACY, RELOADED } from '../game/fixes.ts';
 import { browserGameLanguage } from './language.ts';
 import { STATE_GAME } from '../game/state.ts';
-import { WebSound } from './audio.ts';
+import type { WebSound } from './audio.ts';
+import { pageSound } from './androidSound.ts';
 import { Display } from './display.ts';
 import { anyPadButton, pollGamepads } from './gamepads.ts';
 import { charOf, codeOf, codeOfDik, dikOf, printsCharacter, vkOf } from './keys.ts';
@@ -16,6 +17,34 @@ import { md5 } from './md5.ts';
 import { MouseMenus } from './mouse.ts';
 import { decodePng } from './png.ts';
 import { isTouchDevice, TouchControls } from './touch.ts';
+import type { MatchResult } from '../game/modern.ts';
+
+/**
+ * The modern page (src/menu/modernPage.ts): it takes the keys, the touch buttons and the frames, and shows its own
+ * menus. Absent on the classic pages (`?classic`, `?2008`), whose input stays the shell's own.
+ */
+export interface PageDriver {
+  /** the game's picture is shown (not while the modern menus are) */
+  readonly drawsCanvas: boolean;
+  /** a network match runs: hiding the page does not pause the game (every machine must play the same inputs) */
+  readonly networked: boolean;
+  onKey(e: KeyboardEvent, code: string, down: boolean): void;
+  touchKey(code: string, down: boolean): void;
+  /** a tap or a click on the page */
+  pointer(): void;
+  /** one frame of the game */
+  step(): void;
+  /** once per refresh of the screen, `dt` seconds after the last */
+  displayFrame(dt: number): void;
+  backMeans(): 'back' | 'pause';
+  menuRequested(result: MatchResult): void;
+}
+
+/** The page of the address: the modern menus by default; `?classic`, `?2008` (and `?fixes=`) are the classic pages. */
+export function modernPage(search = location.search): boolean {
+  const q = new URLSearchParams(search);
+  return !q.has('classic') && !q.has('2008') && !q.has('fixes');
+}
 
 /** A frame of the game: a sixtieth of a second, on every screen (milliseconds). */
 const STEP_MS = 1000 / 60;
@@ -102,7 +131,8 @@ export async function loadAssets(base: string, urlOf: (path: string) => string =
 export class Shell {
   readonly app: CapsuleApp;
   readonly display: Display;
-  readonly sound = new WebSound();
+  /** Web Audio; in the Android TV app the short effects through Android's own mixer (src/platform/androidSound.ts) */
+  readonly sound: WebSound = pageSound();
   readonly touch: TouchControls;
   readonly assets: Assets;
   /** key messages waiting for the next frame, in the order they arrived */
@@ -117,6 +147,10 @@ export class Shell {
   readonly original: boolean;
   /** `mouseMenus`: the mouse in the menus and dialogs, and its cursor (null without the correction) */
   private mouse: MouseMenus | null = null;
+  /** the modern page (the default page); false on `?classic` and `?2008` */
+  readonly modern: boolean;
+  /** the modern page's driver, set by src/main.ts right after the shell is made (null on the classic pages) */
+  driver: PageDriver | null = null;
 
   constructor(canvas: HTMLCanvasElement, assets: Assets) {
     this.assets = assets;
@@ -133,11 +167,14 @@ export class Shell {
     // `?fixes=reloaded,cursorBlinks` (or `all`, or a list): chosen corrections, to try the proposed ones
     const query = new URLSearchParams(location.search);
     this.original = query.has('2008');
+    this.modern = modernPage(location.search);
     const chosen = query.get('fixes');
     // the browser's (or the TV's) language, when it is one of the game's seven: with `browserLanguage` a first run
     // starts in it at the main menu (src/platform/language.ts)
     const language = browserGameLanguage();
-    this.app = new CapsuleApp(assets, host, { fixes: this.original ? LEGACY : chosen !== null ? fixesFrom(chosen) : RELOADED, language });
+    const fixes = this.original ? LEGACY : chosen !== null ? fixesFrom(chosen) : RELOADED;
+    if (this.modern) this.app = new CapsuleApp(assets, host, { fixes, language, modern: { menuRequested: (r) => this.driver?.menuRequested(r) } });
+    else this.app = new CapsuleApp(assets, host, { fixes, language });
     const pcm: (Pcm | null)[] = SOUND_FILES.map(([name]) => (assets.sounds[name] ? decodeWav(assets.sounds[name]) : null));
     this.sound.setSounds(pcm);
     this.touch = new TouchControls(document.body);
@@ -146,7 +183,7 @@ export class Shell {
     this.listenMouse();
     this.layout();
     // on-screen buttons on phones and tablets; a TV has its remote (and shows them only if somebody touches it)
-    if (isTouchDevice() && !androidHost()) this.touch.show(true);
+    if (isTouchDevice() && !androidHost() && !this.modern) this.touch.show(true);
     // opening the audio device can take a moment: do it while the intro shows, before the first key
     (window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 300)))(() => this.sound.prepare());
   }
@@ -208,6 +245,11 @@ export class Shell {
     window.addEventListener('pagehide', () => this.app.saveSettings());
     for (const ev of ['pointerdown', 'touchend', 'click']) window.addEventListener(ev, () => this.sound.unlock(), { capture: true });
     window.addEventListener('pointerdown', (e) => {
+      if (this.driver) {
+        // the modern page shows the touch buttons only during a match of a touch player
+        this.driver.pointer();
+        return;
+      }
       if (e.pointerType === 'touch' && !this.touch.visible) {
         this.touch.show(true);
         this.layout();
@@ -225,7 +267,7 @@ export class Shell {
    * mouse does nothing, as in the original.
    */
   private listenMouse(): void {
-    if (!this.app.fixes.mouseMenus) return;
+    if (!this.app.fixes.mouseMenus || this.modern) return;
     this.mouse = new MouseMenus(this.app, this.display, () => this.messages, !!androidHost());
   }
 
@@ -235,6 +277,12 @@ export class Shell {
     // the browser's own keys stay the browser's: reload, developer tools, full screen, tab and window keys
     const browserKey = code === 'F5' || code === 'F11' || (e.ctrlKey && !e.altKey && ['KeyR', 'KeyW', 'KeyT', 'KeyN', 'KeyL'].includes(code)) || (e.ctrlKey && e.shiftKey) || e.metaKey;
     if (browserKey) return;
+    if (this.driver) {
+      // the modern page: its menus are HTML (text fields, focus), its games read pads
+      if (down) this.sound.unlock();
+      this.driver.onKey(e, code, down);
+      return;
+    }
     if (code !== 'F12') e.preventDefault();
     if (this.ended) {
       if (down && !e.repeat) location.reload();
@@ -263,6 +311,10 @@ export class Shell {
   /** An on-screen button: the key of the first key set for play, and its own key for the menus. */
   private touchKey(code: string, down: boolean, repeat: boolean): void {
     this.sound.unlock();
+    if (this.driver) {
+      if (!repeat) this.driver.touchKey(code, down);
+      return;
+    }
     const action: Record<string, number> = { ArrowLeft: 0, ArrowRight: 1, ArrowDown: 2, ControlRight: 3, Space: 4 };
     const dik = code in action ? this.app.settings.key(action[code], 0) & 0xff : dikOf(code);
     if (dik && !repeat) this.app.keyboard.device[dik] = down ? 0x80 : 0;
@@ -271,6 +323,15 @@ export class Shell {
     if (vk) this.messages.push(() => this.app.onKeyDown(vk));
     if (code === 'Enter') this.messages.push(() => this.app.onChar(13));
     if (code === 'Escape') this.messages.push(() => this.app.onChar(27));
+  }
+
+  /** The modern page: the game's picture shown (a match) or hidden (its menus); `touch`: the on-screen buttons too. */
+  showGame(on: boolean, touch = false): void {
+    this.display.canvas.style.visibility = on ? '' : 'hidden';
+    this.touch.show(on && touch);
+    this.layout();
+    this.last = 0;
+    this.frameTime = 0;
   }
 
   toggleFullscreen(): void {
@@ -289,7 +350,7 @@ export class Shell {
   /** The page is hidden: as when the original lost the screen, no frame runs and a game in play pauses. */
   private hide(): void {
     this.app.keyboard.device.fill(0);
-    if (!this.app.quitRequested) {
+    if (!this.app.quitRequested && !this.driver?.networked) {
       this.app.onActivate(1);
       this.app.saveSettings();
     }
@@ -297,7 +358,7 @@ export class Shell {
   }
 
   private show(): void {
-    if (!this.app.quitRequested) this.app.onActivate(3);
+    if (!this.app.quitRequested && !this.driver?.networked) this.app.onActivate(3);
     this.last = 0;
     this.frameTime = 0;
     const s = this.app.sound;
@@ -380,9 +441,11 @@ export class Shell {
     // the falling capsule shown apart, at its exact place, where the screen can (src/engine/between.ts)
     const between = this.app.between;
     between.lifting = this.lifting && this.display.canLift();
+    if (this.driver) this.driver.displayFrame(since / 1000);
+    const shown = !this.driver || this.driver.drawsCanvas;
     if (direct) {
       this.step();
-      this.display.present(this.app.backBuffer, overlay, between.lifting ? between.lifts : null);
+      if (shown) this.display.present(this.app.backBuffer, overlay, between.lifting ? between.lifts : null);
       return;
     }
     if (!this.frameTime || now - this.frameTime > MAX_BEHIND_MS) this.frameTime = now - STEP_MS;
@@ -390,6 +453,7 @@ export class Shell {
       this.step();
       this.frameTime += STEP_MS;
     }
+    if (!shown) return;
     const picture = this.app.pictureBetween(1 - (this.frameTime - now) / STEP_MS);
     this.display.present(picture, overlay, between.lifting ? between.lifts : null);
   }
@@ -406,6 +470,10 @@ export class Shell {
 
   /** One game frame: gamepads, the key messages that arrived since the last one, the frame itself. */
   step(): void {
+    if (this.driver) {
+      this.driver.step();
+      return;
+    }
     this.pollPads();
     const held = anyPadButton();
     if (held && !this.padHeld) this.sound.unlock();
@@ -420,6 +488,7 @@ export class Shell {
 
   /** What the Back key of a TV remote should be now: 'pause' during play (Esc opens the pause menu), 'back' elsewhere. */
   backMeans(): 'back' | 'pause' {
+    if (this.driver) return this.driver.backMeans();
     const s = this.app.state;
     return s && s.getId() === STATE_GAME && s.acceptsJoyNav() === 0 ? 'pause' : 'back';
   }

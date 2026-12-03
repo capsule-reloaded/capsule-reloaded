@@ -3,6 +3,7 @@
 // original's order.
 
 import { between, Track } from './between.ts';
+import { MEMENTO_LOAD, MEMENTO_SAVE } from './memento.ts';
 import { f32, ftol, Vec2 } from './num.ts';
 import type { Rng } from './rng.ts';
 import { BaseSprite } from './sprite.ts';
@@ -27,6 +28,20 @@ export interface Particle {
  */
 export type EmitParams = number[];
 
+/** Numbers per particle in a snapshot (`[MEMENTO_SAVE]`). */
+const PACKED = 11;
+/** The emitter's own numbers in a snapshot, before its 13 parameters and the particles. */
+const HEAD = 14;
+
+interface Packed {
+  particles: Particle[];
+  list: Particle[];
+  autoParams: EmitParams;
+  autoPosOffset: Vec2;
+  autoVelOffset: Vec2;
+  nums: Float64Array;
+}
+
 const LAST_FIFTH = 0.20000000298023224; // float64 of the original
 const RATE_MIN = 9.999999747378752e-5; // float64 of the original
 
@@ -48,6 +63,88 @@ export class ParticleEmitter extends BaseSprite {
   constructor(rng: Rng) {
     super();
     this.rng = rng;
+  }
+
+  /**
+   * Snapshots of a running game (src/engine/memento.ts, src/game/modern.ts): everything the emitter holds, its
+   * particles packed in one array (500 particles are 1500 objects, too many to walk 60 times a second). The random
+   * numbers are the application's and saved with it; the places noted for pictures between two frames are not.
+   */
+  [MEMENTO_SAVE](old: unknown): Packed {
+    const n = this.particles.length;
+    const size = HEAD + this.autoParams.length + n * PACKED;
+    const prev = old as Packed | undefined;
+    const nums = prev && prev.nums.length === size ? prev.nums : new Float64Array(size);
+    nums[0] = this.x;
+    nums[1] = this.y;
+    nums[2] = this.vx;
+    nums[3] = this.vy;
+    nums[4] = this.capacity;
+    nums[5] = this.next;
+    nums[6] = this.mode;
+    nums[7] = this.rate;
+    nums[8] = this.accumulator;
+    nums[9] = this.autoPosOffset.x;
+    nums[10] = this.autoPosOffset.y;
+    nums[11] = this.autoVelOffset.x;
+    nums[12] = this.autoVelOffset.y;
+    nums[13] = this.emitted;
+    let k = HEAD;
+    for (const v of this.autoParams) nums[k++] = v;
+    for (const p of this.particles) {
+      nums[k++] = p.pos.x;
+      nums[k++] = p.pos.y;
+      nums[k++] = p.vel.x;
+      nums[k++] = p.vel.y;
+      nums[k++] = p.life;
+      nums[k++] = p.lifeTotal;
+      nums[k++] = p.weight;
+      nums[k++] = p.extra;
+      nums[k++] = p.colour;
+      nums[k++] = p.mask;
+      nums[k++] = p.gen;
+    }
+    return { particles: this.particles, list: this.particles.slice(), autoParams: this.autoParams, autoPosOffset: this.autoPosOffset, autoVelOffset: this.autoVelOffset, nums };
+  }
+
+  [MEMENTO_LOAD](data: unknown): void {
+    const d = data as Packed;
+    const nums = d.nums;
+    this.particles = d.particles;
+    this.particles.length = d.list.length;
+    for (let i = 0; i < d.list.length; i++) this.particles[i] = d.list[i];
+    this.autoParams = d.autoParams;
+    this.autoPosOffset = d.autoPosOffset;
+    this.autoVelOffset = d.autoVelOffset;
+    this.x = nums[0];
+    this.y = nums[1];
+    this.vx = nums[2];
+    this.vy = nums[3];
+    this.capacity = nums[4];
+    this.next = nums[5];
+    this.mode = nums[6];
+    this.rate = nums[7];
+    this.accumulator = nums[8];
+    this.autoPosOffset.x = nums[9];
+    this.autoPosOffset.y = nums[10];
+    this.autoVelOffset.x = nums[11];
+    this.autoVelOffset.y = nums[12];
+    this.emitted = nums[13];
+    let k = HEAD;
+    for (let i = 0; i < this.autoParams.length; i++) this.autoParams[i] = nums[k++];
+    for (const p of this.particles) {
+      p.pos.x = nums[k++];
+      p.pos.y = nums[k++];
+      p.vel.x = nums[k++];
+      p.vel.y = nums[k++];
+      p.life = nums[k++];
+      p.lifeTotal = nums[k++];
+      p.weight = nums[k++];
+      p.extra = nums[k++];
+      p.colour = nums[k++];
+      p.mask = nums[k++];
+      p.gen = nums[k++];
+    }
   }
 
   /** Init */

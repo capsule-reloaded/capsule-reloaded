@@ -35,7 +35,8 @@ export interface SoundClock {
   frequency: number;
 }
 
-interface Voice {
+/** A voice of the model (SoundWave.voiceState). */
+export interface Voice {
   playing: boolean;
   loop: boolean;
   startTick: number;
@@ -209,6 +210,29 @@ export class SoundWave {
     return 1;
   }
 
+  /**
+   * The model of voice `index` as it stands, without settling it (a voice that ran past its end still says
+   * `playing` until the next call that asks); null when there is no such voice. For checksums and for
+   * `SoundFollower`; never changed by the caller.
+   */
+  voiceState(index: number): Readonly<Voice> | null {
+    return index < this.voices.length ? this.voices[index] : null;
+  }
+
+  /**
+   * Where the play cursor of voice `index` is now (bytes) if it plays, -1 if it does not (also when it has run past
+   * its end). Reads the model without settling it: the game settles a voice only when it asks, and settling it at
+   * another moment would change what the game does later.
+   */
+  playingAt(index: number): number {
+    if (index >= this.voices.length) return -1;
+    const v = this.voices[index];
+    if (!v.playing) return -1;
+    const p = this.pos(v);
+    if (!v.loop && p >= this.size) return -1;
+    return p % Math.max(1, this.size);
+  }
+
   /** slot 17 */
   getVolume(index: number): number {
     return index < this.voices.length ? this.voices[index].volume : 0;
@@ -217,5 +241,95 @@ export class SoundWave {
   /** slot 18 */
   getFrequency(index: number): number {
     return index < this.voices.length ? this.voices[index].frequency : 0;
+  }
+}
+
+/**
+ * A SoundOutput between the model and the host's output that remembers what each voice was last told (modern
+ * pages only, src/game/modern.ts). While the game is re-simulated with the sound muted (network rollback), the
+ * model runs on and the output hears nothing; `follow` then makes the output match the model: voices the model
+ * plays and the output does not are started where the model is, voices the output plays and the model does not
+ * are stopped, a voice started again in between is started again.
+ */
+export class SoundFollower implements SoundOutput {
+  private readonly target: () => SoundOutput;
+  private readonly clock: SoundClock;
+  /** per wave, per voice: what the output was told */
+  private told: ({ playing: boolean; loop: boolean; tick: number; from: number; frequency: number; volume: number } | undefined)[][] = [];
+
+  constructor(target: () => SoundOutput, clock: SoundClock) {
+    this.target = target;
+    this.clock = clock;
+  }
+
+  private voice(wave: number, voice: number) {
+    const w = (this.told[wave] ??= []);
+    return (w[voice] ??= { playing: false, loop: false, tick: 0, from: 0, frequency: 22050, volume: 0 });
+  }
+
+  play(wave: number, voice: number, loop: boolean, fromByte: number, volume: number, frequency: number): void {
+    Object.assign(this.voice(wave, voice), { playing: true, loop, tick: this.clock.ticks(), from: fromByte, frequency, volume });
+    this.target().play(wave, voice, loop, fromByte, volume, frequency);
+  }
+
+  stop(wave: number, voice: number): void {
+    this.voice(wave, voice).playing = false;
+    this.target().stop(wave, voice);
+  }
+
+  setVolume(wave: number, voice: number, volume: number): void {
+    this.voice(wave, voice).volume = volume;
+    this.target().setVolume(wave, voice, volume);
+  }
+
+  setFrequency(wave: number, voice: number, frequency: number): void {
+    const t = this.voice(wave, voice);
+    if (t.playing) {
+      t.from += Math.floor(((this.clock.ticks() - t.tick) * t.frequency * 2) / this.clock.frequency);
+      t.tick = this.clock.ticks();
+    }
+    t.frequency = frequency;
+    this.target().setFrequency(wave, voice, frequency);
+  }
+
+  setLoop(wave: number, voice: number, loop: boolean): void {
+    const t = this.voice(wave, voice);
+    if (t.playing) {
+      t.from += Math.floor(((this.clock.ticks() - t.tick) * t.frequency * 2) / this.clock.frequency);
+      t.tick = this.clock.ticks();
+    }
+    t.loop = loop;
+    this.target().setLoop(wave, voice, loop);
+  }
+
+  /**
+   * Make the output follow the model of `waves`: after a muted re-simulation, or after a snapshot was loaded.
+   * `slack`: bytes of play cursor two starts of the same sound may differ by and still count as one.
+   */
+  follow(waves: readonly SoundWave[], slack = 2048): void {
+    const out = this.target();
+    for (const w of waves) {
+      for (let i = 0; i < w.voiceCount; i++) {
+        const t = this.voice(w.index, i);
+        const at = w.playingAt(i);
+        const m = w.voiceState(i)!;
+        let toldAt = -1;
+        if (t.playing) {
+          const bytes = t.from + Math.floor(((this.clock.ticks() - t.tick) * t.frequency * 2) / this.clock.frequency);
+          if (t.loop) toldAt = w.size > 0 ? bytes % w.size : 0;
+          else if (bytes < w.size) toldAt = bytes;
+          else t.playing = false; // it has ended by itself
+        }
+        if (at < 0) {
+          if (t.playing) this.stop(w.index, i);
+        } else if (!t.playing || t.loop !== m.loop || Math.abs(toldAt - at) > slack) {
+          if (t.playing) this.stop(w.index, i);
+          this.play(w.index, i, m.loop, at, m.volume, m.frequency);
+        }
+        if (t.volume !== m.volume) this.setVolume(w.index, i, m.volume);
+        if (t.frequency !== m.frequency) this.setFrequency(w.index, i, m.frequency);
+      }
+    }
+    void out;
   }
 }

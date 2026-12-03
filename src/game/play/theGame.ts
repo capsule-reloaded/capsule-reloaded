@@ -17,6 +17,7 @@ import { ID_COLOUR } from './capsuleSprite.ts';
 import { PG_APPEARING, PG_COMPLETE, PG_OVER, PG_PLAYING, PG_READY, Playground } from './playground.ts';
 import { reloadedText } from './reloadedTexts.ts';
 import { roundCompleteText } from '../translations.ts';
+import { padKeys } from '../modern.ts';
 
 /** The dark grey of the panels: every value is redrawn on a fill of this colour. */
 const PANEL = 0x101010;
@@ -128,18 +129,35 @@ export class TheGame extends AppState {
     app.seedRandom();
     this.buffer.create(SW, SH);
     const st = this.settings;
-    this.players = st.players;
-    this.roundsToWin = st.roundsToWin;
-    this.mode = st.mode;
-    if (this.players === 1) {
-      this.level = st.startLevel;
-      this.level2 = st.startLevel;
-      // 0 after the menu; the score so far after the scene that follows level 20
-      this.pg[0].score = app.pendingScore | 0;
+    const m = app.match;
+    if (m) {
+      // the modern pages (src/game/modern.ts): the match's choices, not the settings'; player 0 is the left field
+      // (`pg[1]` with two players)
+      this.players = m.players;
+      this.roundsToWin = m.roundsToWin;
+      this.mode = m.players === 1 ? m.mode : 0;
+      if (this.players === 1) {
+        this.level = m.levels[0];
+        this.level2 = m.levels[0];
+        this.pg[0].score = app.pendingScore | 0;
+      } else {
+        this.level = m.levels[1];
+        this.level2 = m.levels[0];
+      }
     } else {
-      this.level = st.p2Level;
-      this.level2 = st.p1Level;
-      this.mode = 0;
+      this.players = st.players;
+      this.roundsToWin = st.roundsToWin;
+      this.mode = st.mode;
+      if (this.players === 1) {
+        this.level = st.startLevel;
+        this.level2 = st.startLevel;
+        // 0 after the menu; the score so far after the scene that follows level 20
+        this.pg[0].score = app.pendingScore | 0;
+      } else {
+        this.level = st.p2Level;
+        this.level2 = st.p1Level;
+        this.mode = 0;
+      }
     }
     this.setupLevel(this.level, this.level2);
     return 1;
@@ -174,9 +192,12 @@ export class TheGame extends AppState {
     this.showGetReady();
     const st = this.settings;
     const pg = this.pg;
+    // the modern pages (src/game/modern.ts): each field reads its player's pad, as five virtual keys; no joystick
+    const modern = app.match !== null;
     if (this.players === 1) {
-      pg[0].init(this.level, 0, this, app.joystick[0]);
-      pg[0].capsule.setKeys(st.key(0, 0), st.key(1, 0), st.key(2, 0), st.key(4, 0), st.key(3, 0));
+      pg[0].init(this.level, 0, this, modern ? null : app.joystick[0]);
+      if (modern) pg[0].capsule.setKeys(...padKeys(0));
+      else pg[0].capsule.setKeys(st.key(0, 0), st.key(1, 0), st.key(2, 0), st.key(4, 0), st.key(3, 0));
       // a bug that did not explode in the level before keeps its old animations (and its old idle speed)
       this.hudBug[0].initBug(app, 0x80000001, null, 1);
       this.hudBug[1].initBug(app, 0x40000001, null, 1);
@@ -187,6 +208,11 @@ export class TheGame extends AppState {
       this.hudBug[1].y = 480.0;
       this.hudBug[2].x = 140.0;
       this.hudBug[2].y = 480.0;
+    } else if (modern) {
+      pg[0].init(this.level, 0, this, null);
+      pg[1].init(this.level2, 1, this, null);
+      pg[0].capsule.setKeys(...padKeys(1));
+      pg[1].capsule.setKeys(...padKeys(0));
     } else {
       pg[0].init(this.level, 0, this, app.joystick[0]);
       pg[1].init(this.level2, 1, this, app.joystick[1]);
@@ -221,12 +247,12 @@ export class TheGame extends AppState {
    * DrawTextCentered: `str` centred between the left and right edge of `r` (3 pixels to the right).
    * With `centredTexts` (D 21) on the middle, see `Writer.centredBetween`.
    */
-  private drawTextCentered(r: Rect, y: number, str: string): void {
+  protected drawTextCentered(r: Rect, y: number, str: string): void {
     const x = this.font.centredBetween(r.left, r.right, str);
     this.font.drawText(x, y, this.buffer, str, 1);
   }
 
-  private text(i: number): string {
+  protected text(i: number): string {
     return this.app.language.get(i);
   }
 
@@ -301,6 +327,18 @@ export class TheGame extends AppState {
       font.drawText(25, 70, buffer, this.text(L.TIME), 1);
     }
     return 1;
+  }
+
+  /**
+   * Snapshots (src/game/modern.ts): the parts of `buffer` that `draw` covers whole (the fields) before anything
+   * reads them; they need not be saved.
+   */
+  volatileRects(): Rect[] {
+    if (this.players === 1) return [{ left: 232, top: 0, right: 568, bottom: 480 }];
+    return [
+      { left: 414, top: 110, right: 750, bottom: 590 },
+      { left: 50, top: 110, right: 386, bottom: 590 },
+    ];
   }
 
   /** DrawLevel: one player only. */
@@ -440,6 +478,13 @@ export class TheGame extends AppState {
   draw(screen: Surface): void {
     const buffer = this.buffer;
     const pg = this.pg;
+    if (this.app.noPicture()) {
+      // the modern pages, a re-simulated frame (CapsuleApp.noPicture): everything below is drawn again whole by the
+      // next frame shown, but what the fields do as they draw (Playground.drawUnseen)
+      pg[0].drawUnseen(buffer, this.players === 1 ? 232 : 414, this.players === 1 ? 0 : 110);
+      if (this.players === 2) pg[1].drawUnseen(buffer, 50, 110);
+      return;
+    }
     this.drawBugCounts();
     if (this.players === 1) {
       pg[0].draw(buffer, 232, 0);
@@ -774,13 +819,13 @@ export class TheGame extends AppState {
   }
 
   /** A new dialog in the middle of the screen (six random numbers). */
-  private newPanel(w: number, h: number): CapsuleMenu {
+  protected newPanel(w: number, h: number): CapsuleMenu {
     const d = new CapsuleMenu();
     d.init(this.app, Math.trunc(SW / 2), Math.trunc(SH / 2), w, h);
     return d;
   }
 
-  private stopTick(): void {
+  protected stopTick(): void {
     const tick = this.app.sound[SND.TICK];
     tick.stop(0);
     tick.stop(1);
@@ -904,7 +949,8 @@ export class TheGame extends AppState {
       let v = 0;
       let lv = 0;
       if (this.mode === 0 && this.players === 1) {
-        st.startLevel = u8(this.level);
+        // the modern pages keep their choices themselves (src/game/modern.ts): the settings are not written
+        if (!app.match) st.startLevel = u8(this.level);
         lv = u8(this.level);
         v = pg[0].score >>> 0;
       }
@@ -927,11 +973,13 @@ export class TheGame extends AppState {
             this.runState = 0;
             // the scene after level 20, then levels 21 to 25
             this.nextState = 5;
-            st.startLevel = 21;
+            // the modern pages: the match goes on at level 21 after the scene (the settings are not written)
+            if (app.match) app.match.levels[0] = 21;
+            else st.startLevel = 21;
             return;
           }
           if (this.level === 25) {
-            st.startLevel = 25;
+            if (!app.match) st.startLevel = 25;
             app.pendingScore = pg[0].score >>> 0;
             app.pendingLevel = 25;
             this.runState = 0;

@@ -112,6 +112,47 @@ Android's input stack (`android/tests`):
 
 Not done: a real television, real controllers, and listening to the sound there.
 
+## Snapshots for network play
+
+Network games roll back: each machine saves the game every frame, and when another machine's input arrives
+late it goes back to the frame before it and plays the frames again. This only works if a saved game comes back
+exactly. `saveState` keeps everything the following frames depend on (every object of the running game, field by
+field, the random numbers, the clock, the sounds' state; not the pictures and texts that never change, nor the
+picture of the frame, which the next frame draws whole), and `loadState` writes it back into the same objects.
+
+`tests/modern-snapshot.test.ts` plays matches of 1, 2, 3 and 4 players with scripted pads (special and teasing
+capsules, pauses, cleared levels, rounds won and drawn, the interlude after level 20, the end of the match, the
+picture changing size) and every 37 to 97 frames saves, plays 20 to 40 frames recording a checksum of the game and
+the MD5 of every picture, loads, plays the same number of frames with other pads, loads again and plays the first
+frames again: every checksum and every picture is the same, more than 200 times over. A save made right after a
+load holds exactly what the loaded one held. Two machines given the same seed and inputs stay identical frame for
+frame whatever they did before the match (one with its sound off, one that idled longer with the music on), and
+rollbacks with muted frames and sound syncing give the same game as playing straight through
+(`tests/modern.test.ts`, `tests/modern-party.test.ts`).
+
+Cost on the development laptop (`node tools/dev/snapshot-perf.ts`, medians): a snapshot keeps only what changed
+since the last one of the game's own picture (by tiles of 32 x 32 pixels; the fields, drawn whole every frame, not
+at all) and saves sprites and particles packed. Two players: 0.28 ms per save, 0.20 ms per load; four players:
+0.79 ms and 0.41 ms. A frame played again during a rollback is muted and draws no picture (only what later frames
+read: the game's panels, a pause's stars, the places of settled halves), 0.02 to 0.03 ms; a frame shown costs
+0.9 ms with two players and 2.5 ms with four. `tests/modern-snapshot.test.ts` checks that such frames change
+nothing: a game rolled back every sixth frame has, frame for frame, the checksum and the picture of the same game
+played straight (1, 2 and 4 players, a pause included).
+
+## Network play
+
+`tests/net-*.test.ts` check the network layer without a browser. The rollback session converges under
+latency, jitter and loss, and takes another machine's state after a desync (`net-rollback`). Rooms, codes,
+refusals, the MQTT codec and Capsule's own topics (`net-room`); the ICE server list and relay checks
+(`net-ice`). The LAN server serves its pages with the relay tag and carries the room handshake and the home
+network's game list on `/signal` (`net-lan`). The lobby orders players, levels, rounds, ready states, chat
+and the start message (`net-lobby`). `NetMatch` runs 2, 3 and 4 machines through an in-memory network with
+latency, jitter and loss and checks that every machine has the same checksum at every frame once inputs are
+confirmed, that frames played again are muted, that a desync is shown on both sides and repaired from the
+host's state (or ends the match), that pause and "Exit to main menu" end the match on every machine at the
+same frame, and what happens when a device or the host leaves (`net-match`). `net-game` does the same with
+real `CapsuleApp` instances in Node, the game's data loaded as the replay tests load it.
+
 ## Performance
 
 The game makes a frame (rules and software drawing of the 800 x 600 picture) in a fraction of a

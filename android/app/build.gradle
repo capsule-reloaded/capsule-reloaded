@@ -47,9 +47,23 @@ if (readyWeb) {
         outputs.dir(webBuild)
     }
 }
+// The effects again as 16-bit PCM .wav files, for the native mixer (NativeAudio: SoundPool refuses the game's IMA
+// ADPCM files), decoded by the game's own decoder (tools/build/pcm-sounds.ts). In the app only, under
+// native-sounds/; the website's build does not have them. A web folder without the game's sounds gives none.
+def nativeSounds = layout.buildDirectory.dir('generated/nativeSounds')
+tasks.register('nativeSounds', Exec) {
+    dependsOn 'buildWeb'
+    workingDir repoDir
+    def node = System.getProperty('os.name').toLowerCase().contains('windows') ? 'node.exe' : 'node'
+    def sounds = new File(webBuild, 'data/sounds')
+    commandLine node, 'tools/build/pcm-sounds.ts', sounds.absolutePath, nativeSounds.get().asFile.absolutePath
+    inputs.files(fileTree(sounds), new File(repoDir, 'tools/build/pcm-sounds.ts'))
+    inputs.dir(new File(repoDir, 'src'))
+    outputs.dir(nativeSounds)
+}
 def tvTags = '<link rel="stylesheet" href="tv/tv.css"><script src="tv/tv.js"></script>'
 tasks.register('syncGameAssets', Sync) {
-    dependsOn 'buildWeb'
+    dependsOn 'buildWeb', 'nativeSounds'
     inputs.property('tvTags', tvTags)
     from(webBuild) {
         exclude '**/*.map'
@@ -59,6 +73,7 @@ tasks.register('syncGameAssets', Sync) {
         }
     }
     from(rootProject.file('tv')) { into 'tv'; include '*.js', '*.css' }
+    from(nativeSounds) { into 'native-sounds' }
     into generatedWebAssets
     doLast {
         def index = new File(generatedWebAssets.get().asFile, 'index.html')

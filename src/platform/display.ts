@@ -1,4 +1,5 @@
-// Puts the game's 800 x 600 picture on the screen: scaled to fit, 4:3, centred on black.
+// Puts the game's 800 x 600 picture on the screen: scaled to fit, 4:3, centred on black. (The modern pages' games of
+// 3 and 4 players have a 1440 x 810 picture: the display follows the size of the picture it is given.)
 //
 // The original ran full screen at 800 x 600 and left the enlargement to the monitor. Here the picture is
 // enlarged with sharp edges: each game pixel covers a whole number of screen pixels where the size allows it,
@@ -48,7 +49,7 @@ void main() {
 }`;
 
 /** Lifts shown at once at most (one falling capsule per player), and the size of the texture of each one's patch. */
-const LIFTS = 2;
+const LIFTS = 4;
 const PATCH = 128;
 
 // The texture holds the game's bytes as they are in memory (blue, green, red, unused), read with bilinear
@@ -64,11 +65,17 @@ uniform vec2 size;   // game picture, pixels
 uniform vec2 zoom;   // screen pixels per game pixel
 ${lift(`uniform sampler2D lift0;
 uniform sampler2D lift1;
+uniform sampler2D lift2;
+uniform sampler2D lift3;
 uniform int lifts;   // lifts shown
 uniform vec4 at0;    // lift 0: the patch's top-left corner (game pixels, exact) and its size (texels)
 uniform vec4 clip0;  // lift 0: left, top, right, bottom of where it may show (game pixels)
 uniform vec4 at1;
-uniform vec4 clip1;`)}
+uniform vec4 clip1;
+uniform vec4 at2;
+uniform vec4 clip2;
+uniform vec4 at3;
+uniform vec4 clip3;`)}
 in vec2 uv;
 out vec4 color;
 // the texel coordinate to read at for point t (texels): 0.5 (the texel's centre) inside a game pixel; moves to 0
@@ -89,7 +96,9 @@ void main() {
   vec2 g = uv * size;
   vec3 c = texture(tex, sharp(g) / size).bgr;
 ${lift(`  if (lifts > 0) c = over(c, lift0, at0, clip0, g);
-  if (lifts > 1) c = over(c, lift1, at1, clip1, g);`)}
+  if (lifts > 1) c = over(c, lift1, at1, clip1, g);
+  if (lifts > 2) c = over(c, lift2, at2, clip2, g);
+  if (lifts > 3) c = over(c, lift3, at3, clip3, g);`)}
   color = vec4(c, 1.0);
 }`;
 }
@@ -140,8 +149,10 @@ export class Display {
   private zoom = 1;
   /** the graphics card took the shader with the lifts */
   private liftOk = true;
-  private readonly gw: number;
-  private readonly gh: number;
+  /** the size of the game's picture (it changes for 3 and 4 players on the modern pages) */
+  private gw: number;
+  private gh: number;
+  private sizeLoc: WebGLUniformLocation | null = null;
   /** whole multiples only (the picture may then be smaller than the window) */
   integerScale = false;
 
@@ -215,10 +226,42 @@ export class Display {
     // the game's picture last, on unit 0: the one its uploads go to
     this.tex = texture(0, this.gw, this.gh);
     gl.uniform1i(gl.getUniformLocation(prog, 'tex'), 0);
-    gl.uniform2f(gl.getUniformLocation(prog, 'size'), this.gw, this.gh);
+    this.sizeLoc = gl.getUniformLocation(prog, 'size');
+    gl.uniform2f(this.sizeLoc, this.gw, this.gh);
     this.zoomLoc = gl.getUniformLocation(prog, 'zoom');
     this.liftsLoc = gl.getUniformLocation(prog, 'lifts');
     gl.uniform1i(this.liftsLoc, 0);
+  }
+
+  /** The size of the game's picture shown now. */
+  get width(): number {
+    return this.gw;
+  }
+
+  get height(): number {
+    return this.gh;
+  }
+
+  /**
+   * A picture of another size from now on (the modern pages: 1440 x 810 for 3 and 4 players, back to 800 x 600):
+   * the texture, the layout and the next picture whole. `present` calls it when a frame's size differs.
+   */
+  resize(width: number, height: number): void {
+    if (width === this.gw && height === this.gh) return;
+    this.gw = width;
+    this.gh = height;
+    const gl = this.gl;
+    if (gl) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.uniform2f(this.sizeLoc, width, height);
+    } else this.image = new ImageData(width, height);
+    this.shown = null;
+    this.overlayRows = null;
+    this.shownLifts = '';
+    this.redraw = true;
+    this.layout();
   }
 
   /** The falling capsule can be shown apart at its exact place: WebGL, and big enough game pixels. */
@@ -278,6 +321,8 @@ export class Display {
    * whole picture each time (1.9 MB) is a load the moving capsule does not need.
    */
   present(frame: Surface, overlay: Overlay | null = null, lifts: readonly Lift[] | null = null): void {
+    // the modern pages: a picture of another size (never on the classic pages, whose pictures are all 800 x 600)
+    if (frame.width !== this.gw || frame.height !== this.gh) this.resize(frame.width, frame.height);
     const gl = this.gl;
     if (gl) {
       const px = frame.pixels;

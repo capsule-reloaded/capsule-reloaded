@@ -1,6 +1,7 @@
 // IDieselSprite and CDieselSprite of the original's engine (spec: engine-graphics, section 4).
 
 import { between } from './between.ts';
+import { MEMENTO_LOAD, MEMENTO_SAVE } from './memento.ts';
 import { f32, ftol, type Rect, type Vec2 } from './num.ts';
 import { BLIT_KEY, type Surface } from './surface.ts';
 
@@ -48,6 +49,16 @@ export class BaseSprite {
 
 const scratch: Rect = { left: 0, top: 0, right: 0, bottom: 0 };
 
+/** A sprite in a snapshot (`[MEMENTO_SAVE]`). */
+interface SpriteSave {
+  keys: string[];
+  values: unknown[];
+  anims: Animation[];
+  list: Animation[];
+  /** per animation: its speed and its first frame (the two things of an animation that ever change) */
+  nums: Float64Array;
+}
+
 /** CDieselSprite */
 export class Sprite extends BaseSprite {
   anims: Animation[] = [];
@@ -61,6 +72,44 @@ export class Sprite extends BaseSprite {
   visible = 0;
   active = 0;
   notify: SpriteNotify | null = null;
+
+  /**
+   * Snapshots of a running game (src/engine/memento.ts, src/game/modern.ts): the sprite's fields, as the generic
+   * save takes them, and its animations packed: of an animation only the speed (a ping-pong turns it round) and the
+   * first frame (StaticCapsule.unlink) ever change, so there is no need to walk each one and its list of frames.
+   */
+  [MEMENTO_SAVE](old: unknown, visit: (o: unknown) => void): SpriteSave {
+    const keys = Object.keys(this);
+    const rec = this as unknown as Record<string, unknown>;
+    const values = new Array<unknown>(keys.length);
+    for (let i = 0; i < keys.length; i++) {
+      const v = rec[keys[i]];
+      values[i] = v;
+      if (v !== this.anims && v !== null && typeof v === 'object') visit(v);
+    }
+    const anims = this.anims;
+    const n = anims.length;
+    const prev = old as SpriteSave | undefined;
+    const nums = prev && prev.nums.length === 2 * n ? prev.nums : new Float64Array(2 * n);
+    for (let i = 0; i < n; i++) {
+      nums[2 * i] = anims[i].speed;
+      nums[2 * i + 1] = anims[i].frames[0];
+    }
+    return { keys, values, anims, list: anims.slice(), nums };
+  }
+
+  [MEMENTO_LOAD](data: unknown): void {
+    const d = data as SpriteSave;
+    const rec = this as unknown as Record<string, unknown>;
+    for (let i = 0; i < d.keys.length; i++) rec[d.keys[i]] = d.values[i];
+    const a = d.anims;
+    a.length = d.list.length;
+    for (let i = 0; i < d.list.length; i++) {
+      const anim = (a[i] = d.list[i]);
+      anim.speed = d.nums[2 * i];
+      anim.frames[0] = d.nums[2 * i + 1];
+    }
+  }
 
   /** Reset */
   reset(): void {

@@ -22,39 +22,54 @@ faithful to the original.
 5. **A real television**, real gamepads, and the sound heard there. Still to do: so far the TV app has only run
    on an emulator.
 
-## Phase 2: modern menus and network play
+## Phase 2: modern menus, network play, up to four players
 
-The plan is the one that worked for Boom Buds, whose code can be reused for most of it.
+Done on 2 December 2026, with the plan that worked for Boom Buds and much of its code. The game as it was before
+is unchanged: `?classic` is the former default page, with the original's menus, and `?2008` the 2008 mode.
 
-* **Modern menus** over the game (HTML, as in Boom Buds): start a game in two steps, players joining with their
-  key or gamepad button, controller drawings, options. The original menus stay available, pixel for pixel, as
-  a "2008 mode" (today `?2008`: the original's play with the corrections Erwin chose for it, `LEGACY` in
-  `src/game/fixes.ts`). The game mode (NORMAL or TIME CHALLENGE) is remembered separately for one player and
-  for several, once several players have modes to choose from (today a two-player game is always NORMAL and
-  skips the mode screen; Erwin, 24 November 2026).
-* **Network play**: rooms with a 6-character code, games found by themselves on the home network, browsers
-  connected directly (WebRTC, relay when needed), no server to run. The game core is already made for it: it
-  is deterministic (a game is a function of its seed and its inputs, checked against the original frame by
-  frame), runs at a fixed sixty frames a second on every screen (the pictures between frames change nothing),
-  and has no state outside the game object, so rollback netcode can copy and replay it. To do: a serialisable
-  snapshot of the game state, an input record per player, the lobby.
-* **Up to four players on one screen.** The original has two playing fields; a 16:9 screen has room for three
-  or four side by side. Needs more fields in the game state (the original's two-player logic generalised:
-  rounds, draws, teasing capsules to the other players) and a layout for each count. One gamepad per player,
-  the TV remote as one of them.
-* **Gamepads and keyboards** handled as in Boom Buds: sets known by gamepad name, players joining by holding
-  a button, key sets by physical key position, the line-up remembered.
+* **Modern menus** over the game (HTML, as in Boom Buds), on the default page: home, local game, online,
+  how to play, controls, options, best scores, over a live background drawn from the game's pictures, in the
+  game's seven languages, with a TV remote, a gamepad, a keyboard, a mouse or a touch screen. Options links to
+  the original menus and the 2008 mode. A best score's name can be picked letter by letter with the remote or a
+  gamepad. See [DIFFERENCES.md](DIFFERENCES.md), section 4.
+* **Network play**: Boom Buds' network stack with Capsule's own rooms (the two games never see each other's
+  rooms): six-character room codes on public MQTT relays, a link and a QR code, browsers connected directly
+  (WebRTC), games on the home network found by themselves, the LAN server's relay for play without internet
+  (`?relay=local`). Rollback: one input byte per player and frame, frames played again muted, checksums every
+  second, the host's state taken after a desync. A lobby of up to 4 players on up to 4 devices, with a start
+  level per player, rounds to win, ready states and chat. The pause panel and "Exit to main menu" act for
+  everybody; a device leaving leaves its players standing still, the host leaving ends the match.
+* **Up to four players on one screen**: three and four players on a 1440 x 810 picture, the fields at their
+  original size, with the two-player rules generalised (rounds, draws, teasing capsules to each opponent in
+  turn). See [DIFFERENCES.md](DIFFERENCES.md), section 5. The game's snapshot for rollback is exact
+  ([VERIFICATION.md](VERIFICATION.md#snapshots-for-network-play)).
+* **Gamepads and keyboards** handled as in Boom Buds: four keyboard sets built in, by physical key position,
+  more recorded in Controls; gamepads known by name; players joining by pressing a key or holding a button; the
+  line-up remembered, with Play again in one press. The mode (NORMAL or TIME CHALLENGE) is chosen for one
+  player; several players play NORMAL, as in the original.
+* **Sound on Android TV through Android's own mixer.** The 21 effects play through `SoundPool` (16-bit PCM
+  copies made at build time for the app only), the music stays on Web Audio; a test replays every sound call of
+  scripted one- and two-player games and checks that each voice sounds as with Web Audio alone
+  ([android/README.md](../android/README.md#sound)).
+
+Still to do:
+
+* **Host migration** (Boom Buds has none either): today the host leaving ends the match.
+* **TURN relays** for networks where devices cannot connect directly (mobile data, some company or school
+  networks): the build supports a credentials API (`VITE_TURN_API`) as Boom Buds does; none is configured.
+* **A real television** (item 5 of the first release), now also with the new menus and four players, and the
+  sound there: how much earlier the effects come, and whether effects and music are equally loud through the
+  TV's speakers and a soundbar.
+* **The new texts checked by native speakers** in Finnish, Swedish, German, French, Spanish and Italian (the
+  menus and the words of three and four players).
 
 ## Later
 
-* **Sound on Android TV through the native mixer** (as in Boom Buds), if the WebView's sound turns out late
-  on real TVs. The Android app already contains the mixer; the page does not use it yet.
 * **Continuous music.** In the original the music plays once, then starts again after a random silence of
   about a minute. Kept as it is (Erwin, 24 November 2026); an option could play it without gaps.
 * **Options the original lacks**: colour-blind friendly capsules. (The separate music volume was added on
   24 November 2026: `musicVolume`; a repeat delay for sideways moves, `slideRepeat`, was tried and is off.)
 * **A larger picture.** The game draws 800 x 600; the pictures of the original are small and enlarged at
   load. Sharper artwork is possible without touching the rules.
-* **Name entry without a keyboard** on a TV: letters chosen with the remote or a gamepad.
 * **An about screen of its own**: the original's ABOUT screen names the original and its web site, which is no
   longer online. The remake's credits are only in the README for now.

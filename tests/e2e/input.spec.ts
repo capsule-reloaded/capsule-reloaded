@@ -18,7 +18,7 @@ interface Capsule {
 }
 
 async function ready(page: Page): Promise<void> {
-  await page.goto('./');
+  await page.goto('./?classic');
   await page.waitForFunction(() => !!(window as unknown as { __capsule?: unknown }).__capsule);
   // record the messages the game receives
   await page.evaluate(() => {

@@ -32,7 +32,7 @@ test.describe('a browser in a language the game does not have', () => {
 test('the language and the settings are kept when the page is opened again', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('./');
+  await page.goto('./?classic');
   await page.waitForFunction(() => !!(window as unknown as { __capsule?: unknown }).__capsule);
   // first visit: the language list (screen 15); the third language of the list
   await at(page, 15);
@@ -77,7 +77,7 @@ test.describe('a German browser', () => {
   test('starts in German at the main menu, and stays German when the page is opened again', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
-    await page.goto('./');
+    await page.goto('./?classic');
     await page.waitForFunction(() => !!(window as unknown as { __capsule?: unknown }).__capsule);
     // the first menu that opens is the main menu (no language list), in German (language 3)
     await expect.poll(async () => { const i = await look(page); return i.id === 1 && i.menu === 0; }, { timeout: 20_000 }).toBe(true);

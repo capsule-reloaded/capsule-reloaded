@@ -1,9 +1,24 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import type { Server } from 'node:http';
+import { attachSignaling } from './server/lan-server.ts';
 import { versioning } from './tools/build/versioning.ts';
+
+/** The LAN server's relay for the room handshake (/signal) on the dev and preview servers too (network games). */
+function signaling(): Plugin {
+  return {
+    name: 'capsule-signaling',
+    configureServer(server) {
+      if (server.httpServer) attachSignaling(server.httpServer as Server);
+    },
+    configurePreviewServer(server) {
+      if (server.httpServer) attachSignaling(server.httpServer as Server);
+    },
+  };
+}
 
 export default defineConfig({
   base: './',
-  plugins: [versioning()],
+  plugins: [signaling(), versioning()],
   server: {
     host: true,
     port: 5173,
