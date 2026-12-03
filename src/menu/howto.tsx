@@ -364,7 +364,7 @@ function Field(): JSX.Element {
   }, []);
   return (
     <div class="mini">
-      <div class="mini-jar panel frame-blue">
+      <div class="mini-jar panel framed frame-blue">
         <canvas ref={ref} width={W * CELL} height={H * CELL} />
         {state.won && (
           <div class="mini-won">

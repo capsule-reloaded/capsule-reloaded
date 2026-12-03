@@ -96,7 +96,8 @@ function nearest(items: HTMLElement[], a: DOMRect, dx: number, dy: number, skip:
     const across = dx ? Math.abs(by - ay) : Math.abs(bx - ax);
     const overlap = dx ? Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) : Math.min(a.right, b.right) - Math.max(a.left, b.left);
     const score = Math.max(0, along) + across * (overlap > 0 ? 0.3 : 2);
-    if (score < bestScore) {
+    // (two as good, a row of buttons under a wide one: the first, as it reads, whatever the rounding of their sizes)
+    if (score < bestScore - 0.5) {
       bestScore = score;
       best = el;
     }

@@ -10,7 +10,7 @@ import { useMenu, PLAYER_COLOURS, type LocalStart, type MenuContext } from './ct
 import { Hints, Panel, PixelText, Stepper, Title, Toggle, TopBar } from './ui.tsx';
 import { ControlPicker, PlayerBug, PlayerCard, useDeviceChanges, useJoinListener } from './players.tsx';
 import { Icon } from './icons.tsx';
-import { loadLineup, saveLineup, LEVEL_MAX, ROUNDS_MAX, type Lineup } from '../input/lineup.ts';
+import { levelOf, loadLineup, saveLineup, LEVEL_MAX, ROUNDS_MAX, type Lineup } from '../input/lineup.ts';
 import { MAX_PLAYERS } from '../input/bits.ts';
 import { connectedPads, padSetId, TV_REMOTE } from '../input/gamepads.ts';
 import { isTvApp, setHere, setsClash, type ControlSet } from '../input/sets.ts';
@@ -39,7 +39,7 @@ function startOf(l: Lineup, players: string[]): LocalStart {
   return {
     players,
     mode: players.length === 1 && l.mode === 1 ? 1 : 0,
-    levels: players.map((id) => l.levels[id] ?? 1),
+    levels: players.map((id) => levelOf(l, id, players.length)),
     roundsToWin: l.rounds,
     sameDraw: players.length > 1 && l.sameDraw,
   };
@@ -129,7 +129,10 @@ export function LocalGame(): JSX.Element {
   });
 
   const one = shown.length <= 1;
+  const n = shown.length;
   const levelOptions = Array.from({ length: LEVEL_MAX }, (_, i) => ({ value: i + 1, label: String(i + 1) }));
+  // each player's own level: only with two players or more, once the same level for everyone is off
+  const ownLevels = !one && !lineup.sameLevel;
   const joinLines: string[] = [];
   if (ctx.keyboards) joinLines.push(t('joinKeys'));
   if (connectedPads().some((p) => p.id !== TV_REMOTE) || !isTvApp()) joinLines.push(t('joinPads'));
@@ -145,82 +148,122 @@ export function LocalGame(): JSX.Element {
           </button>
         }
       />
-      <div class="cards">
-        {Array.from({ length: MAX_PLAYERS }, (_, i) => {
-          const id = shown[i];
-          if (id) {
-            const set = prefs.find(id);
+      <div class="local-body">
+        <div class="cards">
+          {Array.from({ length: MAX_PLAYERS }, (_, i) => {
+            const id = shown[i];
+            if (id) {
+              const set = prefs.find(id);
+              const own = lineup.levels[id];
+              return (
+                <PlayerCard index={i} set={set} onPick={() => setPicker(id)} onRemove={() => remove(id)}>
+                  {ownLevels ? (
+                    <div class="own-level">
+                      <Stepper
+                        label={game(39)}
+                        value={levelOf(lineup, id, n)}
+                        options={levelOptions}
+                        pixel
+                        onChange={(v) => update((l) => ({ ...l, levels: { ...l.levels, [id]: v } }))}
+                      />
+                      {own === undefined ? (
+                        <span class="level-note">{t('levelShared')}</span>
+                      ) : (
+                        <button
+                          class="btn small ghost level-reset"
+                          onClick={() =>
+                            update((l) => {
+                              delete l.levels[id];
+                              return { ...l };
+                            })
+                          }
+                        >
+                          ↺ {t('levelReset')}
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
+                </PlayerCard>
+              );
+            }
+            if (i === shown.length) {
+              return (
+                <div class="pcard empty join" key={`join${i}`}>
+                  <PlayerBug i={i} size={2.6} mood="laugh" />
+                  <Title text={t('joinTitle')} tone="white" size={1.35} />
+                  <ul class="join-how">
+                    {joinLines.map((l) => (
+                      <li>{l}</li>
+                    ))}
+                  </ul>
+                  <button class="btn small" onClick={() => setPicker('add')}>
+                    ＋ {t('addPlayer')}
+                  </button>
+                </div>
+              );
+            }
             return (
-              <PlayerCard index={i} set={set} onPick={() => setPicker(id)} onRemove={() => remove(id)}>
-                <Stepper
-                  label={one ? game(33) : game(39)}
-                  value={lineup.levels[id] ?? 1}
-                  options={levelOptions}
-                  pixel
-                  onChange={(v) => update((l) => ({ ...l, levels: { ...l.levels, [id]: v } }))}
-                />
-              </PlayerCard>
-            );
-          }
-          if (i === shown.length) {
-            return (
-              <div class="pcard empty join" key={`join${i}`}>
-                <PlayerBug i={i} size={2.6} mood="laugh" />
-                <Title text={t('joinTitle')} tone="dim" size={1.35} />
-                <ul class="join-how">
-                  {joinLines.map((l) => (
-                    <li>{l}</li>
-                  ))}
-                </ul>
-                <button class="btn small" onClick={() => setPicker('add')}>
-                  ＋ {t('addPlayer')}
-                </button>
+              <div class="pcard empty" key={`empty${i}`} aria-hidden="true">
+                <PlayerBug i={i} size={2.2} />
+                <span class="empty-num">{t('player', { n: i + 1 })}</span>
               </div>
             );
-          }
-          return (
-            <div class="pcard empty" key={`empty${i}`} aria-hidden="true">
-              <PlayerBug i={i} size={2.2} />
-            </div>
-          );
-        })}
-      </div>
-      {!!waiting.length && <div class="note">{t('waiting', { list: waiting.map((id) => ctx.setName(prefs.find(id))).join(', ') })}</div>}
-      <div class="local-rules">
-        <FieldsPreview players={shown} levels={shown.map((id) => lineup.levels[id] ?? 1)} />
-        {one ? (
-          <Panel title={game(29)} class="modes">
-            <div class="mode-row">
-              {[0, 1].map((m) => (
-                <button class={`mode ${lineup.mode === m ? 'on' : ''}`} aria-pressed={lineup.mode === m} onClick={() => update((l) => ({ ...l, mode: m }))}>
-                  <PixelText text={game(31 + m)} tone={lineup.mode === m ? 'gold' : 'blue'} size={1.4} />
-                  <small>{m === 0 ? t('modeNormalHelp') : t('modeTimeHelp')}</small>
-                </button>
-              ))}
+          })}
+        </div>
+        {!!waiting.length && <div class="note">{t('waiting', { list: waiting.map((id) => ctx.setName(prefs.find(id))).join(', ') })}</div>}
+        <div class="local-rules">
+          <Panel title={one ? game(29) : `${n} ${game(30).replace(/^\d+\s*/, '')}`} class="rules-panel">
+            <div class="rules-grid">
+              <FieldsPreview players={shown} levels={shown.map((id) => levelOf(lineup, id, n))} />
+              {one ? (
+                <div class="rules-col">
+                  <div class="mode-row">
+                    {[0, 1].map((m) => (
+                      <button class={`mode ${lineup.mode === m ? 'on' : ''}`} aria-pressed={lineup.mode === m} onClick={() => update((l) => ({ ...l, mode: m }))}>
+                        <PixelText text={game(31 + m)} tone={lineup.mode === m ? 'gold' : 'blue'} size={1.4} />
+                        <small>{m === 0 ? t('modeNormalHelp') : t('modeTimeHelp')}</small>
+                      </button>
+                    ))}
+                  </div>
+                  <Stepper label={game(33)} value={lineup.level} options={levelOptions} pixel onChange={(v) => update((l) => ({ ...l, level: v }))} />
+                </div>
+              ) : (
+                <div class="rules-col two">
+                  <div class="rules-sub">
+                    <Stepper
+                      label={game(36)}
+                      help={t('roundsHelp')}
+                      value={lineup.rounds}
+                      options={Array.from({ length: ROUNDS_MAX }, (_, i) => ({ value: i + 1, label: String(i + 1) }))}
+                      pixel
+                      onChange={(v) => update((l) => ({ ...l, rounds: v }))}
+                    />
+                    <Stepper label={game(33)} value={lineup.level} options={levelOptions} pixel onChange={(v) => update((l) => ({ ...l, level: v }))} />
+                  </div>
+                  <div class="rules-sub">
+                    <Toggle
+                      class="same-level"
+                      label={t('sameLevel')}
+                      help={`${t('sameLevelHelp')} ${t('handicap')}`}
+                      value={lineup.sameLevel}
+                      onChange={(on) => update((l) => ({ ...l, sameLevel: on }))}
+                    />
+                    <Toggle class="same-draw" label={t('sameDraw')} help={t('sameDrawHelp')} value={lineup.sameDraw} onChange={(on) => update((l) => ({ ...l, sameDraw: on }))} />
+                    {n > 2 && <div class="small muted">{t('wideNote')}</div>}
+                  </div>
+                </div>
+              )}
             </div>
           </Panel>
-        ) : (
-          <Panel title={`${shown.length} ${game(30).replace(/^\d+\s*/, '')}`} class="modes">
-            <Stepper
-              label={game(36)}
-              help={t('roundsHelp')}
-              value={lineup.rounds}
-              options={Array.from({ length: ROUNDS_MAX }, (_, i) => ({ value: i + 1, label: String(i + 1) }))}
-              pixel
-              onChange={(v) => update((l) => ({ ...l, rounds: v }))}
-            />
-            <Toggle label={t('sameDraw')} help={t('sameDrawHelp')} value={lineup.sameDraw} onChange={(on) => update((l) => ({ ...l, sameDraw: on }))} />
-            <div class="small muted">
-              {t('handicap')} {shown.length > 2 ? t('wideNote') : ''}
-            </div>
-          </Panel>
-        )}
+        </div>
       </div>
       <Hints
         extra={
-          <span>
-            <Icon name="users" /> {joinLines[0] ?? ''}
-          </span>
+          canAdd && joinLines[0] ? (
+            <span>
+              <Icon name="users" /> {joinLines[0]}
+            </span>
+          ) : undefined
         }
       />
       {picker !== null && (
@@ -230,7 +273,13 @@ export function LocalGame(): JSX.Element {
           onClose={() => setPicker(null)}
           onPick={(id) => {
             if (picker === 'add') add(id);
-            else update((l) => ({ ...l, players: l.players.map((p) => (p === picker ? id : p)), levels: { ...l.levels, [id]: l.levels[picker] ?? 1 } }));
+            else
+              update((l) => {
+                // (a level of the player's own goes with them to their new controls)
+                const levels = { ...l.levels };
+                if (levels[picker] !== undefined) levels[id] = levels[picker];
+                return { ...l, players: l.players.map((p) => (p === picker ? id : p)), levels };
+              });
             setPicker(null);
           }}
         />

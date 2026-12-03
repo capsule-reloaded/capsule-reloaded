@@ -60,3 +60,39 @@ export function Logo(props: { class?: string }): JSX.Element {
     </div>
   );
 }
+
+/**
+ * The logo's capsule alone (the Play button of the main menu): red and yellow halves, a dark outline and a shine,
+ * lying at `angle` degrees. Its own gradient names, so that it can be on the page with the logo.
+ */
+export function CapsuleMark(props: { class?: string; angle?: number }): JSX.Element {
+  return (
+    <svg class={props.class ?? 'cap-mark'} viewBox="-100 -60 200 120" aria-hidden="true">
+      <defs>
+        <linearGradient id="cm-red" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ff6a60" />
+          <stop offset="0.5" stop-color="#e9141c" />
+          <stop offset="1" stop-color="#8f0010" />
+        </linearGradient>
+        <linearGradient id="cm-yellow" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff27a" />
+          <stop offset="0.5" stop-color="#ffd400" />
+          <stop offset="1" stop-color="#b98300" />
+        </linearGradient>
+        <clipPath id="cm-body">
+          <rect x="-85" y="-37" width="170" height="74" rx="37" />
+        </clipPath>
+      </defs>
+      <g transform={`rotate(${props.angle ?? 0})`}>
+        <rect x="-92" y="-44" width="184" height="88" rx="44" fill="#2a1200" />
+        <g clip-path="url(#cm-body)">
+          <rect x="-85" y="-37" width="85" height="74" fill="url(#cm-red)" />
+          <rect x="0" y="-37" width="85" height="74" fill="url(#cm-yellow)" />
+          <rect x="-2.5" y="-37" width="5" height="74" fill="#2a1200" opacity="0.55" />
+          <rect x="-69" y="-28" width="58" height="15" rx="7.5" fill="#fff" opacity="0.5" />
+          <rect x="11" y="-28" width="56" height="15" rx="7.5" fill="#fff" opacity="0.6" />
+        </g>
+      </g>
+    </svg>
+  );
+}

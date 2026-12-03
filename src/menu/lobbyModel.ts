@@ -54,11 +54,18 @@ export interface LobbyRules {
   roundsToWin: number;
   /** every field gets the same bugs and capsules (MatchSetup.sameDraw) */
   sameDraw: boolean;
+  /** everybody starts at `level` (the players' own levels are kept for when this is off) */
+  sameLevel?: boolean;
+  /** the shared start level */
+  level?: number;
 }
 
 /** Rules as received or asked for: values of the right kind (sameDraw off unless it is true). */
 function cleanRules(r: Record<string, unknown>): LobbyRules {
-  return { roundsToWin: clampRounds(r.roundsToWin), sameDraw: r.sameDraw === true };
+  const out: LobbyRules = { roundsToWin: clampRounds(r.roundsToWin), sameDraw: r.sameDraw === true };
+  if (r.sameLevel !== undefined) out.sameLevel = r.sameLevel === true;
+  if (r.level !== undefined) out.level = clampLevel(r.level);
+  return out;
 }
 
 export interface LobbyMachine {
@@ -168,10 +175,12 @@ export function clampRounds(v: unknown): number {
 function cleanChange(c: unknown): LobbyChange | null {
   if (!c || typeof c !== 'object') return null;
   const r = (c as Record<string, unknown>).rules as Record<string, unknown> | undefined;
-  if (!r || typeof r !== 'object' || (r.roundsToWin === undefined && r.sameDraw === undefined)) return null;
+  if (!r || typeof r !== 'object' || (r.roundsToWin === undefined && r.sameDraw === undefined && r.sameLevel === undefined && r.level === undefined)) return null;
   const rules: Partial<LobbyRules> = {};
   if (r.roundsToWin !== undefined) rules.roundsToWin = clampRounds(r.roundsToWin);
   if (r.sameDraw !== undefined) rules.sameDraw = r.sameDraw === true;
+  if (r.sameLevel !== undefined) rules.sameLevel = r.sameLevel === true;
+  if (r.level !== undefined) rules.level = clampLevel(r.level);
   return { rules };
 }
 
@@ -276,7 +285,7 @@ export class LobbyModel {
     this.net = net;
     this.isAvailable = opts.isAvailable ?? (() => true);
     this.showOnLan = opts.lanVisible ?? lanVisible();
-    this.view = { players: [], waiting: [], machines: [], rules: { roundsToWin: clampRounds(opts.rules?.roundsToWin ?? 3), sameDraw: opts.rules?.sameDraw === true } };
+    this.view = { players: [], waiting: [], machines: [], rules: cleanRules({ roundsToWin: 3, ...opts.rules }) };
     this.setWanted(players);
     // back in the room after a lost connection: the host needs this machine's players again
     net.onRejoined = () => this.tellHost();
@@ -367,7 +376,9 @@ export class LobbyModel {
       const who = id === net.myId ? net.name : net.memberName(id);
       let placed = 0;
       own.forEach((p, k) => {
-        const entry: LobbyPlayer = { owner: id, ctl: p.ctl, label: p.label, level: p.level, name: own.length > 1 ? `${who} ${k + 1}` : who };
+        // (the same level for everyone: the players' own levels wait for when it is off)
+        const level = this.view.rules.sameLevel ? (this.view.rules.level ?? 1) : p.level;
+        const entry: LobbyPlayer = { owner: id, ctl: p.ctl, label: p.label, level, name: own.length > 1 ? `${who} ${k + 1}` : who };
         if (players.length < MAX_PLAYERS) {
           players.push(entry);
           placed++;

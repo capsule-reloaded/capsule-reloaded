@@ -59,9 +59,9 @@ test('the modern local game: the toggle, kept with the line-up, and the same bug
   await key(page, 'Enter', 400);
   await expect.poll(async () => (await look(page)).menus).toBe('local');
   // one player: no toggle; a second player joins with A
-  await expect(page.locator('.local-rules .toggle')).toHaveCount(0);
+  await expect(page.locator('.local-rules .toggle.same-draw')).toHaveCount(0);
   await key(page, 'KeyA', 400);
-  const toggle = page.locator('.local-rules .toggle');
+  const toggle = page.locator('.local-rules .toggle.same-draw');
   await expect(toggle).toHaveCount(1);
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await expect(toggle).toHaveAttribute('aria-label', 'Same bugs and capsules for everyone');
@@ -81,7 +81,7 @@ test('the modern local game: the toggle, kept with the line-up, and the same bug
   await expect.poll(async () => (await look(page)).menus, { timeout: 20_000 }).toBe('home');
   await page.locator('.tile.big').click();
   await expect.poll(async () => (await look(page)).menus).toBe('local');
-  await expect(page.locator('.local-rules .toggle')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.local-rules .toggle.same-draw')).toHaveAttribute('aria-checked', 'true');
   expect(errors).toEqual([]);
 });
 

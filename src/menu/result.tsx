@@ -99,7 +99,7 @@ export function Result(): JSX.Element {
   return (
     <div class="screen result">
       <div class="result-box">
-        <Panel colour="yellow" class="result-panel">
+        <Panel colour="yellow" framed class="result-panel">
           {entry && r ? (
             <NameEntry
               result={r}

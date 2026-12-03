@@ -9,21 +9,9 @@ import { Bug, Modal, PixelText } from './ui.tsx';
 import { Icon } from './icons.tsx';
 import { JOIN_HOLD_MS, type PadJoin } from './nav.ts';
 import { ACTIONS, availableSets, keyLabel, setsClash, type ControlSet } from '../input/sets.ts';
-import { connectedPads, padSetId, TV_REMOTE } from '../input/gamepads.ts';
-import { PAD_BACK, PAD_CCW, PAD_CW, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_UP } from '../input/bits.ts';
+import { connectedPads, padFamily, padSetId, TV_REMOTE } from '../input/gamepads.ts';
+import { PAD_CCW, PAD_CW, PAD_DOWN, PAD_LEFT, PAD_RIGHT } from '../input/bits.ts';
 import type { StringKey } from './strings.ts';
-
-/** One line saying how a set plays. */
-export function setDescription(ctx: MenuContext, s: ControlSet | null): string {
-  if (!s) return '';
-  if (s.kind === 'keys') {
-    const k = s.keys!.map(keyLabel);
-    return `${k[0]} ${k[2]} ${k[1]}  ·  ↺ ${k[3]}  ·  ↻ ${k[4]}`;
-  }
-  if (s.kind === 'touch') return '◀ ▼ ▶  ·  ↺  ·  ↻';
-  if (s.padName === TV_REMOTE) return '◀ ▼ ▶  ·  ↺ OK  ·  ↻ ▲';
-  return `✚ ◀ ▼ ▶  ·  ↺ A  ·  ↻ B  ·  ${ctx.t('pause')} ≡`;
-}
 
 export function setIcon(s: ControlSet | null): JSX.Element {
   if (!s) return <Icon name="users" />;
@@ -33,37 +21,35 @@ export function setIcon(s: ControlSet | null): JSX.Element {
   return <Icon name="pad" />;
 }
 
-/** The keys or buttons of a set, as small key caps: move, then the two turns. */
-export function SetKeys(props: { set: ControlSet }): JSX.Element {
-  const s = props.set;
-  let move: string[];
-  let ccw: string;
-  let cw: string;
+/** The five buttons of a set as its player knows them: left, drop, right, turn left, turn right. */
+export function setCaps(s: ControlSet): string[] {
   if (s.kind === 'keys') {
     const k = s.keys!.map((c) => keyLabel(c).replace(/^Num /, ''));
-    move = [k[0], k[2], k[1]];
-    ccw = k[3];
-    cw = k[4];
-  } else if (s.kind === 'touch') {
-    move = ['◀', '▼', '▶'];
-    ccw = '↺';
-    cw = '↻';
-  } else if (s.padName === TV_REMOTE) {
-    move = ['◀', '▼', '▶'];
-    ccw = 'OK';
-    cw = '▲';
-  } else {
-    move = ['✚'];
-    ccw = 'A';
-    cw = 'B';
+    return [k[0], k[2], k[1], k[3], k[4]];
   }
+  if (s.kind === 'touch') return ['◀', '▼', '▶', '↺', '↻'];
+  if (s.padName === TV_REMOTE) return ['◀', '▼', '▶', 'OK', '▲'];
+  const faces = padFamily(s.padName ?? '') === 'playstation' ? ['✕', '○'] : padFamily(s.padName ?? '') === 'nintendo' ? ['B', 'A'] : ['A', 'B'];
+  return ['◀', '▼', '▶', faces[0], faces[1]];
+}
+
+const CAP_BITS = [PAD_LEFT, PAD_DOWN, PAD_RIGHT, PAD_CCW, PAD_CW];
+
+/**
+ * The keys or buttons of a set as key caps, in the order they are used (move, then the two turns, marked ↺ ↻);
+ * `bits`: what is held now, lit.
+ */
+export function SetKeys(props: { set: ControlSet; bits?: number }): JSX.Element {
+  const caps = setCaps(props.set);
+  const bits = props.bits ?? 0;
   return (
     <div class="pc-keys" aria-hidden="true">
-      {move.map((m) => (
-        <kbd>{m}</kbd>
+      {caps.map((c, i) => (
+        <span class={`cap ${i >= 3 ? 'turn' : ''}`}>
+          <kbd class={bits & CAP_BITS[i] ? 'lit' : ''}>{c}</kbd>
+          {i >= 3 && <i>{i === 3 ? '↺' : '↻'}</i>}
+        </span>
       ))}
-      <span class="sep" />↺<kbd class="t">{ccw}</kbd>
-      <span class="sep" />↻<kbd class="t">{cw}</kbd>
     </div>
   );
 }
@@ -101,7 +87,6 @@ export function ButtonTest(props: { set: ControlSet | null }): JSX.Element {
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [props.set?.id, bits]);
-  const lit = (b: number) => (bits & b ? 'lit' : '');
   return (
     <div class="btest" aria-label={t('tryButtons')}>
       <div class="track">
@@ -114,14 +99,7 @@ export function ButtonTest(props: { set: ControlSet | null }): JSX.Element {
           style={{ left: `${pos.x * 20 + 10}%`, transform: `translate(-50%, -50%) rotate(${pos.turn * 90}deg)` }}
         />
       </div>
-      <div class="bkeys">
-        <span class={lit(PAD_LEFT)}>◀</span>
-        <span class={lit(PAD_DOWN)}>▼</span>
-        <span class={lit(PAD_RIGHT)}>▶</span>
-        <span class={`turn ${lit(PAD_CCW)}`}>↺</span>
-        <span class={`turn ${lit(PAD_CW)}`}>↻</span>
-        <span class={`dim ${lit(PAD_UP | PAD_BACK)}`}>▲</span>
-      </div>
+      {props.set && <SetKeys set={props.set} bits={bits} />}
     </div>
   );
 }
@@ -163,13 +141,12 @@ export function PlayerCard(props: {
           </button>
         )}
       </div>
-      {props.local !== false && <ButtonTest set={props.set} />}
-      {props.set && <SetKeys set={props.set} />}
+      {props.local !== false ? <ButtonTest set={props.set} /> : props.set && <SetKeys set={props.set} />}
       <div class="pc-body">
         {props.children}
         {props.onPick && (
-          <button class="btn small" onClick={props.onPick}>
-            {t('chooseControls')}
+          <button class="btn small ghost pc-pick" onClick={props.onPick}>
+            {setIcon(props.set)} {t('chooseControls')}
           </button>
         )}
       </div>
@@ -204,7 +181,7 @@ export function ControlPicker(props: { current: string | null; used: string[]; o
             <button class={`pick ${s.id === props.current ? 'on' : ''}`} disabled={!!clash} data-autofocus={s.id === props.current ? '' : undefined} onClick={() => props.onPick(s.id)}>
               {setIcon(s)}
               <b>{ctx.setName(s)}</b>
-              <span class="muted">{clash ? t('inUse') : setDescription(ctx, s)}</span>
+              {clash ? <span class="muted">{t('inUse')}</span> : <SetKeys set={s} />}
             </button>
           );
         })}

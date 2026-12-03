@@ -52,8 +52,9 @@ function roomLink(code: string): string {
   return `${location.origin}${location.pathname}?join=${code}`;
 }
 
-/** Six boxes for a room code; typing or pasting fills them, Enter joins. */
-function CodeInput(props: { onSubmit: (code: string) => void }): JSX.Element {
+/** Six boxes for a room code; typing or pasting fills them, Enter (or the Join button beside them) joins. */
+function CodeInput(props: { onSubmit: (code: string) => void; busy?: boolean }): JSX.Element {
+  const { t } = useMenu();
   const [chars, setChars] = useState<string[]>(['', '', '', '', '', '']);
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const set = (from: number, text: string) => {
@@ -69,45 +70,52 @@ function CodeInput(props: { onSubmit: (code: string) => void }): JSX.Element {
     refs.current[Math.min(k, 5)]?.focus();
     if (next.every(Boolean) && k > 5) props.onSubmit(next.join(''));
   };
+  const full = chars.every(Boolean);
   return (
-    <div class="codebox" aria-label="room code">
-      {chars.map((c, i) => (
-        <input
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          value={c}
-          maxLength={6}
-          autoCapitalize="characters"
-          autoComplete="off"
-          spellcheck={false}
-          aria-label={`${i + 1}`}
-          onInput={(e) => {
-            const v = (e.target as HTMLInputElement).value;
-            if (!v) {
-              const next = [...chars];
-              next[i] = '';
-              setChars(next);
-            } else set(i, v.slice(v.length > 1 && c ? 1 : 0));
-          }}
-          onPaste={(e) => {
-            e.preventDefault();
-            set(0, e.clipboardData?.getData('text') ?? '');
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Backspace' && !chars[i] && i > 0) {
+    <div class="code-row">
+      <div class="codebox" aria-label="room code">
+        {chars.map((c, i) => (
+          <input
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            value={c}
+            maxLength={6}
+            autoCapitalize="characters"
+            placeholder="·"
+            autoComplete="off"
+            spellcheck={false}
+            aria-label={`${i + 1}`}
+            onInput={(e) => {
+              const v = (e.target as HTMLInputElement).value;
+              if (!v) {
+                const next = [...chars];
+                next[i] = '';
+                setChars(next);
+              } else set(i, v.slice(v.length > 1 && c ? 1 : 0));
+            }}
+            onPaste={(e) => {
               e.preventDefault();
-              const next = [...chars];
-              next[i - 1] = '';
-              setChars(next);
-              refs.current[i - 1]?.focus();
-            } else if (e.key === 'Enter' && chars.every(Boolean)) {
-              e.preventDefault();
-              props.onSubmit(chars.join(''));
-            }
-          }}
-        />
-      ))}
+              set(0, e.clipboardData?.getData('text') ?? '');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Backspace' && !chars[i] && i > 0) {
+                e.preventDefault();
+                const next = [...chars];
+                next[i - 1] = '';
+                setChars(next);
+                refs.current[i - 1]?.focus();
+              } else if (e.key === 'Enter' && chars.every(Boolean)) {
+                e.preventDefault();
+                props.onSubmit(chars.join(''));
+              }
+            }}
+          />
+        ))}
+      </div>
+      <button class={`btn ${full ? 'primary' : ''}`} disabled={!full || props.busy} onClick={() => props.onSubmit(chars.join(''))}>
+        {props.busy ? t('joining') : t('join')}
+      </button>
     </div>
   );
 }
@@ -117,7 +125,7 @@ function myStartPlayers(ctx: MenuContext): LocalPlayer[] {
   const l = loadLineup();
   let ids = playingNow(ctx, l.players);
   if (!ids.length) ids = [firstPlayer(ctx)];
-  return ids.map((id) => ({ ctl: id, label: ctx.setName(ctx.prefs.find(id)), level: l.levels[id] ?? 1 }));
+  return ids.map((id) => ({ ctl: id, label: ctx.setName(ctx.prefs.find(id)), level: l.levels[id] ?? l.level }));
 }
 
 export function Online(): JSX.Element {
@@ -129,7 +137,9 @@ export function Online(): JSX.Element {
 function Finder(): JSX.Element {
   const ctx = useMenu();
   const { t, online: st, toast, sound } = ctx;
-  const [name, setName] = useState(() => savedName(t('player', { n: 1 })));
+  // the machine's name; numbered by the lobby when it brings several players ("Player 1", "Player 2")
+  const anon = t('player', { n: '' }).trim();
+  const [name, setName] = useState(() => savedName(anon));
   const [status, setStatus] = useState<'connecting' | 'ready' | 'offline'>(st.net ? 'ready' : 'connecting');
   const [games, setGames] = useState<LanGame[]>([]);
   const [busy, setBusy] = useState('');
@@ -139,7 +149,7 @@ function Finder(): JSX.Element {
     st.lobby?.dispose();
     const lobby = new LobbyModel(net, myStartPlayers(ctx), {
       // the host's choice of the last game here (online or local)
-      rules: { sameDraw: loadLineup().sameDraw },
+      rules: { sameDraw: loadLineup().sameDraw, sameLevel: loadLineup().sameLevel, level: loadLineup().level },
       isAvailable: (id) => {
         const s = ctx.prefs.find(id);
         return !!s && setHere(s, ctx.keyboards, ctx.touchScreen);
@@ -157,7 +167,7 @@ function Finder(): JSX.Element {
     setBusy(`join ${c}`);
     const n = st.net ?? (await opening.current);
     if (!n) return setBusy('');
-    n.setName(name.trim() || t('player', { n: 1 }));
+    n.setName(name.trim() || anon);
     const r = await n.join(c);
     // (Back meanwhile: the session is closed, nothing to enter)
     if (st.net !== n) return;
@@ -216,7 +226,7 @@ function Finder(): JSX.Element {
     try {
       const n = st.net ?? (await opening.current);
       if (!n) return;
-      n.setName(name.trim() || t('player', { n: 1 }));
+      n.setName(name.trim() || anon);
       await n.create();
       if (st.net !== n) return;
       sound('ok');
@@ -287,15 +297,14 @@ function Finder(): JSX.Element {
               }}
             />
           </Panel>
-          <Panel title={t('createRoom')} colour="yellow">
+          <Panel colour="yellow" class="create-panel">
             <button class="btn primary big" data-autofocus="" disabled={status === 'offline' || !!busy} onClick={() => void create()}>
               {busy === 'create' ? t('creating') : t('createRoom')}
             </button>
             <p class="small muted">{t('createHelp')}</p>
           </Panel>
           <Panel title={t('joinCode')}>
-            <CodeInput onSubmit={(c) => void join(c)} />
-            <div class="status">{busy.startsWith('join') ? t('joining') : ''}</div>
+            <CodeInput onSubmit={(c) => void join(c)} busy={busy.startsWith('join')} />
           </Panel>
         </div>
       </div>
@@ -316,6 +325,8 @@ function ChatBox(props: { model: LobbyModel }): JSX.Element {
     if (l.kind === 'ask') {
       const r = l.change?.rules;
       if (r?.sameDraw !== undefined) return `${l.name} · ${t('sameDraw')} ${r.sameDraw ? '✓' : '✗'}?`;
+      if (r?.sameLevel !== undefined) return `${l.name} · ${t('sameLevel')} ${r.sameLevel ? '✓' : '✗'}?`;
+      if (r?.level !== undefined) return `${l.name} · ${game(33)} ${r.level}?`;
       return `${l.name} · ${game(36)} ${r?.roundsToWin ?? ''}?`;
     }
     return `${l.name}: ${l.text}`;
@@ -416,6 +427,13 @@ function Lobby(props: { model: LobbyModel }): JSX.Element {
     }
   };
   const hostName = net.memberName(net.hostId);
+  const shared = view.rules.level ?? 1;
+  /** Host: new rules, remembered with the local line-up for the next game here or online. */
+  const setRules = (r: Partial<typeof view.rules>) => {
+    model.setRules({ ...view.rules, ...r });
+    const l = loadLineup();
+    saveLineup({ ...l, sameLevel: model.view.rules.sameLevel !== false, level: model.view.rules.level ?? l.level, sameDraw: model.view.rules.sameDraw });
+  };
   return (
     <div class="screen online lobby">
       <TopBar
@@ -432,7 +450,7 @@ function Lobby(props: { model: LobbyModel }): JSX.Element {
         }
       />
       <div class="lobby-top">
-        <div class="room panel frame-yellow">
+        <div class="room panel framed frame-yellow">
           <span class="muted">{t('room')}</span>
           <span class="code-big">{net.code}</span>
           <button class="btn small" onClick={() => void copy()}>
@@ -486,14 +504,28 @@ function Lobby(props: { model: LobbyModel }): JSX.Element {
               onPick={own ? () => setPicker(p.ctl) : undefined}
               onRemove={own && mine.length > 1 ? () => setMine(mine.filter((x) => x.ctl !== p.ctl)) : undefined}
             >
-              {own || model.isHost ? (
-                <Stepper
-                  label={game(39)}
-                  value={p.level}
-                  pixel
-                  options={Array.from({ length: LEVEL_MAX }, (_, k) => ({ value: k + 1, label: String(k + 1) }))}
-                  onChange={(v) => (own ? model.setMyLevel(p.ctl, v) : model.setLevel(i, v))}
-                />
+              {view.rules.sameLevel ? (
+                <div class="setting level-fixed">
+                  <label>{game(39)}</label>
+                  <PixelText text={String(p.level)} tone="gold" size={1.25} />
+                </div>
+              ) : own || model.isHost ? (
+                <div class="own-level">
+                  <Stepper
+                    label={game(39)}
+                    value={p.level}
+                    pixel
+                    options={Array.from({ length: LEVEL_MAX }, (_, k) => ({ value: k + 1, label: String(k + 1) }))}
+                    onChange={(v) => (own ? model.setMyLevel(p.ctl, v) : model.setLevel(i, v))}
+                  />
+                  {p.level === shared ? (
+                    <span class="level-note">{t('levelShared')}</span>
+                  ) : (
+                    <button class="btn small ghost level-reset" onClick={() => (own ? model.setMyLevel(p.ctl, shared) : model.setLevel(i, shared))}>
+                      ↺ {t('levelReset')}
+                    </button>
+                  )}
+                </div>
               ) : (
                 <div class="setting">
                   <label>{game(39)}</label>
@@ -506,27 +538,52 @@ function Lobby(props: { model: LobbyModel }): JSX.Element {
       </div>
       {!mine.length && <div class="note">{t('watching')}</div>}
       <div class="body cols-2 lobby-bottom">
-        <Panel title={view.players.length === 1 ? game(29) : `${view.players.length} ${game(30).replace(/^\d+\s*/, '')}`}>
-          <Stepper
-            label={game(36)}
-            help={model.isHost ? t('roundsHelp') : t('hostDecides', { name: hostName })}
-            value={view.rules.roundsToWin}
-            pixel
-            options={Array.from({ length: ROUNDS_MAX }, (_, k) => ({ value: k + 1, label: String(k + 1) }))}
-            onChange={(v) => (model.isHost ? model.setRules({ ...view.rules, roundsToWin: v }) : model.ask({ rules: { roundsToWin: v } }))}
-          />
-          <Toggle
-            label={t('sameDraw')}
-            help={model.isHost ? t('sameDrawHelp') : t('hostDecides', { name: hostName })}
-            value={view.rules.sameDraw}
-            onChange={(on) => {
-              if (!model.isHost) return model.ask({ rules: { sameDraw: on } });
-              model.setRules({ ...view.rules, sameDraw: on });
-              // remembered with the local line-up, for the next game here or online
-              saveLineup({ ...loadLineup(), sameDraw: on });
-            }}
-          />
-          {!model.isHost && <div class="small muted">{t('waitingHost', { name: hostName })}</div>}
+        <Panel title={view.players.length === 1 ? game(29) : `${view.players.length} ${game(30).replace(/^\d+\s*/, '')}`} class="rules-panel">
+          <div class="rules-col two">
+            <div class="rules-sub">
+              <Stepper
+                label={game(36)}
+                help={model.isHost ? t('roundsHelp') : t('hostDecides', { name: hostName })}
+                value={view.rules.roundsToWin}
+                pixel
+                options={Array.from({ length: ROUNDS_MAX }, (_, k) => ({ value: k + 1, label: String(k + 1) }))}
+                onChange={(v) => (model.isHost ? setRules({ roundsToWin: v }) : model.ask({ rules: { roundsToWin: v } }))}
+              />
+              <Stepper
+                label={game(33)}
+                value={shared}
+                pixel
+                options={Array.from({ length: LEVEL_MAX }, (_, k) => ({ value: k + 1, label: String(k + 1) }))}
+                onChange={(v) => (model.isHost ? setRules({ level: v }) : model.ask({ rules: { level: v } }))}
+              />
+            </div>
+            <div class="rules-sub">
+              <Toggle
+                class="same-level"
+                label={t('sameLevel')}
+                help={model.isHost ? `${t('sameLevelHelp')} ${t('handicap')}` : undefined}
+                value={view.rules.sameLevel !== false}
+                onChange={(on) => {
+                  if (!model.isHost) return model.ask({ rules: { sameLevel: on } });
+                  // (turned off: every player starts from the shared level, then changes their own)
+                  if (!on) view.players.forEach((_, i) => model.setLevel(i, shared));
+                  setRules({ sameLevel: on });
+                }}
+              />
+              <Toggle
+                class="same-draw"
+                label={t('sameDraw')}
+                help={model.isHost ? t('sameDrawHelp') : undefined}
+                value={view.rules.sameDraw}
+                onChange={(on) => {
+                  if (!model.isHost) return model.ask({ rules: { sameDraw: on } });
+                  setRules({ sameDraw: on });
+                }}
+              />
+              {!model.isHost && <div class="small muted">{t('hostDecides', { name: hostName })}</div>}
+              {!model.isHost && <div class="small muted">{t('waitingHost', { name: hostName })}</div>}
+            </div>
+          </div>
         </Panel>
         <ChatBox model={model} />
       </div>

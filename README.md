@@ -55,9 +55,11 @@ menus, or `?2008` to play it the 2008 way (the original's fall, controls and sco
   over a live background drawn from the game's pictures: capsules fall and turn, now and then pop, and the bugs
   watch from the bottom of the screen. A bug points at what you choose, as in the original menus. Everything
   works with a TV remote, a gamepad, a keyboard, a mouse or a touch screen, in the game's seven languages. The
-  original menus are one choice away (Options, or `?classic`), and the 2008 mode too.
+  original menus are one choice away (on the home screen, in Options, or `?classic`), and the 2008 mode too; on
+  those pages a corner button leads back to the new menus.
 - **Up to four players on one screen.** Players join by pressing a key of a free keyboard set or holding a
-  gamepad button; each has a card with their device, a live test of their buttons and their start level. Three
+  gamepad button; each has a card with their device and a live test of their buttons. One start level for everyone by default,
+  or each their own (a handicap) once "Same level for everyone" is off. Three
   and four players play side by side on a wide picture, with the two-player rules: rounds, draws, and teasing
   capsules sent to each opponent in turn. The line-up is kept: Play again starts the same game in one press,
   and a player whose gamepad is unplugged waits for it.
@@ -203,7 +205,8 @@ player joins by pressing a key of a free keyboard set (<kbd>,</kbd> or <kbd>.</k
 <kbd>A</kbd> or <kbd>Q</kbd> for the left set) or by holding a button of their gamepad (OK on the TV remote)
 for a moment. Each player's card shows their buttons light up as they press them, with a capsule that moves
 and turns as theirs will. One player chooses NORMAL or TIME CHALLENGE and a start level; two to four players
-choose the rounds to win, and each a start level (a higher one is a handicap). The fields are in the order the
+choose the rounds to win and one start level for everyone; with SAME LEVEL FOR EVERYONE off, each player can set
+their own on their card (a higher one is a handicap). The fields are in the order the
 players joined, left to right. Three and four players play side by side on a wide picture.
 
 | In the menus | Move | Choose | Back | Start a game |
@@ -256,7 +259,8 @@ several players on one device and the rest elsewhere.
 2. The others choose **Online** and type the code, open the link, or scan the QR code. Games on the same home
    network are listed by themselves: pick one to join it.
 3. Each device adds its players by pressing a button on their keyboard keys or gamepad, as in a local game,
-   and each player chooses a start level. The host chooses the rounds to win. When every device says it is
+   as in a local game. The host chooses the rounds to win and the start level, the same for everyone or each
+   player's own. When every device says it is
    ready, the host starts the game. A device without players can stay in the room and watch.
 
 The devices meet through free public message relays, then play over direct connections between them (WebRTC);

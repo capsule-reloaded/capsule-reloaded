@@ -90,7 +90,7 @@ export function Options(): JSX.Element {
           </Panel>
         </div>
         <div class="col">
-          <Panel title={t('classicTitle')} colour="yellow">
+          <Panel title={t('classicTitle')}>
             <p class="muted">{t('classicText')}</p>
             <div class="row wrap">
               <a class="btn" href={pageWith('classic')}>

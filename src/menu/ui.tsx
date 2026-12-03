@@ -133,22 +133,25 @@ export function Stepper<T>(props: {
   );
 }
 
-export function Toggle(props: { label: string; value: boolean; onChange: (v: boolean) => void; help?: string }): JSX.Element {
+export function Toggle(props: { label: string; value: boolean; onChange: (v: boolean) => void; help?: string; class?: string }): JSX.Element {
   return (
     <div class="setting">
       <label>
         {props.label}
         {props.help && <small>{props.help}</small>}
       </label>
-      <button class={`toggle ${props.value ? 'on' : ''}`} role="switch" aria-checked={props.value} aria-label={props.label} onClick={() => props.onChange(!props.value)} />
+      <button class={`toggle ${props.class ?? ''} ${props.value ? 'on' : ''}`} role="switch" aria-checked={props.value} aria-label={props.label} onClick={() => props.onChange(!props.value)} />
     </div>
   );
 }
 
-/** A panel in the frame of the original's panels (`colour`: blue, yellow or red, as the game's). */
-export function Panel(props: { colour?: 'blue' | 'yellow' | 'red'; title?: string; class?: string; children: ComponentChildren; scroll?: boolean }): JSX.Element {
+/**
+ * A panel of the menus: a card of their own, or (`framed`) in the frame of the original's panels, kept for the
+ * moments the game's own look adds to (results, dialogs). `colour`: blue, yellow or red, as the game's.
+ */
+export function Panel(props: { colour?: 'blue' | 'yellow' | 'red'; title?: string; class?: string; children: ComponentChildren; scroll?: boolean; framed?: boolean }): JSX.Element {
   return (
-    <section class={`panel frame-${props.colour ?? 'blue'} ${props.scroll ? 'scroll' : ''} ${props.class ?? ''}`}>
+    <section class={`panel frame-${props.colour ?? 'blue'} ${props.framed ? 'framed' : ''} ${props.scroll ? 'scroll' : ''} ${props.class ?? ''}`}>
       {props.title && (
         <h2>
           <Title text={props.title} size={1.15} />
@@ -214,7 +217,7 @@ export function Modal(props: { title: string; children: ComponentChildren; onClo
         if (e.target === e.currentTarget) props.onClose?.();
       }}
     >
-      <div class={`panel frame-yellow modal ${props.wide ? 'wide' : ''}`} ref={ref} role="dialog" aria-label={props.title}>
+      <div class={`panel framed frame-yellow modal ${props.wide ? 'wide' : ''}`} ref={ref} role="dialog" aria-label={props.title}>
         <h2>
           <Title text={props.title} size={1.15} />
           {props.onClose && (

@@ -5,29 +5,33 @@ import type { JSX } from 'preact';
 import { useMenu, PLAYER_BUGS } from './ctx.ts';
 import { Bug, Hints, Modal, Title } from './ui.tsx';
 import { Icon } from './icons.tsx';
-import { Logo } from './logo.tsx';
+import { CapsuleMark, Logo } from './logo.tsx';
 import { quickStart } from './local.tsx';
 import { isTvApp } from '../input/sets.ts';
 import { pageWith, REPO_URL } from './options.tsx';
 
 export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) => void }): JSX.Element {
   const ctx = useMenu();
-  const { t, go, art } = ctx;
+  const { t, go } = ctx;
   const quick = quickStart(ctx);
   return (
     <div class="screen home">
       <div class="home-title">
         <Logo />
       </div>
-      <nav class="home-menu panel frame-blue" aria-label="main menu">
+      <nav class="home-menu" aria-label="main menu">
         <div class="home-main">
-          <button class="tile big" data-autofocus="" onClick={() => go('local')}>
+          {/* the main action, as the game's own: a big yellow capsule of a button */}
+          <button class="tile big play" data-autofocus="" onClick={() => go('local')}>
             <span class="tile-art">
-              <img class="cap-spin" src={art.capsule(3)} alt="" draggable={false} />
+              <CapsuleMark class="cap-mark" angle={-28} />
             </span>
             <span class="tile-text">
-              <Title text={t('play')} size={2.5} />
+              <span class="play-word">{t('play')}</span>
               <small>{t('playSub')}</small>
+            </span>
+            <span class="go" aria-hidden="true">
+              ▶
             </span>
           </button>
           {quick && (
@@ -44,24 +48,24 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
                 ))}
               </span>
               <span class="tile-text">
-                <Title text={t('playAgain')} tone="white" size={1.8} />
+                <Title text={t('playAgain')} tone="white" size={1.6} />
                 <small>{quick.label}</small>
               </span>
             </button>
           )}
           <button class="tile" onClick={() => go('online')}>
-            <span class="tile-art">
+            <span class="tile-art badge-ico">
               <Icon name="globe" />
             </span>
             <span class="tile-text">
-              <Title text={t('online')} tone="white" size={1.8} />
+              <Title text={t('online')} tone="white" size={1.6} />
               <small>{t('onlineSub')}</small>
             </span>
           </button>
         </div>
         <div class="home-small">
           <button class="chip" onClick={() => go('howto')}>
-            <Bug colour={2} size={1.5} />
+            <Icon name="help" />
             <span>{t('howto')}</span>
           </button>
           <button class="chip" onClick={() => go('controls')}>
@@ -76,12 +80,6 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
             <Icon name="gear" />
             <span>{t('options')}</span>
           </button>
-          {isTvApp() && (
-            <button class="chip ghost" onClick={() => props.onLeaveAnswer(true)}>
-              <Icon name="exit" />
-              <span>{t('leave')}</span>
-            </button>
-          )}
         </div>
         {/* the other ways to play, one press away as in Boom Buds: the original menus (today's fixes) and the 2008 mode */}
         <div class="home-foot">
@@ -93,6 +91,13 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
             <Icon name="retro" />
             <span>{t('mode2008')}</span>
           </a>
+          {/* the TV app: leave it (here, not alone on a row of its own under the four buttons) */}
+          {isTvApp() && (
+            <button class="foot-link" onClick={() => props.onLeaveAnswer(true)}>
+              <Icon name="exit" />
+              <span>{t('leave')}</span>
+            </button>
+          )}
           {/* (the TV app has no browser to open it in) */}
           {!isTvApp() && (
             <a class="foot-link" href={REPO_URL} target="_blank" rel="noopener" aria-label="Capsule Reloaded on GitHub">

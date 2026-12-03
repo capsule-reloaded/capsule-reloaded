@@ -218,6 +218,42 @@ test('two players join with their keys and play side by side', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test('start levels: the same for everyone, or each their own; a line-up saved before the shared level keeps its levels', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await home(page);
+  // a line-up of the earlier format: a level per player only, two different ones
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'capsule.modern.lineup',
+      JSON.stringify({ players: ['kb-arrows', 'kb-esdf'], levels: { 'kb-arrows': 2, 'kb-esdf': 5 }, mode: 0, rounds: 2, sameDraw: false, played: true }),
+    ),
+  );
+  await home(page);
+  await key(page, 'Enter');
+  await onScreen(page, 'local');
+  const sameLevel = page.locator('.local-rules .toggle.same-level');
+  const cardLevels = page.locator('.pcard:not(.empty) .stepper');
+  // different levels: each their own, the second player's set by hand (with the way back to the shared level)
+  await expect(sameLevel).toHaveAttribute('aria-checked', 'false');
+  await expect(cardLevels).toHaveCount(2);
+  await expect(cardLevels.nth(0)).toHaveAttribute('aria-label', /: 2$/);
+  await expect(cardLevels.nth(1)).toHaveAttribute('aria-label', /: 5$/);
+  await expect(page.locator('.pcard .level-reset')).toHaveCount(1);
+  await page.locator('.pcard .level-reset').click();
+  await expect(cardLevels.nth(1)).toHaveAttribute('aria-label', /: 2$/);
+  // the same level for everyone: one setting, no level on the cards
+  await sameLevel.click();
+  await expect(sameLevel).toHaveAttribute('aria-checked', 'true');
+  await expect(cardLevels).toHaveCount(0);
+  await page.locator('.local-rules .stepper').nth(1).locator('.arrow').nth(1).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('capsule.modern.lineup') ?? '{}'))).toMatchObject({ level: 3, sameLevel: true });
+  await page.locator('.topbar .btn.primary').click();
+  await expect.poll(async () => (await info(page)).state, { timeout: 10_000 }).toBe(2);
+  expect(await page.evaluate(() => (window as unknown as { __capsule: { game: { match: { levels: number[] } } } }).__capsule.game.match.levels)).toEqual([3, 3]);
+  expect(errors).toEqual([]);
+});
+
 test('pictures of every screen', async ({ page }) => {
   test.skip(!process.env.SHOTS, 'SHOTS=1 writes them');
   const dir = 'tmp/phase2/shots-menus';

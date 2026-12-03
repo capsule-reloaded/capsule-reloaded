@@ -48,6 +48,10 @@ export const EN = {
   roundsHelp: 'Three bugs or more with one capsule send capsules to the next player.',
   sameDraw: 'Same bugs and capsules for everyone',
   sameDrawHelp: 'Every field gets the same bugs, and the same capsules in the same order: skill decides, not luck.',
+  sameLevel: 'Same level for everyone',
+  sameLevelHelp: 'Off: each player picks their own on their card.',
+  levelShared: 'Same as everyone',
+  levelReset: 'Back to the shared level',
   fields: 'Fields, left to right',
   // devices
   kbArrows: 'Arrow keys',
@@ -116,7 +120,7 @@ export const EN = {
   draw: 'Nobody wins',
   gameOver: 'Game over',
   rematch: 'Play again',
-  changePlayers: 'Players',
+  changePlayers: 'Change players',
   mainMenu: 'Main menu',
   roundsWon: 'rounds won',
   // online

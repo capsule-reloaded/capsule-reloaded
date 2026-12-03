@@ -7,7 +7,11 @@ import { MAX_PLAYERS } from './bits.ts';
 export interface Lineup {
   /** control set ids, left to right (also those whose device is not here now) */
   players: string[];
-  /** start level of each player, by control set id */
+  /** the start level of everybody (one player: theirs; two or more: of those who have no level of their own) */
+  level: number;
+  /** two or more players: everybody starts at `level` (else a player may have a level of their own, `levels`) */
+  sameLevel: boolean;
+  /** start levels players chose for themselves, by control set id (used when `sameLevel` is off) */
   levels: Record<string, number>;
   /** one player: 0 NORMAL, 1 TIME CHALLENGE */
   mode: number;
@@ -27,7 +31,7 @@ export const ROUNDS_MAX = 5;
 const clamp = (v: unknown, lo: number, hi: number, d: number) => (Number.isInteger(v) ? Math.max(lo, Math.min(hi, v as number)) : d);
 
 export function loadLineup(): Lineup {
-  const out: Lineup = { players: [], levels: {}, mode: 0, rounds: 3, sameDraw: false };
+  const out: Lineup = { players: [], level: 1, sameLevel: true, levels: {}, mode: 0, rounds: 3, sameDraw: false };
   try {
     const v = JSON.parse(localStorage.getItem(STORE) ?? 'null') as Partial<Lineup> | null;
     if (v && typeof v === 'object') {
@@ -37,11 +41,32 @@ export function loadLineup(): Lineup {
       out.rounds = clamp(v.rounds, 1, ROUNDS_MAX, 3);
       out.played = v.played === true;
       out.sameDraw = v.sameDraw === true;
+      if (v.level !== undefined) {
+        out.level = clamp(v.level, 1, LEVEL_MAX, 1);
+        out.sameLevel = v.sameLevel !== false;
+      } else migrateLevels(out);
     }
   } catch {
     /* nothing kept */
   }
   return out;
+}
+
+/**
+ * A line-up kept before the shared level existed had a level per player only: the same level for everyone if they
+ * all had the same one (the first player's otherwise, the others keeping theirs).
+ */
+function migrateLevels(l: Lineup): void {
+  const own = l.players.map((id) => l.levels[id]).filter((v): v is number => v !== undefined);
+  l.level = own[0] ?? 1;
+  l.sameLevel = own.every((v) => v === l.level);
+  for (const [id, v] of Object.entries(l.levels)) if (l.sameLevel || v === l.level) delete l.levels[id];
+}
+
+/** The start level of player `id` in a game of `players` players. */
+export function levelOf(l: Lineup, id: string, players: number): number {
+  if (players <= 1 || l.sameLevel) return l.level;
+  return l.levels[id] ?? l.level;
 }
 
 export function saveLineup(l: Lineup): void {

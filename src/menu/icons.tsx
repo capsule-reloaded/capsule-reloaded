@@ -2,7 +2,7 @@
 
 import type { JSX } from 'preact';
 
-export type IconName = 'globe' | 'pad' | 'cup' | 'gear' | 'exit' | 'keyboard' | 'remote' | 'touch' | 'link' | 'home' | 'retro' | 'users';
+export type IconName = 'globe' | 'pad' | 'cup' | 'gear' | 'exit' | 'keyboard' | 'remote' | 'touch' | 'link' | 'home' | 'retro' | 'users' | 'help';
 
 export function Icon(props: { name: IconName; class?: string }): JSX.Element {
   const p = { fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const;
@@ -94,6 +94,15 @@ export function Icon(props: { name: IconName; class?: string }): JSX.Element {
           <rect x="3" y="4" width="18" height="12" rx="1.5" />
           <path d="M9 20h6M12 16v4" />
           <path d="M7 8h5v3H7z" fill="currentColor" stroke="none" />
+        </g>
+      );
+      break;
+    case 'help':
+      body = (
+        <g {...p}>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M9.6 9.4a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.6" />
+          <circle cx="12" cy="17" r="0.7" fill="currentColor" />
         </g>
       );
       break;

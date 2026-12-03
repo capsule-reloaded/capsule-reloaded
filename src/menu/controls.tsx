@@ -64,7 +64,7 @@ export function Controls(): JSX.Element {
   const keyboard = (
     <Panel title={t('keyboardSets')} class="keys-panel">
       <div class="hint-line">
-        {t('keysLight')} · {t('shareKeyboard')}
+        {t('keysLight')} {t('shareKeyboard')}
       </div>
       <div class="sets">
         {prefs.keySets().map((s) => (
