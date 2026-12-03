@@ -416,7 +416,33 @@ p { margin: 0.2em 0 0.6em; font-weight: 500; }
 .tile:focus .cap-spin, .tile:hover .cap-spin { transform: rotate(-90deg); }
 .home-small { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6em; }
 .home-small .chip { white-space: nowrap; }
-.home-foot { position: absolute; top: 0.9em; right: 1.2em; display: flex; justify-content: flex-end; gap: 0.3em; padding: 0.15em 0.4em; border-radius: 999px; background: rgba(3, 8, 23, 0.6); z-index: 2; }
+.home-foot { position: absolute; top: 0.9em; right: 1.2em; display: flex; align-items: center; justify-content: flex-end; gap: 0.6em; z-index: 2; text-shadow: 0 0.06em 0.2em rgba(0, 0, 0, 0.7); }
+/* the way into the 2008 mode: a little retro computer with an edge in the capsules' colours that keeps turning,
+   as Boom Buds' 1997 mode */
+.home-foot .mode2008 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.35em 0.95em;
+  border-radius: 0.65em;
+  border: 0.13em solid transparent;
+  background: linear-gradient(#081338, #081338) padding-box, linear-gradient(90deg, #ff4a4a, #ffd23a, #3a8dff, #ff4a4a, #ffd23a) border-box;
+  background-size: 100% 100%, 300% 100%;
+  color: #fff;
+  font: 400 1.05em/1 'Lilita One', system-ui, sans-serif;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  text-shadow: 0 0 0.5em rgba(255, 210, 58, 0.55);
+  box-shadow: 0 0.3em 0.9em rgba(0, 0, 0, 0.45);
+  animation: edge-turn 6s linear infinite;
+  transition: transform 0.12s ease, box-shadow 0.16s ease;
+}
+.home-foot .mode2008 .ico { width: 1.15em; height: 1.15em; color: var(--gold); }
+.home-foot .mode2008:hover, .home-foot .mode2008:focus { transform: translateY(-0.08em) scale(1.04); box-shadow: 0 0 1.1em rgba(255, 74, 74, 0.5), 0 0 2em rgba(58, 141, 255, 0.35); outline: none; }
+.kbd .home-foot .mode2008:focus { box-shadow: 0 0 0 0.14em #fff, 0 0 1.4em rgba(255, 210, 58, 0.7); }
+@keyframes edge-turn { from { background-position: 0 0, 0% 0; } to { background-position: 0 0, 150% 0; } }
+@media (prefers-reduced-motion: reduce) { .home-foot .mode2008 { animation: none; } }
+.home-foot .gh { font-size: 0.95em; }
 .foot-link {
   display: inline-flex;
   align-items: center;
