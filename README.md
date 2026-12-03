@@ -258,10 +258,9 @@ several players on one device and the rest elsewhere.
    digits, a link and a QR code.
 2. The others choose **Online** and type the code, open the link, or scan the QR code. Games on the same home
    network are listed by themselves: pick one to join it.
-3. Each device adds its players by pressing a button on their keyboard keys or gamepad, as in a local game,
-   as in a local game. The host chooses the rounds to win and the start level, the same for everyone or each
-   player's own. When every device says it is
-   ready, the host starts the game. A device without players can stay in the room and watch.
+3. Each device adds its players by pressing a button on their keyboard keys or gamepad, as in a local game.
+   The host chooses the rounds to win and the start level, the same for everyone or each player's own. When
+   every device says it is ready, the host starts the game. A device without players can stay in the room and watch.
 
 The devices meet through free public message relays, then play over direct connections between them (WebRTC);
 nothing of the game goes through a server. Each device runs the whole game from everybody's buttons: your own
