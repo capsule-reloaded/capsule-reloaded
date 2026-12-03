@@ -13,6 +13,14 @@ import { AppState, STATE_MENU } from '../state.ts';
 import { CapsuleMenu, MENU_OPEN, menuHeightForItems, menuHeightForLines, menuWidthForChars, MOUSE_LEFT_DOWN, MOUSE_MOVE, type MouseTaker } from './capsuleMenu.ts';
 import { keyName, keyNameCorrected } from './keyNames.ts';
 import { StringWriter } from './stringWriter.ts';
+import { reloadedText } from '../play/reloadedTexts.ts';
+
+/**
+ * `repoAddress`: the game's repository, as the ABOUT screen shows it: in capitals, as the original writes its web
+ * site (GitHub takes the address in any case). The font has lower case letters too, but its g has no tail and reads
+ * as a 9 ("9ithub"). 446 pixels wide, on a panel of 504 inside its border.
+ */
+export const REPO_ADDRESS = 'GITHUB.COM/CAPSULE-RELOADED/CAPSULE-RELOADED';
 
 /** Screen numbers (`CMenuSystem+0x11C`). */
 export const SCREEN_MAIN = 1;
@@ -423,6 +431,12 @@ export class MenuSystem extends AppState implements MouseTaker {
       case SCREEN_VOLUME:
         // Up or Down: the other slider becomes the active one (where there is another one)
         if (vk === VK.UP || vk === VK.DOWN) {
+          if (menu.sliders.length === 3) {
+            // `sameDrawOption`: three rows on the two-player screen, Down to the next one and Up to the one before
+            const n = menu.getActiveSliderIndex();
+            menu.setActiveSlider((n + (vk === VK.DOWN ? 1 : 2)) % 3);
+            return;
+          }
           if (menu.getActiveSliderIndex() === 0) menu.setActiveSlider(1);
           else menu.setActiveSlider(0);
           return;
@@ -582,6 +596,8 @@ export class MenuSystem extends AppState implements MouseTaker {
       case SCREEN_PLAYER_LEVELS:
         st.p1Level = menu.getSliderValue(0);
         st.p2Level = menu.getSliderValue(1);
+        // `sameDrawOption`: the switch under them (a byte the original never reads)
+        if (app.fixes.sameDrawOption) st.sameDraw = menu.getSliderValue(2) === 1;
         if (app.fixes.levelLatched) this.starting = true;
         return 0;
       case SCREEN_ROUNDS:
@@ -742,6 +758,28 @@ export class MenuSystem extends AppState implements MouseTaker {
         break;
 
       case SCREEN_PLAYER_LEVELS:
+        if (app.fixes.sameDrawOption) {
+          // `sameDrawOption`: a third row under the two start levels, SAME BUGS AND CAPSULES, a switch drawn and
+          // moved as their sliders are (OFF at the left end, ON at the right); Up and Down go through the three
+          // rows. The panel is 7 lines taller, for the row and the hints under it.
+          menu.init(app, cx, cy, w20(), menuHeightForLines(font, 19));
+          menu.drawTextAt(L(0x22), CENTER, 50);
+          menu.drawTextAt(L(0x23), CENTER, 130);
+          menu.drawTextAt(reloadedText('SAME_DRAW', lang.current), CENTER, 210);
+          menu.addSlider(1, 20, CENTER, 80, 50);
+          menu.addSlider(1, 20, CENTER, 160, 130);
+          menu.addSlider(0, 1, CENTER, 240, 210);
+          menu.sliders[2].toggle = [reloadedText('OFF', lang.current), reloadedText('ON', lang.current)];
+          menu.setActiveSlider(0);
+          menu.drawLineBottom(L(HINT_ADJUST), CENTER, 1, 0);
+          menu.drawLineBottom(L(HINT_SELECT), CENTER, 2, 0);
+          menu.drawLineBottom(L(HINT_BACK), CENTER, 0, 0);
+          menu.setSliderValue(0, st.p1Level);
+          menu.setSliderValue(1, st.p2Level);
+          menu.setSliderValue(2, st.sameDraw ? 1 : 0);
+          this.prev = SCREEN_ROUNDS;
+          break;
+        }
         menu.init(app, cx, cy, w20(), menuHeightForLines(font, 12));
         menu.drawTextAt(L(0x22), CENTER, 50);
         menu.drawTextAt(L(0x23), CENTER, 130);
@@ -915,6 +953,24 @@ export class MenuSystem extends AppState implements MouseTaker {
         break;
 
       case SCREEN_ABOUT:
+        if (app.fixes.repoAddress) {
+          // `repoAddress`: the address of the game's repository under the edition, in place of the original's web
+          // site (which no longer exists) further down
+          menu.init(app, cx, cy, w20(), menuHeightForLines(font, 12));
+          menu.drawLineTop(`${L(0x3f)}: 2.0`, CENTER, 0, 0);
+          menu.drawLineTop(app.fixes.reloadedTitle ? 'RELOADED EDITION' : '10th ANNIVERSARY EDITION', CENTER, 1, 0);
+          menu.drawLineTop(REPO_ADDRESS, CENTER, 2, 0);
+          menu.drawLineTop(L(0x40), CENTER, 4, 0);
+          menu.drawLineTop('JANI IMMONEN', CENTER, 5, 0);
+          if (app.fixes.reloadedTitle) {
+            const note = OWNERS_NOTE[app.language.current] ?? OWNERS_NOTE[0];
+            menu.drawLineTop(note[0], CENTER, 7, 0);
+            menu.drawLineTop(note[1], CENTER, 8, 0);
+          }
+          menu.drawLineBottom(L(HINT_BACK), CENTER, 0, 0);
+          this.prev = SCREEN_MAIN;
+          break;
+        }
         menu.init(app, cx, cy, w20(), menuHeightForLines(font, 12));
         menu.drawLineTop(`${L(0x3f)}: 2.0`, CENTER, 0, 0);
         // correction `reloadedTitle`: the edition of the title picture

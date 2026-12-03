@@ -170,6 +170,8 @@ export class TheGame extends AppState {
   setupLevel(lvl: number, lvl2: number): void {
     const app = this.app;
     app.seedRandom();
+    // same draw: the seed of the fields' own numbers for this round (none of the game's numbers is drawn)
+    if (app.sameDrawOn()) app.startDraws();
     if (this.players === 2) {
       if (lvl >>> 0 > 20) lvl = 20;
       if (lvl2 >>> 0 > 20) lvl2 = 20;

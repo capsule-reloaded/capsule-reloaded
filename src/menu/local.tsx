@@ -7,7 +7,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { useMenu, PLAYER_COLOURS, type LocalStart, type MenuContext } from './ctx.ts';
-import { Hints, Panel, PixelText, Stepper, TopBar } from './ui.tsx';
+import { Hints, Panel, PixelText, Stepper, Toggle, TopBar } from './ui.tsx';
 import { ControlPicker, PlayerBug, PlayerCard, useDeviceChanges, useJoinListener } from './players.tsx';
 import { Icon } from './icons.tsx';
 import { loadLineup, saveLineup, LEVEL_MAX, ROUNDS_MAX, type Lineup } from '../input/lineup.ts';
@@ -41,6 +41,7 @@ function startOf(l: Lineup, players: string[]): LocalStart {
     mode: players.length === 1 && l.mode === 1 ? 1 : 0,
     levels: players.map((id) => l.levels[id] ?? 1),
     roundsToWin: l.rounds,
+    sameDraw: players.length > 1 && l.sameDraw,
   };
 }
 
@@ -208,6 +209,7 @@ export function LocalGame(): JSX.Element {
               pixel
               onChange={(v) => update((l) => ({ ...l, rounds: v }))}
             />
+            <Toggle label={t('sameDraw')} help={t('sameDrawHelp')} value={lineup.sameDraw} onChange={(on) => update((l) => ({ ...l, sameDraw: on }))} />
             <div class="small muted">
               {t('handicap')} {shown.length > 2 ? t('wideNote') : ''}
             </div>

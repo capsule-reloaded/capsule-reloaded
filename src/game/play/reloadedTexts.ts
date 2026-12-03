@@ -10,6 +10,11 @@ const TEXTS = {
   PLAYER: ['PLAYER', 'PELAAJA', 'SPELARE', 'SPIELER', 'JOUEUR', 'JUGADOR', 'GIOCATORE'],
   /** 3 and 4 players: the winner of a round; # is the player's number */
   PLAYER_WINS: ['PLAYER # WINS', 'PELAAJA # VOITTAA', 'SPELARE # VINNER', 'SPIELER # GEWINNT', 'LE JOUEUR # GAGNE', 'GANA EL JUGADOR #', 'VINCE IL GIOCATORE #'],
+  /** `sameDrawOption`: the item under the two start levels of the two-player setup */
+  SAME_DRAW: ['SAME BUGS AND CAPSULES', 'SAMAT ÖKÖT JA KAPSELIT', 'SAMMA KRYP OCH KAPSLAR', 'GLEICHE KÄFER UND KAPSELN', 'MÊMES BESTIOLES ET CAPSULES', 'MISMOS BICHOS Y CÁPSULAS', 'STESSI INSETTI E CAPSULE'],
+  /** `sameDrawOption`: its two values */
+  OFF: ['OFF', 'EI', 'AV', 'AUS', 'NON', 'NO', 'NO'],
+  ON: ['ON', 'KYLLÄ', 'PÅ', 'AN', 'OUI', 'SÍ', 'SÌ'],
 } as const;
 
 export type ReloadedText = keyof typeof TEXTS;

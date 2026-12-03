@@ -154,6 +154,26 @@ export interface Fixes {
    * matching their keyboard."
    */
   keyboardNames: boolean;
+  /**
+   * Added: SAME DRAW, an item under the two start-level sliders of the two-player setup: when it is on, both fields
+   * get the same bugs and the same capsules (each field draws its bugs' places and colours, its capsules and its
+   * Bomber or Flasher rewards from random numbers of its own, started from one seed at each round). Kept at 0x17fc
+   * of Settings.dat, a byte the original never reads; off by default. Erwin, 2 December 2026: "a toggle option ...
+   * to ensure both players have the exact same bugs and sequence of capsules dropping (so it'd rule out chance)".
+   */
+  sameDrawOption: boolean;
+  /**
+   * Added: the ABOUT screen shows the address of the game's repository on GitHub, under RELOADED EDITION, instead
+   * of the original's web site (jani-immonen.net, which no longer exists).
+   */
+  repoAddress: boolean;
+  /**
+   * Added: the title picture's background is pure black. The original's intro2.gif has a background of black and
+   * (8, 0, 8)-like dots, which the screen shows as a dark grey box around the logo on the black page; its pixels
+   * with no channel above 8 are made black as the picture loads (the logo's colours are all brighter). Erwin,
+   * 2 December 2026: "the splashscreen initially has a background that is dark grey instead of black".
+   */
+  titleBlack: boolean;
 
   // Implemented and shown; Erwin kept the original's way: off in RELOADED.
   /**
@@ -203,6 +223,9 @@ export const ORIGINAL: Readonly<Fixes> = {
   reloadedTitle: false,
   boomBudsControls: false,
   keyboardNames: false,
+  sameDrawOption: false,
+  repoAddress: false,
+  titleBlack: false,
   cursorBlinks: false,
   savesAtOnce: false,
 };
@@ -248,6 +271,7 @@ export const LEGACY: Readonly<Fixes> = {
   browserLanguage: true,
   boomBudsControls: true,
   keyboardNames: true,
+  titleBlack: true,
 };
 
 /** What the published game runs with. */
@@ -283,6 +307,9 @@ export const RELOADED: Readonly<Fixes> = {
   reloadedTitle: true,
   boomBudsControls: true,
   keyboardNames: true,
+  sameDrawOption: true,
+  repoAddress: true,
+  titleBlack: true,
   // the original's way is kept
   slideRepeat: false,
   cursorBlinks: false,

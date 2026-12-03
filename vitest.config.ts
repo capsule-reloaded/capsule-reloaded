@@ -6,7 +6,9 @@ export default defineConfig({
   plugins: [versioning()],
   test: {
     include: ['tests/*.test.ts'],
-    // the replays play thousands of frames: generous limits for slow or busy machines
-    testTimeout: 180_000,
+    // the replays play thousands of frames and fingerprint each one (an MD5 of 1.9 MB a frame, most of their time):
+    // 20 to 70 seconds on a quiet laptop, three to ten times that with four workers on a machine busy with other
+    // work (a browser rendering WebGL in software). A limit is not a check of the game: generous, for busy machines.
+    testTimeout: 900_000,
   },
 });

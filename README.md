@@ -61,6 +61,9 @@ menus, or `?2008` to play it the 2008 way (the original's fall, controls and sco
   and four players play side by side on a wide picture, with the two-player rules: rounds, draws, and teasing
   capsules sent to each opponent in turn. The line-up is kept: Play again starts the same game in one press,
   and a player whose gamepad is unplugged waits for it.
+- **Same bugs and capsules for everyone.** An option of every game of two players or more, in the new menus and
+  the original ones: every field gets the same bugs and the same capsules in the same order, so skill decides,
+  not luck.
 - **Online.** Create a game and share its code, link or QR code; games on the same network show up by
   themselves. Every device can bring several players, up to four in all ([Play online](#play-online)).
 - **Best scores without a keyboard.** A best score or time asks for a name, typed or picked letter by letter

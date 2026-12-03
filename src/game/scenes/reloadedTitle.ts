@@ -113,3 +113,16 @@ export function reloadedTitle(p: Surface): void {
     }
   }
 }
+
+/**
+ * Correction `titleBlack`: every pixel of the title picture with no channel above 8 becomes black (in place). The
+ * picture's background is black with dots of 8 in red, blue or both, which the screen's smooth enlargement turns into
+ * a dark grey box on the black page; the logo and the lines under it are 16 and more.
+ */
+export function blackBackground(p: Surface): void {
+  const px = p.pixels;
+  for (let i = 0; i < px.length; i++) {
+    const v = px[i];
+    if (((v >>> 16) & 0xff) <= 8 && ((v >>> 8) & 0xff) <= 8 && (v & 0xff) <= 8) px[i] = v & 0xff000000;
+  }
+}

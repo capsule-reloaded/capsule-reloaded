@@ -8,6 +8,7 @@
 import { between } from '../../engine/between.ts';
 import type { Joystick } from '../../engine/input.ts';
 import { cosf, f32, ftol, sinf, type Rect } from '../../engine/num.ts';
+import { Rng } from '../../engine/rng.ts';
 import type { Sprite } from '../../engine/sprite.ts';
 import { BLIT_KEY, Surface } from '../../engine/surface.ts';
 import { SND, type CapsuleApp } from '../app.ts';
@@ -135,9 +136,37 @@ export class Playground implements BugField {
    * particles. Null with 1 and 2 players, whose places the original's code knows.
    */
   origin: [number, number] | null = null;
+  /**
+   * Same draw (`CapsuleApp.sameDrawOn`), set by `init`: this field draws its bugs' places and colours from
+   * `layoutDraws`, its capsules (colours and orientation) from `capsuleDraws` and its rewards (Bomber or Flasher)
+   * from `rewardDraws`, all three started from the round's `app.drawSeed`, so every field of the round gets the same
+   * ones in the same order. Three sequences, so that the capsules do not depend on the number of bugs (a start
+   * level of its own, the handicap) nor on whether a player earned a reward. Everything else the field does (its
+   * border's colour, its bugs' idle speed, a Flasher's colours as it falls, the moves of a teasing capsule) keeps
+   * the game's random numbers. False: everything from the game's numbers, as the original.
+   */
+  sameDraw = false;
+  readonly layoutDraws = new Rng(1);
+  readonly capsuleDraws = new Rng(1);
+  readonly rewardDraws = new Rng(1);
 
   private get app(): CapsuleApp {
     return this.game.app;
+  }
+
+  /** Where this field's bugs come from: its own numbers (same draw), or the game's. */
+  private get bugDraws(): Rng {
+    return this.sameDraw ? this.layoutDraws : this.app.rng;
+  }
+
+  /** Where this field's capsules come from: its own numbers (same draw), or the game's. */
+  private get draws(): Rng {
+    return this.sameDraw ? this.capsuleDraws : this.app.rng;
+  }
+
+  /** Where this field's rewards come from: its own numbers (same draw), or the game's. */
+  private get rewards(): Rng {
+    return this.sameDraw ? this.rewardDraws : this.app.rng;
   }
 
   // ------------------------------------------------------------------------------------- small accessors
@@ -344,6 +373,14 @@ export class Playground implements BugField {
     this.level = level;
     const r = this.createSurface();
     if (r !== 1) return r;
+    // same draw: this field's own numbers start from the level's seed, as every other field's
+    this.sameDraw = game.app.sameDrawOn();
+    if (this.sameDraw) {
+      const seed = game.app.drawSeed;
+      this.layoutDraws.seed(seed);
+      this.capsuleDraws.seed((seed ^ 0x3c6ef372) >>> 0);
+      this.rewardDraws.seed((seed ^ 0xa54ff53a) >>> 0);
+    }
     for (let col = 0; col < COLS; col++) {
       for (let row = 0; row < ROWS; row++) this.grid[col * ROWS + row] = col === 0 || col === 13 ? WALL : null;
     }
@@ -364,8 +401,9 @@ export class Playground implements BugField {
       this.maxLevel = maxLevel;
     }
     const same = (c: number, r: number, colour: number) => this.getCellColor(c, r) === colour;
+    const bugDraws = this.bugDraws;
     for (let i = 0; i < bugs; i++) {
-      const colour = app.randomBugColour();
+      const colour = app.randomBugColour(bugDraws);
       const bug = new Bug();
       bug.initBug(app, (colour | ID_BUG) >>> 0, this, 0);
       bug.visible = 0;
@@ -373,8 +411,8 @@ export class Playground implements BugField {
       let col: number;
       let row: number;
       for (;;) {
-        col = app.rng.int(1, 12) & 0xff;
-        row = app.rng.int(minRow, 20) & 0xff;
+        col = bugDraws.int(1, 12) & 0xff;
+        row = bugDraws.int(minRow, 20) & 0xff;
         if (this.grid[col * ROWS + row] !== null) {
           tries += 1;
           if (tries > 50000) return 4;
@@ -392,10 +430,11 @@ export class Playground implements BugField {
       this.grid[col * ROWS + row] = bug;
       bug.setCell(col, row);
     }
-    this.nextColorA = app.randomBugColour();
-    this.nextColorB = app.randomBugColour();
+    const draws = this.draws;
+    this.nextColorA = app.randomBugColour(draws);
+    this.nextColorB = app.randomBugColour(draws);
     game.drawNextPreview(playerIndex);
-    this.nextOrient = app.rng.int(0, 3) & 0xff;
+    this.nextOrient = draws.int(0, 3) & 0xff;
     this.speedTimer = f32(interval);
     this.pendingSpecial = 0;
     this.pendingTeasers = 0;
@@ -423,7 +462,7 @@ export class Playground implements BugField {
       // correction `teasingOnce`: a reward earned while teasing capsules wait is kept and comes after them
       // (the original draws its random number and then forgets it)
       if (this.killCounter >>> 0 > 2) {
-        this.keptReward = app.rng.int(0, 1) !== 0 ? 2 : 1;
+        this.keptReward = this.rewards.int(0, 1) !== 0 ? 2 : 1;
         this.killCounter = 0;
       }
       if (this.pendingTeasers >>> 0 > 0) {
@@ -437,7 +476,7 @@ export class Playground implements BugField {
       }
     } else {
       if (this.killCounter >>> 0 > 2) {
-        this.pendingSpecial = app.rng.int(0, 1) !== 0 ? 2 : 1;
+        this.pendingSpecial = this.rewards.int(0, 1) !== 0 ? 2 : 1;
         this.killCounter = 0;
         normal = 0;
       }
@@ -453,9 +492,10 @@ export class Playground implements BugField {
     capsule.initCapsule(app, this, this.nextColorA, this.nextColorB, this.nextOrient, this.pendingSpecial, this.joystick);
     capsule.active = 1;
     if (normal === 1) {
-      this.nextColorA = app.randomBugColour();
-      this.nextColorB = app.randomBugColour();
-      this.nextOrient = app.rng.int(0, 3) & 0xff;
+      const draws = this.draws;
+      this.nextColorA = app.randomBugColour(draws);
+      this.nextColorB = app.randomBugColour(draws);
+      this.nextOrient = draws.int(0, 3) & 0xff;
     }
     this.needSpawn = 0;
     this.pendingSpecial = 0;

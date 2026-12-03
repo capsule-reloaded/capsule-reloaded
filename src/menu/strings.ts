@@ -46,6 +46,8 @@ export const EN = {
   modeNormalHelp: 'Clear every bug of a level to reach the next. Score as much as you can.',
   modeTimeHelp: 'Clear one level as fast as you can.',
   roundsHelp: 'Three bugs or more with one capsule send capsules to the next player.',
+  sameDraw: 'Same bugs and capsules for everyone',
+  sameDrawHelp: 'Every field gets the same bugs, and the same capsules in the same order: skill decides, not luck.',
   fields: 'Fields, left to right',
   // devices
   kbArrows: 'Arrow keys',
@@ -94,6 +96,7 @@ export const EN = {
   mode2008: '2008 mode',
   about: 'About',
   aboutText: "Capsule SE is Jani Immonen's game (1998-2008). Capsule Reloaded rebuilds it for browsers and TVs, frame for frame, with new menus, up to four players and online play.",
+  repoLink: 'The game on GitHub',
   // how to play
   goal: 'The goal',
   goalText: 'Bugs of three colours sit in the field and two-coloured capsules fall. Line up four or more parts of one colour, across or down, and they disappear: capsule parts and bugs count alike. Clear every bug to finish the level.',

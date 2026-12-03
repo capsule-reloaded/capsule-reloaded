@@ -94,6 +94,12 @@ export interface MatchSetup {
   roundsToWin: number;
   /** network games: the same everywhere; the game's random numbers are then seeded from it and the game clock */
   seed?: number;
+  /**
+   * 2 to 4 players: every field gets the same bugs and the same capsules (colours, orientation, and the same
+   * Bomber or Flasher for each reward), from random numbers of its own started from one seed at each round
+   * (`CapsuleApp.sameDrawOn`). Off or absent: the game's own random numbers, as the original.
+   */
+  sameDraw?: boolean;
 }
 
 export interface MatchResult {
@@ -263,6 +269,7 @@ export function checkedSetup(setup: MatchSetup): MatchSetup {
     roundsToWin: Math.max(1, Math.min(9, Number.isFinite(rounds) ? rounds : 3)),
   };
   if (setup.seed !== undefined) out.seed = setup.seed >>> 0;
+  if (setup.sameDraw === true && players >= 2) out.sameDraw = true;
   return out;
 }
 
@@ -566,6 +573,12 @@ function hashField(h: Hash, f: Playground): void {
   h.int(f.level);
   h.num(f.pauseAngle);
   h.bool(f.fallBeat);
+  if (f.sameDraw) {
+    // same draw: the field's own random numbers (nothing is added to the hash without it)
+    h.int(f.layoutDraws.current);
+    h.int(f.capsuleDraws.current);
+    h.int(f.rewardDraws.current);
+  }
   const c = f.capsule;
   hashSprite(h, c);
   h.int(c.o);

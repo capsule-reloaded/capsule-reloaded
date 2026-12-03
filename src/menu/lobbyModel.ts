@@ -9,7 +9,7 @@
 //   players, no arenas or schemes. Players beyond the fourth wait (`view.waiting`) until a place is free.
 // - Each player has a start level (1 to 20, the two-player game's handicap), chosen on the player's machine;
 //   the host may change anybody's, which the player's machine is asked to take. Rules: rounds to win (1 to 5,
-//   the original's range). No mode: it is for a single player, and a network game has two players or more.
+//   the original's range) and the same bugs and capsules for everyone (MatchSetup.sameDraw). No mode: it is for a single player, and a network game has two players or more.
 // - Machines say whether they are ready; the host can start once every other machine is.
 // - The chat's lines of "joined", "left" and "removed", and the requests, carry what happened rather than
 //   English text: the menus word them in the player's language.
@@ -52,6 +52,13 @@ export interface LobbyPlayer {
 
 export interface LobbyRules {
   roundsToWin: number;
+  /** every field gets the same bugs and capsules (MatchSetup.sameDraw) */
+  sameDraw: boolean;
+}
+
+/** Rules as received or asked for: values of the right kind (sameDraw off unless it is true). */
+function cleanRules(r: Record<string, unknown>): LobbyRules {
+  return { roundsToWin: clampRounds(r.roundsToWin), sameDraw: r.sameDraw === true };
 }
 
 export interface LobbyMachine {
@@ -161,8 +168,11 @@ export function clampRounds(v: unknown): number {
 function cleanChange(c: unknown): LobbyChange | null {
   if (!c || typeof c !== 'object') return null;
   const r = (c as Record<string, unknown>).rules as Record<string, unknown> | undefined;
-  if (!r || typeof r !== 'object' || r.roundsToWin === undefined) return null;
-  return { rules: { roundsToWin: clampRounds(r.roundsToWin) } };
+  if (!r || typeof r !== 'object' || (r.roundsToWin === undefined && r.sameDraw === undefined)) return null;
+  const rules: Partial<LobbyRules> = {};
+  if (r.roundsToWin !== undefined) rules.roundsToWin = clampRounds(r.roundsToWin);
+  if (r.sameDraw !== undefined) rules.sameDraw = r.sameDraw === true;
+  return { rules };
 }
 
 function cleanPlayers(list: unknown): LocalPlayer[] {
@@ -198,7 +208,7 @@ function cleanView(v: unknown): LobbyView | null {
     players: o.players.slice(0, MAX_PLAYERS).map(player),
     waiting: Array.isArray(o.waiting) ? o.waiting.slice(0, 16).map(player) : [],
     machines,
-    rules: { roundsToWin: clampRounds(rules.roundsToWin) },
+    rules: cleanRules(rules),
   };
 }
 
@@ -217,14 +227,14 @@ export function cleanStart(v: unknown): NetStart | null {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return null;
   return {
     match,
-    setup: { players: n as NetSetup['players'], mode: 0, levels: levels.map((l) => clampLevel(l)), roundsToWin: clampRounds(setup.roundsToWin), seed },
+    setup: { players: n as NetSetup['players'], mode: 0, levels: levels.map((l) => clampLevel(l)), roundsToWin: clampRounds(setup.roundsToWin), seed, ...(setup.sameDraw === true ? { sameDraw: true } : {}) },
     slots: slots.map((x: Record<string, unknown>) => ({ owner: Number(x?.owner) || 0, ctl: String(x?.ctl ?? '').slice(0, 40), name: String(x?.name ?? '').slice(0, 40) })),
   };
 }
 
 export interface LobbyOptions {
-  /** the host's rules (from the last game) */
-  rules?: LobbyRules;
+  /** the host's rules (from the last game); what is left out takes its default (3 rounds, sameDraw off) */
+  rules?: Partial<LobbyRules>;
   /** whether a player's controls are there now (a gamepad may be unplugged); all are by default */
   isAvailable?: (ctl: string) => boolean;
   /** list the host's game on the home network (default: the saved choice, see lanVisible) */
@@ -266,7 +276,7 @@ export class LobbyModel {
     this.net = net;
     this.isAvailable = opts.isAvailable ?? (() => true);
     this.showOnLan = opts.lanVisible ?? lanVisible();
-    this.view = { players: [], waiting: [], machines: [], rules: { roundsToWin: clampRounds(opts.rules?.roundsToWin ?? 3) } };
+    this.view = { players: [], waiting: [], machines: [], rules: { roundsToWin: clampRounds(opts.rules?.roundsToWin ?? 3), sameDraw: opts.rules?.sameDraw === true } };
     this.setWanted(players);
     // back in the room after a lost connection: the host needs this machine's players again
     net.onRejoined = () => this.tellHost();
@@ -340,7 +350,7 @@ export class LobbyModel {
 
   setRules(r: LobbyRules): void {
     if (!this.isHost) return;
-    this.view.rules = { roundsToWin: clampRounds(r.roundsToWin) };
+    this.view.rules = cleanRules(r as unknown as Record<string, unknown>);
     this.arrange();
   }
 
@@ -390,6 +400,8 @@ export class LobbyModel {
       roundsToWin: v.rules.roundsToWin,
       seed,
     };
+    // the same bugs and capsules for everyone: part of the start message, so every machine plays the same game
+    if (v.rules.sameDraw) setup.sameDraw = true;
     const slots: NetSlot[] = v.players.map((p) => ({ owner: p.owner, ctl: p.ctl, name: p.name }));
     const start: NetStart = { match: ++this.matches, setup, slots };
     this.net.setOpen(false);

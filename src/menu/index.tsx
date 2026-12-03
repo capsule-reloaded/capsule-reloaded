@@ -260,7 +260,9 @@ export class Menus {
       sound: (k) => this.sound(k),
       setJoinHook: (h) => (this.nav.joinHook = h),
       setStartAction: (f) => (this.startAction = f),
-      setBackAction: (f) => (this.backAction = f),
+      setBackAction: (f, ifCurrent) => {
+        if (ifCurrent === undefined || this.backAction === ifCurrent) this.backAction = f;
+      },
       device: this.device,
       touchScreen: isTouchOnly() || (matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0),
       keyboards: !(isTouchOnly() || isTvApp()) || this.keyboardSeen,

@@ -212,7 +212,7 @@ export class ModernPage implements ModernHooks {
     this.phase = 'match';
     this.shell.sound.hurry();
     this.app.setMenuMusic(false);
-    this.app.startMatch({ players: n, mode: n === 1 ? s.mode : 0, levels: s.levels.slice(0, n), roundsToWin: s.roundsToWin });
+    this.app.startMatch({ players: n, mode: n === 1 ? s.mode : 0, levels: s.levels.slice(0, n), roundsToWin: s.roundsToWin, sameDraw: n > 1 && s.sameDraw });
     this.shell.showGame(true, this.playing.includes('touch'));
   }
 

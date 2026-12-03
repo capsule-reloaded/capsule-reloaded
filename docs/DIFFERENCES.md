@@ -134,7 +134,7 @@ happen in Capsule Reloaded. Worth knowing here:
 ## 3. Added in Capsule Reloaded
 
 Things the original does not have. They are switches too, on in Reloaded; the 2008 mode has all of them but
-the mouse and the title.
+the mouse, the title, the same draw and the repository's address.
 
 | # | Capsule Reloaded | Why | Switch |
 |---|---|---|---|
@@ -145,6 +145,9 @@ the mouse and the title.
 | A5 | **The title**: the first picture says RELOADED EDITION and 1998-2026 under the logo, where the original's says 10th ANNIVERSARY EDITION and 1998-2008; ABOUT says RELOADED EDITION. The new lines are made of the picture's own letters (its L is the E without the upper bars, its 6 the 9 upside down), so they look as the original's did. The 2008 mode shows the original's title | Erwin, 25 November 2026 | `reloadedTitle` |
 | A6 | **Boom Buds' default controls**, also in the 2008 mode. Alone, or on the right field with two players: the arrows, with <kbd>,</kbd> to turn anticlockwise and <kbd>.</kbd> clockwise, the left key to the left (the original: Right Ctrl and Space). On the left field: <kbd>S</kbd> <kbd>F</kbd> <kbd>D</kbd>, with <kbd>A</kbd> anticlockwise and <kbd>Q</kbd> clockwise (the original: X, V, C, Q and W). A gamepad's A (and X, and the left bumper), and the TV remote's OK, turn anticlockwise; B (and Y, and the right bumper) clockwise (the original: buttons 0 and 1 the other way round). The keys are places on the keyboard, as the original's scan codes were: the same keys on an AZERTY or QWERTZ keyboard. Keys a player has set stay: a `Settings.dat` with the original's ten keys gets the new ones once (marked at 0x17F8, bytes the original never reads) | Erwin, 25 November 2026: "use the same default buttons as boom buds (rotate left = bomb, rotate right = special)", then "on my keyboard to be clear, , should turn left, and . turn right". Boom Buds' keys there are the arrows with , and ., and A and Q; on a gamepad A is the bomb and B the special. In both modes because they keep their keys in one `Settings.dat` | `boomBudsControls` |
 | A7 | **The keys' names as the keyboard prints them**, also in the 2008 mode: the controls screen shows <kbd>;</kbd> and <kbd>A</kbd> on a French keyboard where a US one shows <kbd>,</kbd> and <kbd>Q</kbd>, for the same key. The page learns what each key prints from the browser's keyboard map (Chrome, Edge) and from every key pressed alone (any browser, kept for the next visit). A character the game's font does not have is shown by one that looks like it (<kbd>²</kbd> as 2); keys that print no character (arrows, Space, Ctrl) and keys the page knows nothing of keep the game's names. The original names every key as on a US keyboard | Erwin, 25 November 2026: "Obviously people need to see the current key matching their keyboard." | `keyboardNames` |
+| A8 | **Same bugs and capsules for everyone**: SAME BUGS AND CAPSULES under the two start levels of the two-player setup (ARROWS move it as the sliders, OFF at the left, ON at the right; Up and Down go through the three rows; the mouse as on the sliders), in the 7 languages. When it is on, both fields get the same bugs and the same capsules in the same order, and the same Bomber or Flasher for each reward: each field draws its bugs, its capsules and its rewards from three sequences of random numbers of its own, started from one seed at each round (the capsules stay the same with different start levels, and whatever rewards or teasing capsules one player gets). Everything else (teasing capsules received, animations, laughs, particles, music) keeps the game's random numbers. Kept in `Settings.dat` at 0x17FC, a byte the original never reads; off by default. The modern menus have the same option for 2 to 4 players, local and online (see section 4) | Erwin, 2 December 2026: "a toggle option ... to ensure both players have the exact same bugs and sequence of capsules dropping (so it'd rule out chance)" | `sameDrawOption` |
+| A9 | **The repository's address on ABOUT**: GITHUB.COM/CAPSULE-RELOADED/CAPSULE-RELOADED, in the game's font under RELOADED EDITION (in capitals, as the original writes its site: the font's lower case g has no tail and reads as a 9), where the original shows WWW.JANI-IMMONEN.NET/CAPSULESE further down. The modern menus' About shows the same address as a link. The original never opens the site itself (its state "menu and web site" is not reached in the full game) | jani-immonen.net no longer exists (2 December 2026) | `repoAddress` |
+| A10 | **The title on pure black**, also in the 2008 mode: the title picture's background is black with dots of 8 (out of 255) in red, blue or both, which the screen's smooth enlargement shows as a dark grey box around the logo (measured in Chrome: #040004 to #080008 inside the box, #000000 around it). Its pixels with no channel above 8 are made black as the picture loads; the logo's colours start at 16 | Erwin, 2 December 2026: "the splashscreen initially has a background that is dark grey instead of black" | `titleBlack` |
 
 ## 4. The modern menus (the default page)
 
@@ -165,9 +168,12 @@ What the modern menus do that the original's menus do not:
   set has a sixth key, Up, used by the game's dialogs.
 - Gamepads: A, X, LB and LT turn anticlockwise, B, Y, RB and RT clockwise, Start and Select pause; in the game's
   dialogs A confirms and B goes back. The TV remote: OK turns anticlockwise, Up clockwise.
-- The start level of one player, the mode, the rounds and the line-up are kept in the browser's storage
-  (`capsule.modern.lineup`), not in Settings.dat. The volumes and the language are the game's own (the same bytes
-  of Settings.dat and lang.cfg as SETTINGS).
+- **Same bugs and capsules for everyone**, an option of games of 2 to 4 players, local (with the line-up) and
+  online (a rule of the host, sent to every machine with the start): every field gets the same bugs and the same
+  capsules in the same order, as SAME BUGS AND CAPSULES of the original menus (section 3, A8). Off by default.
+- The start level of one player, the mode, the rounds, the same-draw option and the line-up are kept in the
+  browser's storage (`capsule.modern.lineup`), not in Settings.dat. The volumes and the language are the game's
+  own (the same bytes of Settings.dat and lang.cfg as SETTINGS).
 - The menu music starts as soon as the menus open; the original waited for its random start.
 - A best score or time asks for a name in the menus after the game, typed or picked letter by letter with the
   remote or a gamepad; the name is written into the same tables as the original's name entry writes it.

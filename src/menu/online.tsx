@@ -14,7 +14,7 @@ import { CODE_ALPHABET, normalizeRoomCode } from '../net/room.ts';
 import { LanScanner, lanKeys, type LanGame } from '../net/lan.ts';
 import { LobbyModel, savedName, saveName, LEVEL_MAX, ROUNDS_MAX, MAX_PLAYERS, type LocalPlayer, type ChatLine } from './lobbyModel.ts';
 import type { NetStart } from '../net/netMatch.ts';
-import { loadLineup } from '../input/lineup.ts';
+import { loadLineup, saveLineup } from '../input/lineup.ts';
 import { playingNow, firstPlayer } from './local.tsx';
 import { setHere } from '../input/sets.ts';
 import type { StringKey } from './strings.ts';
@@ -138,6 +138,8 @@ function Finder(): JSX.Element {
   const enter = (net: NetSession) => {
     st.lobby?.dispose();
     const lobby = new LobbyModel(net, myStartPlayers(ctx), {
+      // the host's choice of the last game here (online or local)
+      rules: { sameDraw: loadLineup().sameDraw },
       isAvailable: (id) => {
         const s = ctx.prefs.find(id);
         return !!s && setHere(s, ctx.keyboards, ctx.touchScreen);
@@ -311,7 +313,11 @@ function ChatBox(props: { model: LobbyModel }): JSX.Element {
   }, [props.model.chat.length]);
   const line = (l: ChatLine) => {
     if (l.kind === 'info') return `${l.name} · ${t(l.info === 'joined' ? 'chatJoined' : l.info === 'left' ? 'chatLeft' : 'chatRemoved')}`;
-    if (l.kind === 'ask') return `${l.name} · ${game(36)} ${l.change?.rules?.roundsToWin ?? ''}?`;
+    if (l.kind === 'ask') {
+      const r = l.change?.rules;
+      if (r?.sameDraw !== undefined) return `${l.name} · ${t('sameDraw')} ${r.sameDraw ? '✓' : '✗'}?`;
+      return `${l.name} · ${game(36)} ${r?.roundsToWin ?? ''}?`;
+    }
     return `${l.name}: ${l.text}`;
   };
   return (
@@ -507,7 +513,18 @@ function Lobby(props: { model: LobbyModel }): JSX.Element {
             value={view.rules.roundsToWin}
             pixel
             options={Array.from({ length: ROUNDS_MAX }, (_, k) => ({ value: k + 1, label: String(k + 1) }))}
-            onChange={(v) => (model.isHost ? model.setRules({ roundsToWin: v }) : model.ask({ rules: { roundsToWin: v } }))}
+            onChange={(v) => (model.isHost ? model.setRules({ ...view.rules, roundsToWin: v }) : model.ask({ rules: { roundsToWin: v } }))}
+          />
+          <Toggle
+            label={t('sameDraw')}
+            help={model.isHost ? t('sameDrawHelp') : t('hostDecides', { name: hostName })}
+            value={view.rules.sameDraw}
+            onChange={(on) => {
+              if (!model.isHost) return model.ask({ rules: { sameDraw: on } });
+              model.setRules({ ...view.rules, sameDraw: on });
+              // remembered with the local line-up, for the next game here or online
+              saveLineup({ ...loadLineup(), sameDraw: on });
+            }}
           />
           {!model.isHost && <div class="small muted">{t('waitingHost', { name: hostName })}</div>}
         </Panel>

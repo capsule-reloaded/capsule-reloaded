@@ -133,6 +133,28 @@ describe('snapshots', () => {
     expect(app.state?.getId()).toBe(STATE_MODERN);
   });
 
+  for (const players of [2, 4] as const) {
+    it(`${players} players, same bugs and capsules for everyone: the fields' own random numbers are part of the snapshot`, () => {
+      const { app } = modernApp();
+      const r = playChecked(app, { players, mode: 0, levels: new Array(players).fill(5), roundsToWin: 2, sameDraw: true }, padsFor(players, 21 + players), {
+        every: 47,
+        ahead: 30,
+        maxFrames: 3000,
+        poke: (f, a) => {
+          const fields = fieldsOf(a);
+          if (fields.length < 2) return;
+          // a reward and teasing capsules on one field, then a round won
+          if (f === 300) fields[0].killCounter = 4;
+          if (f === 700) fields[1].pendingTeasers = 2;
+          if (f === 1500) fields[1].blueCount = fields[1].redCount = fields[1].yellowCount = 0;
+        },
+      });
+      expect(r.checked).toBeGreaterThan(25);
+      // (the fields did draw from their own numbers)
+      expect(app.drawSeed).not.toBe(0);
+    });
+  }
+
   it('the interlude after level 20 and its stars', () => {
     const { app } = modernApp();
     const r = playChecked(app, { players: 1, mode: 0, levels: [20], roundsToWin: 3 }, (f) => new Uint8Array([f % 120 === 60 ? PAD.CONFIRM : 0]), {

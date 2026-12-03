@@ -145,6 +145,8 @@ export class PartyGame extends TheGame {
     const app = this.app;
     const n = this.players;
     app.seedRandom();
+    // same draw: the seed of the fields' own numbers for this round
+    if (app.sameDrawOn()) app.startDraws();
     this.levels = levels.map((l) => (l >>> 0 > 20 ? 20 : l));
     this.level = this.levels[0];
     this.level2 = this.levels[1];

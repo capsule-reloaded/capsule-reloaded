@@ -20,6 +20,8 @@ export interface LocalStart {
   mode: 0 | 1;
   levels: number[];
   roundsToWin: number;
+  /** two or more players: the same bugs and capsules for everyone */
+  sameDraw: boolean;
 }
 
 /** The end of a match as the menus show it. */
@@ -67,9 +69,10 @@ export interface MenuContext {
   setStartAction(f: (() => void) | null): void;
   /**
    * the screen's own Back (its top bar's Back button, which then also answers Escape, a gamepad's B and the TV
-   * remote's Back), or null for the menus' own (the screen before)
+   * remote's Back), or null for the menus' own (the screen before); with `ifCurrent`, only if that one is set
+   * now (a screen that goes clears its own only)
    */
-  setBackAction(f: (() => void) | null): void;
+  setBackAction(f: (() => void) | null, ifCurrent?: () => void): void;
   device: DeviceKind;
   touchScreen: boolean;
   keyboards: boolean;

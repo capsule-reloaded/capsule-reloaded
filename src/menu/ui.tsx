@@ -148,8 +148,13 @@ export function TopBar(props: { title: string; right?: ComponentChildren; onBack
   const { back, t, setBackAction } = useMenu();
   // every way back (Escape, B, the remote's Back) does what this button does
   useEffect(() => {
-    setBackAction(props.onBack ?? null);
-    return () => setBackAction(null);
+    const f = props.onBack ?? null;
+    setBackAction(f);
+    // (only its own: the bar of the next screen may have set its action already, the order of effects between two
+    // screens is not fixed; clearing it then made Back leave the online screen without closing the session)
+    return () => {
+      if (f) setBackAction(null, f);
+    };
   });
   return (
     <div class="topbar">

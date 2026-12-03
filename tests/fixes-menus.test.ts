@@ -1583,7 +1583,8 @@ describe('reloadedTitle (added): the title picture says RELOADED EDITION and 199
   }
 
   it('switch on (RELOADED): only the two lines under the logo change, drawn with the picture\'s own colours', () => {
-    const before = title('none');
+    // (Reloaded also has titleBlack, which makes the picture's dark dots black: compared with it alone)
+    const before = title('titleBlack');
     const after = title('reloaded');
     expect([after.width, after.height]).toEqual([420, 216]);
     const colours = new Set(before.pixels);
@@ -1598,12 +1599,15 @@ describe('reloadedTitle (added): the title picture says RELOADED EDITION and 199
         expect(colours.has(after.pixels[i])).toBe(true);
       }
     }
-    expect(changed).toBeGreaterThan(1500);
+    // (1408: the letters, and the old lines covered; the dots of the background are black on both sides)
+    expect(changed).toBeGreaterThan(1300);
   });
 
   it('switch off (LEGACY, ORIGINAL): 10th ANNIVERSARY EDITION and 1998-2008, as the original', () => {
     const original = title('none');
-    expect(Array.from(title('legacy').pixels)).toEqual(Array.from(original.pixels));
+    // (the 2008 mode has titleBlack, which makes the picture's dark dots black: compared with it alone)
+    expect(Array.from(title('legacy').pixels)).toEqual(Array.from(title('titleBlack').pixels));
+    expect(Array.from(title('none').pixels)).toEqual(Array.from(original.pixels));
     expect(LEGACY.reloadedTitle || ORIGINAL.reloadedTitle).toBe(false);
     expect(RELOADED.reloadedTitle).toBe(true);
   });

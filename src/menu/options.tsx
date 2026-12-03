@@ -8,6 +8,9 @@ import { useMenu } from './ctx.ts';
 import { Hints, Panel, Stepper, Toggle, TopBar } from './ui.tsx';
 import { Icon } from './icons.tsx';
 
+/** The game's repository: its code, its releases and its issues. */
+export const REPO_URL = 'https://github.com/capsule-reloaded/capsule-reloaded';
+
 const STEPS = Array.from({ length: 11 }, (_, i) => ({ value: i * 1000, label: `${i * 10} %` }));
 
 /** A page of this game with another address (the original menus: ?classic, the 2008 mode: ?2008). */
@@ -100,6 +103,12 @@ export function Options(): JSX.Element {
           </Panel>
           <Panel title={t('about')}>
             <p class="muted">{t('aboutText')}</p>
+            <p class="muted">
+              {t('repoLink')}:{' '}
+              <a class="repo-link" href={REPO_URL} target="_blank" rel="noopener">
+                {REPO_URL.replace(/^https:\/\//, '')}
+              </a>
+            </p>
           </Panel>
         </div>
       </div>

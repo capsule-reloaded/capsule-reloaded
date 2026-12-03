@@ -118,6 +118,11 @@ export class Slider extends Bug {
   /** where the number is drawn, in panel coordinates */
   valueX = 0;
   valueY = 0;
+  /**
+   * Correction `sameDrawOption` only: a switch, not a slider: two values (`min` and `max`), Left takes the first and
+   * Right the second at once, and these words are shown instead of the number. Null on the original's sliders.
+   */
+  toggle: readonly [string, string] | null = null;
 }
 
 interface Item {
@@ -301,18 +306,28 @@ export class CapsuleMenu {
         s.x = f32((s.x1 - s.x0) * frac + s.x0);
         s.update(dt);
         if (s === this.activeSlider) {
-          if (left) {
-            // the blop rises from 22050 Hz at the left end to 44100 Hz at the right end
-            app.sound[SND.BLOP].setFrequency(22050 - ftol(frac * -22050.0), 0);
-            app.playSound(SND.BLOP);
-            s.value = f32(s.value - range * 0.5 * app.dt);
-            if (f32(s.min) > s.value) s.value = f32(s.min);
-          }
-          if (right) {
-            app.sound[SND.BLOP].setFrequency(22050 - ftol(frac * -22050.0), 0);
-            app.playSound(SND.BLOP);
-            s.value = f32(range * 0.5 * app.dt + s.value);
-            if (f32(s.max) < s.value) s.value = f32(s.max);
+          if (s.toggle) {
+            // `sameDrawOption`: a switch goes to its end at once, with the blop of the end it goes to
+            const v = left ? s.min : right ? s.max : s.value;
+            if (v !== s.value) {
+              s.value = f32(v);
+              app.sound[SND.BLOP].setFrequency(v === s.max ? 44100 : 22050, 0);
+              app.playSound(SND.BLOP);
+            }
+          } else {
+            if (left) {
+              // the blop rises from 22050 Hz at the left end to 44100 Hz at the right end
+              app.sound[SND.BLOP].setFrequency(22050 - ftol(frac * -22050.0), 0);
+              app.playSound(SND.BLOP);
+              s.value = f32(s.value - range * 0.5 * app.dt);
+              if (f32(s.min) > s.value) s.value = f32(s.min);
+            }
+            if (right) {
+              app.sound[SND.BLOP].setFrequency(22050 - ftol(frac * -22050.0), 0);
+              app.playSound(SND.BLOP);
+              s.value = f32(range * 0.5 * app.dt + s.value);
+              if (f32(s.max) < s.value) s.value = f32(s.max);
+            }
           }
           // the active slider's bug circles around its place
           s.x = f32(cosf(this.wobble) * 10.0 + s.x);
@@ -364,8 +379,17 @@ export class CapsuleMenu {
     if (this.last !== -1) this.cursor.draw(dst, BLIT_KEY);
     for (const s of this.sliders) {
       if (this.t > SLIDERS_VISIBLE) {
-        const text = String(ftol(s.value));
-        this.app.font.drawText(s.valueX - Math.trunc(W / 2) + this.cx, s.valueY - Math.trunc(H / 2) + this.cy, dst, text, 1);
+        if (s.toggle) {
+          // `sameDrawOption`: the switch's word, where the number goes, moved left as far as it must to stay inside
+          // the border
+          const font = this.app.font;
+          const text = s.toggle[s.value >= s.max ? 1 : 0];
+          const x = Math.min(s.valueX, W - 26 - font.textWidth(text));
+          font.drawText(x - Math.trunc(W / 2) + this.cx, s.valueY - Math.trunc(H / 2) + this.cy, dst, text, 1);
+        } else {
+          const text = String(ftol(s.value));
+          this.app.font.drawText(s.valueX - Math.trunc(W / 2) + this.cx, s.valueY - Math.trunc(H / 2) + this.cy, dst, text, 1);
+        }
         s.draw(dst, BLIT_KEY);
       }
     }

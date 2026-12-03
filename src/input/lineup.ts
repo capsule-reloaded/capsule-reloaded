@@ -13,6 +13,8 @@ export interface Lineup {
   mode: number;
   /** two or more players */
   rounds: number;
+  /** two or more players: the same bugs and capsules for everyone (MatchSetup.sameDraw) */
+  sameDraw: boolean;
   /** a game was started with this line-up (Play again offers it) */
   played?: boolean;
 }
@@ -25,7 +27,7 @@ export const ROUNDS_MAX = 5;
 const clamp = (v: unknown, lo: number, hi: number, d: number) => (Number.isInteger(v) ? Math.max(lo, Math.min(hi, v as number)) : d);
 
 export function loadLineup(): Lineup {
-  const out: Lineup = { players: [], levels: {}, mode: 0, rounds: 3 };
+  const out: Lineup = { players: [], levels: {}, mode: 0, rounds: 3, sameDraw: false };
   try {
     const v = JSON.parse(localStorage.getItem(STORE) ?? 'null') as Partial<Lineup> | null;
     if (v && typeof v === 'object') {
@@ -34,6 +36,7 @@ export function loadLineup(): Lineup {
       out.mode = clamp(v.mode, 0, 1, 0);
       out.rounds = clamp(v.rounds, 1, ROUNDS_MAX, 3);
       out.played = v.played === true;
+      out.sameDraw = v.sameDraw === true;
     }
   } catch {
     /* nothing kept */

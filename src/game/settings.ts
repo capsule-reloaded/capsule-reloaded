@@ -2,11 +2,11 @@
 // unscrambled. The remake keeps the same bytes, so a Settings.dat of the Windows game can be loaded as it is
 // (best scores, best times, keys) and saved back.
 //
-// Two additions, in 12 of the 16 bytes at 0x17f0 that the original sets to 0 and never reads nor checks (so the
+// Three additions, in 13 of the 16 bytes at 0x17f0 that the original sets to 0 and never reads nor checks (so the
 // Windows game reads such a file as it reads its own, and saves those bytes back unchanged): for the correction
 // `musicVolume` (src/game/fixes.ts) the volume of the music (a file without it reads as "the music follows the
 // sound volume", which is the original's one volume); for `boomBudsControls` a mark that the keys were given
-// Boom Buds' defaults once.
+// Boom Buds' defaults once; for `sameDrawOption` the SAME DRAW choice of the two-player setup (0x17fc).
 
 export const SETTINGS_SIZE = 0x1878;
 export const SETTINGS_KEY = 'Settings.dat';
@@ -68,6 +68,11 @@ export const S = {
    * game; 1 from a build of 25 November 2026 that gave . and , the other way round, EARLY_BOOM_BUDS_KEYS)
    */
   boomBudsKeys: 0x17f8,
+  /**
+   * `sameDrawOption`: 1 when SAME DRAW is on for the two-player game (0 in every file of the Windows game, which
+   * never reads it). The last of the four int32 at 0x17f0, read as one byte.
+   */
+  sameDraw: 0x17fc,
   key: 0x1800,
 } as const;
 
@@ -208,6 +213,14 @@ export class Settings {
   }
   set roundsToWin(v: number) {
     this.setU8(S.roundsToWin, v);
+  }
+
+  /** `sameDrawOption`: SAME DRAW of the two-player setup (both fields get the same bugs and capsules) */
+  get sameDraw(): boolean {
+    return this.u8(S.sameDraw) === 1;
+  }
+  set sameDraw(on: boolean) {
+    this.setU8(S.sameDraw, on ? 1 : 0);
   }
 
   /** `musicVolume`: whether the structure holds a music volume of its own (a later Capsule Reloaded's file). */

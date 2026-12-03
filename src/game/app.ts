@@ -203,6 +203,11 @@ export class CapsuleApp {
   /** the picture of the frame (800 x 600), `app+0xdc` */
   readonly backBuffer = new Surface(SW, SH);
   readonly rng = new Rng(1);
+  /**
+   * Same draw (`sameDrawOn`): the seed every field's own random numbers start from in this level or round (set by
+   * `startDraws`, after the game's random numbers were seeded again)
+   */
+  drawSeed = 0;
   /** pictures between two frames (src/engine/between.ts, `pictureBetween`): the places noted, the picture, the fades */
   readonly between = new Between();
   private readonly betweenPicture = new Surface();
@@ -1186,9 +1191,34 @@ export class CapsuleApp {
     this.particles.emit(count, new Vec2(x | 0, y | 0), new Vec2(0, 0), P);
   }
 
-  /** RandomBugColour: one random number. */
-  randomBugColour(): number {
-    const r = this.rng.int(1, 3);
+  /**
+   * Same draw: every field draws its bugs, its capsules and its rewards from random numbers of its own, all started
+   * from the same seed at each level or round (src/game/play/playground.ts, `Playground.draws`). On in a match of
+   * two to four players of the modern pages that asked for it (`MatchSetup.sameDraw`), and in the original menus'
+   * two-player game with SAME DRAW on (correction `sameDrawOption`). Off, everything comes from `rng` as in the
+   * original.
+   */
+  sameDrawOn(): boolean {
+    const m = this.match;
+    if (m) return m.sameDraw === true && m.players >= 2;
+    return this.fixes.sameDrawOption && this.settings.sameDraw && this.settings.players === 2;
+  }
+
+  /**
+   * Same draw: the seed of this level's or round's field streams, made from the game's random numbers as they were
+   * just seeded (none is drawn: the game's own sequence is not moved). Every machine of a network game seeds them
+   * alike, so it gets the same seed.
+   */
+  startDraws(): void {
+    let x = (this.rng.current ^ 0x5bd1e995) >>> 0;
+    x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+    x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+    this.drawSeed = (x ^ (x >>> 16)) >>> 0;
+  }
+
+  /** RandomBugColour: one random number (from `rng`, the game's, unless a field's own is given: same draw). */
+  randomBugColour(rng: Rng = this.rng): number {
+    const r = rng.int(1, 3);
     return r === 1 ? RED : r === 2 ? YELLOW : BLUE;
   }
 

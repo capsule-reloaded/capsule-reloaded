@@ -150,6 +150,44 @@ describe('LobbyModel', () => {
     a.dispose();
   });
 
+  it('same bugs and capsules for everyone: a rule of the host, on every machine and in the start message', async () => {
+    const room = new Room();
+    const hn = new LobbyNet(room, 1, 1, 'Ann');
+    const host = new LobbyModel(asNet(hn), [p('k', 3)], { lanVisible: false, rules: { sameDraw: true } });
+    const a = new LobbyModel(asNet(new LobbyNet(room, 2, 1, 'Bob')), [p('k', 5)], { lanVisible: false });
+    await wait();
+    expect(host.view.rules).toEqual({ roundsToWin: 3, sameDraw: true });
+    expect(a.view.rules.sameDraw).toBe(true);
+    let got: NetStart | null = null;
+    a.onStart = (s) => (got = s);
+    a.setReady(true);
+    await wait();
+    const start = host.start();
+    await wait();
+    expect(start.setup.sameDraw).toBe(true);
+    expect(got).toEqual(start);
+    // back in the lobby, the host turns it off: the next start says nothing of it (off)
+    host.resume();
+    host.setRules({ ...host.view.rules, sameDraw: false });
+    await wait();
+    expect(a.view.rules.sameDraw).toBe(false);
+    const next = host.start();
+    await wait();
+    expect(next.setup.sameDraw).toBeUndefined();
+    expect((got as NetStart | null)?.setup.sameDraw).toBeUndefined();
+    // another machine asks for it in the chat; the host grants it (rounds unchanged)
+    host.resume();
+    a.ask({ rules: { sameDraw: true } });
+    await wait();
+    const ask = host.chat.find((l) => l.kind === 'ask')!;
+    expect(ask.change).toEqual({ rules: { sameDraw: true } });
+    host.grant(ask.id);
+    await wait();
+    expect(a.view.rules).toEqual({ roundsToWin: 3, sameDraw: true });
+    host.dispose();
+    a.dispose();
+  });
+
   it('needs two players', async () => {
     const room = new Room();
     const host = new LobbyModel(asNet(new LobbyNet(room, 1, 1, 'Ann')), [p('k')], { lanVisible: false });

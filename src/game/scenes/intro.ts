@@ -6,7 +6,7 @@ import { f32, ftol } from '../../engine/num.ts';
 import type { Surface } from '../../engine/surface.ts';
 import type { CapsuleApp } from '../app.ts';
 import { AppState, STATE_INTRO } from '../state.ts';
-import { reloadedTitle } from './reloadedTitle.ts';
+import { blackBackground, reloadedTitle } from './reloadedTitle.ts';
 
 export class Intro extends AppState {
   private pictures: Surface[] = [];
@@ -28,6 +28,8 @@ export class Intro extends AppState {
       const s = app.loadPicture(name);
       // correction `reloadedTitle`: RELOADED EDITION 1998-2026 under the logo
       if (s && app.fixes.reloadedTitle && name === 'intro2.gif') reloadedTitle(s);
+      // correction `titleBlack`: the picture's dark dots around the logo made black
+      if (s && app.fixes.titleBlack && name === 'intro2.gif') blackBackground(s);
       if (s) this.pictures.push(s);
     }
     app.backBuffer.fill(0, null);

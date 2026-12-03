@@ -829,3 +829,6 @@ kbd sub { font-size: 0.55em; font-weight: 700; opacity: 0.75; margin-left: 0.1em
 
 .moves { display: flex; align-items: center; justify-content: center; gap: 1.6em; flex-wrap: wrap; }
 .moves .pad-svg { width: 10em; }
+
+/* Options, About: the address of the game's repository (a long word: it may break at its slashes) */
+.repo-link { color: #ffd93f; overflow-wrap: anywhere; }
