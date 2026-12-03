@@ -175,6 +175,8 @@ export class Shell {
       // `settingsPageItems`: the classic pages' SETTINGS switch full screen (not in the TV app, which always fills
       // the screen) and EXACTLY AS IN 2008, which is the Pure original setting: on, the `?2008` page, off `?classic`
       if (!androidHost()) host.fullScreen = { get: () => !!document.fullscreenElement, toggle: () => this.toggleFullscreen() };
+      // `backToTodayItem`: BACK TO TODAY in the main menu, as the corner button (in the TV app too, which has no corner button)
+      host.backToToday = () => toNewMenus();
       host.pure2008 = {
         get: () => this.original,
         set: (on) => {

@@ -65,6 +65,10 @@ const ITEM_FULL_SCREEN = 1;
 const ITEM_PURE_2008 = 2;
 /** `settingsPageItems`: the right end of a switch's value (ON, OFF) from the panel's right edge. */
 const VALUE_RIGHT = 56;
+/** `settingsPageItems`: the room between the original's items and the switches, with the line in its middle. */
+const SWITCH_GAP = 20;
+/** `backToTodayItem`: the `user` code of BACK TO TODAY in the main menu. */
+const ITEM_BACK_TO_TODAY = 3;
 
 /** Settings offsets of the ten key bindings in the order of the rows of the controls screen. */
 const KEY_ROWS = [0x1800, 0x1808, 0x1810, 0x1818, 0x1820, 0x1804, 0x180c, 0x1814, 0x181c, 0x1824];
@@ -600,6 +604,16 @@ export class MenuSystem extends AppState implements MouseTaker {
     let next: number;
     switch (this.screen) {
       case SCREEN_MAIN:
+        if (app.fixes.backToTodayItem && app.host.backToToday && menu.items[i]?.user === ITEM_BACK_TO_TODAY) {
+          // `backToTodayItem`: the page loads the new menus; should it stay, the main menu comes back
+          app.host.backToToday();
+          next = SCREEN_MAIN;
+          break;
+        }
+        if (app.fixes.backToTodayItem && app.host.backToToday && i === menu.last) {
+          // `backToTodayItem`: EXIT GAME is one item lower, under BACK TO TODAY
+          return 2;
+        }
         if (i === 0) next = SCREEN_PLAYERS;
         else if (i === 1) next = SCREEN_BEST_SCORES;
         else if (i === 2) next = SCREEN_SETTINGS;
@@ -762,6 +776,8 @@ export class MenuSystem extends AppState implements MouseTaker {
         menu.addItem(L(0x29));
         menu.addItem(L(0x1a));
         menu.addItem(L(0x1b));
+        // `backToTodayItem`: BACK TO TODAY above EXIT GAME, where the page offers it (the panel has room for a sixth item)
+        if (app.fixes.backToTodayItem && app.host.backToToday) menu.addItem(reloadedText('BACK_TO_TODAY', lang.current), ITEM_BACK_TO_TODAY);
         menu.addItem(L(0x1c));
         menu.drawLineBottom(L(HINT_SELECT), CENTER, 0, 0);
         this.prev = 0;
@@ -1072,12 +1088,15 @@ export class MenuSystem extends AppState implements MouseTaker {
     if (w & 1) w += 1;
     const count = own + added.length;
     const step = this.lineH + 2;
-    // the last item's line ends at 45 + 25 (count - 1) + lineH; under it a free line, then the explanation's two
-    // lines (5th and 4th from the bottom), a free line, and the hints (2nd and 1st)
-    let h = 45 + 25 * (count - 1) + this.lineH + step + 4 * step + this.lineH + 26;
+    // the last item's line ends at 45 + 25 (count - 1) + the gap + lineH; under it a free line, then the
+    // explanation's two lines (5th and 4th from the bottom), a free line, and the hints (2nd and 1st)
+    let h = 45 + 25 * (count - 1) + SWITCH_GAP + this.lineH + step + 4 * step + this.lineH + 26;
     h = Math.max(h, menuHeightForItems(count));
     if (h & 1) h += 1;
     menu.init(app, SW >> 1, SH >> 1, w, h);
+    // the switches stand apart, lower by the gap (their text, the cursor bug's place and the mouse's rows)
+    menu.gapAfter = own - 1;
+    menu.gap = SWITCH_GAP;
     menu.addItem(L(0x2f));
     menu.addItem(L(0x30));
     if (own === 3) menu.addItem(L(0x31));
@@ -1102,17 +1121,22 @@ export class MenuSystem extends AppState implements MouseTaker {
 
   /**
    * `settingsPageItems`: the line between the original's items and the switches: two rows of pixels in the middle of
-   * the gap above item `item`, in two of the darker shades of the panel's border (read from the border itself, so
-   * that the line has its colour), across the width the items use.
+   * the space between the text of item `item - 1` and that of item `item` (the gap and the usual space between two
+   * lines), in two of the darker shades of the panel's border (read from the border itself, so that the line has its
+   * colour). It runs under the texts only, from where they start to where the values end: clear of the cursor bug,
+   * which stays left of the texts.
    */
   private drawSeparator(item: number): void {
-    const surf = this.menu.surf;
-    const y = 45 + 25 * item - ((25 - this.font.cellH) >> 1) - 1;
+    const menu = this.menu;
+    const surf = menu.surf;
+    const above = 45 + menu.itemY(item - 1) + this.font.cellH;
+    const below = 45 + menu.itemY(item);
+    const y = ((above + below) >> 1) - 1;
     const mid = surf.height >> 1;
     const light = surf.getPixelRaw(21, mid);
     const dark = surf.getPixelRaw(22, mid);
-    surf.fill(light, { left: 48, top: y, right: surf.width - 48, bottom: y + 1 });
-    surf.fill(dark, { left: 48, top: y + 1, right: surf.width - 48, bottom: y + 2 });
+    surf.fill(light, { left: 80, top: y, right: surf.width - VALUE_RIGHT, bottom: y + 1 });
+    surf.fill(dark, { left: 80, top: y + 1, right: surf.width - VALUE_RIGHT, bottom: y + 2 });
   }
 
   /** `settingsPageItems`: the value of switch item `item`, ON or OFF, at the right end of its row (in place of the one before). */
@@ -1122,7 +1146,7 @@ export class MenuSystem extends AppState implements MouseTaker {
     const T = (name: ReloadedText) => reloadedText(name, this.app.language.current);
     const valueW = Math.max(font.textWidth(T('ON')), font.textWidth(T('OFF')));
     const right = menu.w - VALUE_RIGHT;
-    const y = 45 + 25 * item;
+    const y = 45 + menu.itemY(item);
     menu.surf.fill(PANEL_FILL, { left: right - valueW - 4, top: y, right: menu.w - 24, bottom: y + this.lineH });
     const text = T(on ? 'ON' : 'OFF');
     font.drawText(right - font.seenSpan(text)[1], y, menu.surf, text, 1);

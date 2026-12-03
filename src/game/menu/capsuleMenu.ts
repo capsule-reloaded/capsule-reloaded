@@ -174,6 +174,11 @@ export class CapsuleMenu {
   /** the web addresses written on the panel (addLinkTop), which a click opens */
   links: { url: string; left: number; top: number; right: number; bottom: number }[] = [];
 
+  // Used by the correction `settingsPageItems` only (the original's items are 25 pixels apart, all of them).
+  /** the items after item `gapAfter` (-1: none) are `gap` pixels lower: their text, the cursor bug's place, the mouse's rows */
+  gapAfter = -1;
+  gap = 0;
+
   /** width and height of the panel */
   get w(): number {
     return this.surf.width;
@@ -198,6 +203,9 @@ export class CapsuleMenu {
     this.hints = [];
     this.links = [];
     this.drag = -1;
+    // `settingsPageItems`: no gap between the items
+    this.gapAfter = -1;
+    this.gap = 0;
   }
 
   /**
@@ -283,7 +291,10 @@ export class CapsuleMenu {
     // the cursor bug approaches its place beside the selected item; a closing panel sends it out at the bottom
     const c = this.cursor;
     const tx = f32(this.cx - (this.w >> 1) + 30);
-    const ty = this.state === MENU_CLOSING ? f32(Math.trunc(SH / 5) + SH) : f32(this.sel * 25 - (this.h >> 1) + 31 + this.cy);
+    let ty: number;
+    if (this.state === MENU_CLOSING) ty = f32(Math.trunc(SH / 5) + SH);
+    else if (this.gapAfter >= 0) ty = f32(this.itemY(this.sel) - (this.h >> 1) + 31 + this.cy);
+    else ty = f32(this.sel * 25 - (this.h >> 1) + 31 + this.cy);
     if (c.y < ty) c.y = f32((ty - c.y) * OPEN_SPEED * 2.0 * dt + c.y);
     if (c.y > ty) c.y = f32(c.y - (c.y - ty) * OPEN_SPEED * 2.0 * dt);
     if (c.x < tx) c.x = f32((tx - c.x) * OPEN_SPEED * 2.0 * dt + c.x);
@@ -525,8 +536,16 @@ export class CapsuleMenu {
   addItem(str: string, user = 0): void {
     this.items.push({ text: str, user });
     this.last = this.items.length - 1;
-    if (this.last < this.rows) this.app.font.drawText(80, this.last * 25 + 45, this.surf, str, 1);
+    if (this.last < this.rows) this.app.font.drawText(80, this.itemY(this.last) + 45, this.surf, str, 1);
     else this.redrawPage();
+  }
+
+  /**
+   * How far below the first item item `i` (of the page shown) is: 25 pixels for each item, and the gap below item
+   * `gapAfter` (`settingsPageItems`; without it, as in the original, 25 i).
+   */
+  itemY(i: number): number {
+    return i * 25 + (this.gapAfter >= 0 && i > this.gapAfter ? this.gap : 0);
   }
 
   /** SetSelection: `i` is a byte. */
@@ -641,8 +660,14 @@ export class CapsuleMenu {
     const px = x - this.screenLeft;
     const py = y - this.screenTop - 40;
     if (px < 24 || px >= this.w - 24 || py < 0) return -1;
+    const n = Math.min(this.rows, this.last + 1 - this.page * this.rows);
+    if (this.gapAfter >= 0) {
+      // `settingsPageItems`: the line of each item, 25 pixels high where its text is; nothing in the gap
+      for (let i = 0; i < n; i++) if (py >= this.itemY(i) && py < this.itemY(i) + 25) return i;
+      return -1;
+    }
     const row = Math.floor(py / 25);
-    return row < Math.min(this.rows, this.last + 1 - this.page * this.rows) ? row : -1;
+    return row < n ? row : -1;
   }
 
   /** The slider whose bug or track is at (x, y) of the screen, or -1. */

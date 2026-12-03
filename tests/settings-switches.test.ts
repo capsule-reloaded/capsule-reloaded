@@ -85,7 +85,7 @@ function explanation(m: MenuSystem): number[] {
 function valueArea(m: MenuSystem, i: number): number[] {
   const surf = m.menu.surf;
   const out: number[] = [];
-  for (let y = 45 + 25 * i; y < 45 + 25 * i + 14; y++) for (let x = surf.width - 140; x < surf.width - 24; x++) out.push(surf.getPixelRaw(x, y));
+  for (let y = 45 + m.menu.itemY(i); y < 45 + m.menu.itemY(i) + 14; y++) for (let x = surf.width - 140; x < surf.width - 24; x++) out.push(surf.getPixelRaw(x, y));
   return out;
 }
 
@@ -218,7 +218,7 @@ describe('settingsPageItems: FULL SCREEN and EXACTLY AS IN 2008 on SETTINGS', ()
     tap(s, 'UP');
     expect(explanation(m)).not.toEqual(blank);
     // the mouse: pointing at FULL SCREEN, then at EXACTLY AS IN 2008, which a click switches
-    const at = (i: number): [number, number] => [m.menu.screenLeft + 120, m.menu.screenTop + 52 + 25 * i];
+    const at = (i: number): [number, number] => [m.menu.screenLeft + 120, m.menu.screenTop + 52 + m.menu.itemY(i)];
     s.app.onMouse(MOUSE_MOVE, ...at(3));
     frames(s, 1);
     expect(explanation(m)).toEqual(blank);
@@ -231,6 +231,33 @@ describe('settingsPageItems: FULL SCREEN and EXACTLY AS IN 2008 on SETTINGS', ()
     frames(s, 1);
     expect(s.page.sets).toEqual([true]);
     expect(m.screen).toBe(SCREEN_SETTINGS);
+  });
+
+  it('the switches stand apart: a gap with the line in it, clear of the cursor bug; the bug and the mouse follow the gap', () => {
+    const s = run('reloaded', { full: true, pure: true });
+    const m = settings(s);
+    const menu = m.menu;
+    expect([menu.itemY(2), menu.itemY(3), menu.itemY(4)]).toEqual([50, 75 + 20, 100 + 20]);
+    // the line: the only pixels between the texts of LANGUAGES and FULL SCREEN, from the texts' left edge on
+    const surf = menu.surf;
+    const lit: number[] = [];
+    for (let y = 45 + menu.itemY(2) + s.app.font.cellH; y < 45 + menu.itemY(3); y++)
+      for (let x = 24; x < surf.width - 24; x++) if (surf.getPixelRaw(x, y) !== 0x101010) lit.push(y * 10000 + x);
+    expect(lit.length).toBeGreaterThan(0);
+    const ys = [...new Set(lit.map((v) => Math.floor(v / 10000)))];
+    expect(ys.length).toBe(2);
+    expect(Math.min(...lit.map((v) => v % 10000))).toBe(80);
+    // the cursor bug rests beside each item, also the lower ones, always left of the line (its right edge is under 80)
+    for (let i = 0; i < 5; i++) {
+      select(s, m, i);
+      frames(s, 60);
+      expect(Math.round(menu.cursor.y - menu.screenTop)).toBe(31 + menu.itemY(i));
+      expect(menu.cursor.x - menu.screenLeft + 40).toBeLessThanOrEqual(80);
+    }
+    // the mouse: each item's line, nothing in the gap
+    expect(menu.itemAt(menu.screenLeft + 120, menu.screenTop + 40 + menu.itemY(3) + 3)).toBe(3);
+    expect(menu.itemAt(menu.screenLeft + 120, menu.screenTop + 40 + 75 + 5)).toBe(-1);
+    expect(menu.itemAt(menu.screenLeft + 120, menu.screenTop + 40 + menu.itemY(4) + 24)).toBe(4);
   });
 
   it('Esc still goes back to the main menu, also from a switch', () => {

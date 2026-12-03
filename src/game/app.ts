@@ -81,6 +81,8 @@ export interface Host {
    * goes to that page. Absent where there is no such choice.
    */
   pure2008?: { get(): boolean; set(on: boolean): void };
+  /** `backToTodayItem`: leave the 2008 mode for the new menus (the BACK TO TODAY item of the main menu). Absent where there are none. */
+  backToToday?(): void;
 }
 
 /**
@@ -1211,12 +1213,13 @@ export class CapsuleApp {
    * Same draw: every field draws its bugs, its capsules and its rewards from random numbers of its own, all started
    * from the same seed at each level or round (src/game/play/playground.ts, `Playground.draws`). On in a match of
    * two to four players of the modern pages that asked for it (`MatchSetup.sameDraw`), and in the original menus'
-   * two-player game with SAME DRAW on (correction `sameDrawOption`). Off, everything comes from `rng` as in the
-   * original.
+   * two-player game with SAME DRAW on (correction `sameDrawOption`), and in a one-player match with a seed (the modern
+   * menus' daily challenge: everybody who plays it that day gets the same bugs and capsules). Off, everything comes
+   * from `rng` as in the original.
    */
   sameDrawOn(): boolean {
     const m = this.match;
-    if (m) return m.sameDraw === true && m.players >= 2;
+    if (m) return m.sameDraw === true && (m.players >= 2 || m.seed !== undefined);
     return this.fixes.sameDrawOption && this.settings.sameDraw && this.settings.players === 2;
   }
 

@@ -175,15 +175,22 @@ export interface Fixes {
    */
   titleBlack: boolean;
   /**
-   * Added: two items on the SETTINGS screen, under a thin line below SOUNDS, CONTROLS and LANGUAGES: FULL SCREEN
-   * and EXACTLY AS IN 2008 (the `?2008` page: the 2008 game with only its worst bugs corrected), each with its
-   * value, ON or OFF, on its row; Enter or a click switches it there, without leaving the screen. While EXACTLY AS
-   * IN 2008 is selected, two lines under the items explain it. The page does the switching
+   * Added: two items on the SETTINGS screen, set apart below SOUNDS, CONTROLS and LANGUAGES by a gap with a thin
+   * line: FULL SCREEN and EXACTLY AS IN 2008 (the `?2008` page: the 2008 game with only its worst bugs corrected), each
+   * with its value, ON or OFF, on its row; Enter or a click switches it there, without leaving the screen. While
+   * EXACTLY AS IN 2008 is selected, two lines under the items explain it. The page does the switching
    * (`Host.fullScreen`, `Host.pure2008`): an item shows only when the page offers it (the TV app has no full
    * screen item; the tests and the replays have neither and see the original's screen). Erwin, 3 December 2026:
    * "add a FULL SCREEN toggle in Settings ... and below full screen add a Pure original toggle".
    */
   settingsPageItems: boolean;
+  /**
+   * Added: BACK TO TODAY in the main menu, above EXIT GAME: it leaves the 2008 mode for the new menus (the page
+   * forgets the 2008 mode and loads them), so that a TV remote, a gamepad or the keyboard can do what the corner
+   * button does. Shown only when the page offers it (`Host.backToToday`: the classic pages, the TV app's too); the
+   * tests and the replays see the original's main menu. Erwin, 3 December 2026.
+   */
+  backToTodayItem: boolean;
 
   // Implemented and shown; Erwin kept the original's way: off in RELOADED.
   /**
@@ -237,6 +244,7 @@ export const ORIGINAL: Readonly<Fixes> = {
   repoAddress: false,
   titleBlack: false,
   settingsPageItems: false,
+  backToTodayItem: false,
   cursorBlinks: false,
   savesAtOnce: false,
 };
@@ -284,6 +292,7 @@ export const LEGACY: Readonly<Fixes> = {
   keyboardNames: true,
   titleBlack: true,
   settingsPageItems: true,
+  backToTodayItem: true,
 };
 
 /** What the published game runs with. */
@@ -323,6 +332,7 @@ export const RELOADED: Readonly<Fixes> = {
   repoAddress: true,
   titleBlack: true,
   settingsPageItems: true,
+  backToTodayItem: true,
   // the original's way is kept
   slideRepeat: false,
   cursorBlinks: false,
