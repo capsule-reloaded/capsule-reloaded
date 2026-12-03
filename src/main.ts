@@ -1,6 +1,7 @@
 import dataHashes from 'virtual:capsule-data';
 import { watchForUpdates } from './app/update.ts';
 import { loadAssets, modernPage, Shell } from './platform/shell.ts';
+import { mode2008On, mode2008Page } from './platform/modes.ts';
 
 const BASE = import.meta.env.BASE_URL + 'data/';
 
@@ -11,6 +12,11 @@ function dataUrl(path: string): string {
 }
 
 async function boot(): Promise<void> {
+  // Options > 2008 mode on: the game opens in it (its corner button leads back and turns it off)
+  if (modernPage() && mode2008On()) {
+    location.replace(mode2008Page());
+    return;
+  }
   // a page served from the browser's cache right after a release reloads before anything else
   watchForUpdates();
   const canvas = document.getElementById('game') as HTMLCanvasElement;

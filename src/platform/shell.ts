@@ -16,6 +16,7 @@ import { charOf, codeOf, codeOfDik, dikOf, printsCharacter, vkOf } from './keys.
 import { md5 } from './md5.ts';
 import { MouseMenus } from './mouse.ts';
 import { showModeBar } from './modeBar.ts';
+import { toNewMenus } from './modes.ts';
 import { decodePng } from './png.ts';
 import { isTouchDevice, TouchControls } from './touch.ts';
 import type { MatchResult } from '../game/modern.ts';
@@ -382,7 +383,7 @@ export class Shell {
     // the TV app on a classic page (entered from the new menus' Options): EXIT goes back to the new menus, which
     // leave the app with their own Leave
     if (exit && !this.modern) {
-      location.href = location.pathname;
+      toNewMenus();
       return;
     }
     if (exit) {

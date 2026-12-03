@@ -6,7 +6,7 @@ import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { useMenu } from './ctx.ts';
 import { Hints, Panel, Stepper, Toggle, TopBar } from './ui.tsx';
-import { Icon } from './icons.tsx';
+import { mode2008On, mode2008Page, pure2008, setMode2008, setPure2008 } from '../platform/modes.ts';
 
 /** The game's repository: its code, its releases and its issues. */
 export const REPO_URL = 'https://github.com/capsule-reloaded/capsule-reloaded';
@@ -18,32 +18,7 @@ export function pageWith(query: string): string {
   return `${location.pathname}?${query}`;
 }
 
-/** Options > 2008 mode > Pure original: kept on this device. */
-const PURE_KEY = 'capsule.modern.pure2008';
-
-export function pure2008(): boolean {
-  try {
-    return localStorage.getItem(PURE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function setPure2008(on: boolean): void {
-  try {
-    localStorage.setItem(PURE_KEY, on ? '1' : '0');
-  } catch {
-    // (a browser that keeps nothing: the choice lasts for this visit's screen only)
-  }
-}
-
-/**
- * The page of the 2008 mode, one button as in Boom Buds: the 2008 game with its menus and today's fixes (`?classic`),
- * or, with Pure original on, everything as in 2008 but the worst bugs (`?2008`).
- */
-export function mode2008Page(): string {
-  return pageWith(pure2008() ? '2008' : 'classic');
-}
+export { mode2008Page } from '../platform/modes.ts';
 
 export function Options(): JSX.Element {
   const ctx = useMenu();
@@ -119,20 +94,32 @@ export function Options(): JSX.Element {
         <div class="col">
           <Panel title={t('mode2008')}>
             <p class="muted">{t('classicText')}</p>
+            {/* one switch, as Boom Buds' 1997 mode; its own choice (Pure original) and the way in only once it is on */}
             <Toggle
-              label={t('pure2008')}
-              help={t('pure2008Help')}
-              value={pure2008()}
+              label={t('mode2008Toggle')}
+              help={t('mode2008Help')}
+              value={mode2008On()}
               onChange={(on) => {
-                setPure2008(on);
+                setMode2008(on);
                 redraw((x) => x + 1);
               }}
             />
-            <div class="row wrap">
-              <a class="btn" href={mode2008Page()}>
-                <Icon name="retro" /> {t('mode2008')}
-              </a>
-            </div>
+            {mode2008On() && (
+              <div class="sub-options">
+                <Toggle
+                  label={t('pure2008')}
+                  help={t('pure2008Help')}
+                  value={pure2008()}
+                  onChange={(on) => {
+                    setPure2008(on);
+                    redraw((x) => x + 1);
+                  }}
+                />
+                <a class="mode2008 go2008" href={mode2008Page()}>
+                  ▶ {t('mode2008')}
+                </a>
+              </div>
+            )}
           </Panel>
           <Panel title={t('about')}>
             <p class="muted">{t('aboutText')}</p>

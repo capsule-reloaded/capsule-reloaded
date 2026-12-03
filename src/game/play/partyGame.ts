@@ -30,11 +30,15 @@ import { reloadedText } from './reloadedTexts.ts';
 import { TheGame } from './theGame.ts';
 
 const PANEL = 0x101010;
-/** where the panels and fields are, top to bottom */
-const TOP_Y = 10;
+/**
+ * where the panels and fields are, top to bottom: as in the two-player game, a field stands right under its top
+ * panel (the field has no top edge: the panel's bottom edge is its top, with no band of the background between)
+ * and the whole is centred on the picture's height
+ */
+const TOP_Y = 15;
 const TOP_H = 120;
-const FIELD_Y = 140;
-const BOTTOM_Y = 630;
+const FIELD_Y = TOP_Y + TOP_H;
+const BOTTOM_Y = FIELD_Y + 480 + 10;
 const BOTTOM_H = 170;
 const FIELD_W = 336;
 /** the GAME OVER panel over a field out of the round: near its top, clear of the dialogs in the middle of the picture */

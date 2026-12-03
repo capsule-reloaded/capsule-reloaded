@@ -98,6 +98,8 @@ export const EN = {
   classicText: 'Capsule SE as it was in 2008, its menus included, faithful to the original: only its annoying bugs are fixed.',
   pure2008: 'Pure original',
   pure2008Help: "Off: the 2008 game with today's fixes. On: everything exactly as in 2008, only the worst bugs fixed.",
+  mode2008Help: 'On: the game opens in its 2008 version, menus included, until you choose New menus in its top right corner.',
+  mode2008Toggle: 'Play in 2008 mode',
   newMenus: 'New menus',
   originalMenus: 'Original menus',
   mode2008: '2008 mode',
