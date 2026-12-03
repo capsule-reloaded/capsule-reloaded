@@ -67,6 +67,10 @@ Still to do:
 
 ## Later
 
+* **Play with anyone online.** One button that joins a public queue and starts a match as soon as someone else
+  waits, with quick emoji reactions during the match. It works without a server (the same public relays as the
+  rooms), but it only makes sense once enough people play at the same time; until then a queue would leave
+  players waiting. Kept for later (Erwin, 3 December 2026).
 * **Continuous music.** In the original the music plays once, then starts again after a random silence of
   about a minute. Kept as it is (Erwin, 24 November 2026); an option could play it without gaps.
 * **Options the original lacks**: colour-blind friendly capsules. (The separate music volume was added on
