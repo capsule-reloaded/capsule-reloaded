@@ -286,8 +286,12 @@ export class CapsuleApp {
   muted = false;
   /** the pads of the last step (`stepPads`): the dialog keys are their edges */
   readonly pads = new Uint8Array(modern.MAX_PLAYERS);
-  /** between the voices and the host's output while `modern` is set: what the output heard (`syncSound`) */
-  private follower: SoundFollower | null = null;
+  /**
+   * between the voices and the host's output while `modern` is set: what the output heard (`syncSound`). Kept in a
+   * holder made with the app, which snapshots leave out whole: what the output heard is never rolled back, and
+   * neither is the follower itself, whenever it was made (src/game/modern.ts, snapshotSkip).
+   */
+  private readonly soundLink: { follower: SoundFollower | null } = { follower: null };
   /** what snapshots leave out, made with the first one */
   private snapshotRules: Set<object> | null = null;
   /**
@@ -1014,7 +1018,7 @@ export class CapsuleApp {
   /** Where the voices are heard: nowhere while `muted`; on the modern pages through the follower (`syncSound`). */
   private soundOutput(clock: { ticks(): number; frequency: number }): SoundOutput {
     if (this.muted || this.soundModelOnly) return silentOutput;
-    if (this.modern) return (this.follower ??= new SoundFollower(() => this.host.sound ?? silentOutput, clock));
+    if (this.modern) return (this.soundLink.follower ??= new SoundFollower(() => this.host.sound ?? silentOutput, clock));
     return this.host.sound ?? silentOutput;
   }
 
@@ -1101,7 +1105,8 @@ export class CapsuleApp {
 
   /** The modern pages: what is heard follows the voices' model again (after muted frames or a loadState). */
   syncSound(): void {
-    if (!this.muted && this.follower) this.follower.follow(this.sound);
+    const f = this.soundLink.follower;
+    if (!this.muted && f) f.follow(this.sound);
   }
 
   /** The modern pages, while their menus are shown: the menu music on or off (`now`: start it at once). */

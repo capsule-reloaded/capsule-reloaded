@@ -65,6 +65,11 @@ export interface MenuContext {
   setJoinHook(h: JoinHook | null): void;
   /** the screen's own Start (a gamepad's Start button), or null */
   setStartAction(f: (() => void) | null): void;
+  /**
+   * the screen's own Back (its top bar's Back button, which then also answers Escape, a gamepad's B and the TV
+   * remote's Back), or null for the menus' own (the screen before)
+   */
+  setBackAction(f: (() => void) | null): void;
   device: DeviceKind;
   touchScreen: boolean;
   keyboards: boolean;

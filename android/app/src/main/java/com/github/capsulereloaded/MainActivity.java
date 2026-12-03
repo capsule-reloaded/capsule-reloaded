@@ -466,7 +466,10 @@ public final class MainActivity extends Activity implements InputManager.InputDe
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
-        if (nativeAudio != null) nativeAudio.setActive(webView != null && webView.hasWindowFocus());
+        if (nativeAudio != null) {
+            nativeAudio.resume();
+            nativeAudio.setActive(webView != null && webView.hasWindowFocus());
+        }
         if (webView != null) configureDisplay();
         if (webView != null) webView.onResume();
         emit(json("type", "lifecycle", "action", "resume"));
@@ -475,7 +478,8 @@ public final class MainActivity extends Activity implements InputManager.InputDe
 
     @Override protected void onPause() {
         resumed = false;
-        if (nativeAudio != null) { nativeAudio.setActive(false); nativeAudio.stopAll(); }
+        // (the one-shots stop, the page's voices pause until onResume: the page, hidden, stops them itself)
+        if (nativeAudio != null) nativeAudio.pause();
         // (tv.js lets go of everything: the sticks are sent again from their next movement)
         lastAxes.clear();
         emit(json("type", "lifecycle", "action", "pause"));

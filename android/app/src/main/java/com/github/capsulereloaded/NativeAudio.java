@@ -15,6 +15,8 @@ import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -50,6 +52,8 @@ final class NativeAudio {
     private static final int STREAMS_PER_POOL = 16;
     /** one-shot sounds remembered, to stop them when the app loses the screen */
     private static final int ONE_SHOTS_KEPT = 64;
+    /** the page's voices remembered, to stop them all (stopAll); the page stops each when its sound model does */
+    private static final int PAGE_STREAMS_KEPT = 256;
 
     /** What this class needs of a SoundPool (an interface, so that the JVM tests can stand in for it). */
     interface Pool {
@@ -61,6 +65,7 @@ final class NativeAudio {
         void setRate(int stream, float rate);
         void setLoop(int stream, int loop);
         void autoPause();
+        void autoResume();
         void release();
     }
 
@@ -74,6 +79,7 @@ final class NativeAudio {
         @Override public void setRate(int stream, float rate) { pool.setRate(stream, rate); }
         @Override public void setLoop(int stream, int loop) { pool.setLoop(stream, loop); }
         @Override public void autoPause() { pool.autoPause(); }
+        @Override public void autoResume() { pool.autoResume(); }
         @Override public void release() { pool.release(); }
     }
 
@@ -97,6 +103,10 @@ final class NativeAudio {
     private final Set<String> failed = new HashSet<>();
     /** streams of play(), newest last */
     private final ArrayDeque<Integer> oneShots = new ArrayDeque<>();
+    /** streams of playStream() the page has not stopped, oldest first */
+    private final LinkedHashSet<Integer> pageStreams = new LinkedHashSet<>();
+    /** the app is paused: the page's voices are paused with it (pause / resume) */
+    private boolean paused;
     /** sounds the page played with Web Audio although the app is there, by reason (noteWebSound) */
     private final Map<String, Integer> webSounds = new TreeMap<>();
     private int next;
@@ -317,7 +327,14 @@ final class NativeAudio {
         }
         plays++;
         streams++;
-        return handle(sample.pool, stream);
+        int h = handle(sample.pool, stream);
+        pageStreams.add(h);
+        if (pageStreams.size() > PAGE_STREAMS_KEPT) {
+            Iterator<Integer> oldest = pageStreams.iterator();
+            oldest.next();
+            oldest.remove();
+        }
+        return h;
     }
 
     private Pool poolOfHandle(int handle) {
@@ -326,6 +343,7 @@ final class NativeAudio {
     }
 
     synchronized void stopStream(int handle) {
+        pageStreams.remove(handle);
         Pool pool = poolOfHandle(handle);
         if (pool != null) pool.stop(streamOf(handle));
     }
@@ -374,11 +392,34 @@ final class NativeAudio {
         oneShots.clear();
     }
 
-    /** Every sound stops (the app is paused, the page reloads, or the page asks). */
-    synchronized void stopAll() {
-        // Sounds are short: pausing them stops them; autoResume is never called, so nothing replays later.
+    /**
+     * The app is paused (another app or the TV's home screen has it): the one-shots stop and the page's voices
+     * pause where they are. The page hears of it too (it is hidden, src/platform/shell.ts) and then stops its
+     * voices itself, which it starts again when it is shown; if it is not hidden, {@link #resume} lets them go on,
+     * so that a looping voice the page thinks is playing (the speed-up tick) is heard again.
+     */
+    synchronized void pause() {
+        setActive(false);
+        if (paused || released) return;
+        paused = true;
         for (Pool pool : pools) if (pool != null) pool.autoPause();
-        oneShots.clear();
+    }
+
+    /** The app has the screen again: what {@link #pause} paused plays on (what the page stopped meanwhile does not). */
+    synchronized void resume() {
+        if (!paused || released) return;
+        paused = false;
+        for (Pool pool : pools) if (pool != null) pool.autoResume();
+    }
+
+    /** Every sound stops (the page reloads, or the page asks): stopped, so that no resume() brings one back. */
+    synchronized void stopAll() {
+        stopOneShots();
+        for (int h : pageStreams) {
+            Pool pool = poolOfHandle(h);
+            if (pool != null) pool.stop(streamOf(h));
+        }
+        pageStreams.clear();
     }
 
     synchronized String diagnostics() {
@@ -405,5 +446,6 @@ final class NativeAudio {
         byId.clear();
         early.clear();
         oneShots.clear();
+        pageStreams.clear();
     }
 }

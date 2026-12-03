@@ -25,22 +25,30 @@ not been on a real television yet.
 
 The app loads the default page, so it opens on the modern menus. There `__capsule.backMeans()` answers `'back'`
 on every menu screen (Back goes to the previous screen; on the main menu it asks whether to leave the app) and
-during a game's dialogs, and `'pause'` during play.
+during a game's dialogs, and `'pause'` during play. The same buttons work on the original menus (`?classic`,
+`?2008`), with the differences in the last two columns.
 
-| On the TV | Move | Drop faster | Turn | Pause | In menus |
-|---|---|---|---|---|---|
-| Gamepad | d-pad or left stick | down | A (or X, RB) clockwise, B (or Y, LB) the other way | Start | up / down, A accepts, B goes back, left / right move a slider |
-| TV remote | left / right | down | OK | Back | up / down, OK accepts, Back goes back |
-| Keyboard (USB or Bluetooth) | as on a computer | | | Esc | arrows, Enter, Esc |
+| On the TV | Move | Drop faster | Turn anticlockwise | Turn clockwise | Pause | In menus | Original menus (`?classic`, `?2008`) |
+|---|---|---|---|---|---|---|---|
+| Gamepad | d-pad or left stick | down | A, X, LB (LT) | B, Y, RB (RT) | Start or Select | d-pad or stick from button to button, A accepts, B goes back | no triggers; in menus up / down, A accepts, B or Start goes back, left / right move a slider |
+| TV remote | left / right | down | OK | up | Back | arrows from button to button, OK accepts, Back goes back | up does not turn (the original has no up in play) |
+| Keyboard (USB or Bluetooth) | as on a computer | | | | Esc | arrows, Enter, Esc | the same |
 
-One player: the remote or the first gamepad (they act as one). Two players: the first gamepad plays the right
-field, the second gamepad the left field, as the original assigns its joysticks. With fewer than two gamepads
-the remote takes the free field in a two-player game (the left one beside a gamepad), so a remote and one
-gamepad are enough; a keyboard's two key sets work too. In menus a button counts once per press and a quick press is never lost (the original
-looked at its joysticks ten times a second and repeated held buttons). EXIT GAME on the main menu closes the
-app.
+(LT and RT, the triggers: on the modern page only. The original menus read three buttons per gamepad, as the
+original's joysticks had: A, X and LB are one, B, Y and RB another, Start and Select the third: see
+`src/platform/gamepads.ts`.)
 
-Typing a name for the best-score tables needs a keyboard; without one, Enter keeps "NAMELESS".
+**Who plays which field.** On the modern page every player joins on the Local game screen with the button of
+their own controller (OK held on the remote), and the fields go left to right in the order the players joined;
+a gamepad or a remote that plays nobody still pauses the match (Start, or the remote's Back). On the original
+menus: one player plays with the remote or the first gamepad (they act as one); in a two-player game the first
+gamepad plays the left field (PLAYER 1) and the second the right field (PLAYER 2), and the remote plays the
+field no gamepad has, so a remote and one gamepad are enough ([DIFFERENCES.md](../docs/DIFFERENCES.md), rows 9b
+and A6). In menus a button counts once per press and a quick press is never lost (the original looked at its
+joysticks ten times a second and repeated held buttons). EXIT GAME on the original main menu closes the app.
+
+On the original menus, typing a name for the best-score tables needs a keyboard; without one, Enter keeps
+"NAMELESS". The modern menus let the remote or a gamepad pick it letter by letter.
 
 ## What the game and the TV app give each other
 
@@ -158,16 +166,20 @@ which `AssetManager.openFd` needs); the website (`npm run build`, `dist/`) does 
 folder without the game's sounds (`tests/standin`) gives none.
 
 **Loading.** At start-up the page asks for every effect (`preloadSounds`). They decode one at a time while the
-intro shows, so that it keeps its frame rate, and all at once (`hurrySounds`) from the first key press, or as
-soon as a sound is needed before it is loaded. Paths are relative to `index.html` (`native-sounds/blop.wav`).
+intro and the menus show, so that they keep their frame rate (four decoders at once took every core of a TV for
+seconds), and all at once (`hurrySounds`) when a match starts, or as soon as a sound is needed before it is
+loaded (Web Audio plays that one meanwhile). Paths are relative to `index.html` (`native-sounds/blop.wav`).
 Four pools of 16 streams: the game never has more than 7 voices on one pool (the 21 effects in turn over the
 four pools, the tick's two voices on one).
 
 **Silence.** Nothing sounds before the first key press, on either side (the page's rule for Web Audio). When
 the page is hidden (the app in the background) it stops its voices on both sides; when it shows again it starts
 every voice the game considers playing from where the game has it: from the beginning on `SoundPool`, from
-elsewhere on Web Audio. `onPause` also stops every native sound. Losing the window's focus without a pause (a
-panel of the TV over the app) leaves the page's voices playing, on both sides, as Web Audio always did; only
+elsewhere on Web Audio. `onPause` stops Boom Buds' one-shot sounds and pauses the page's voices on `SoundPool`
+(`autoPause`), and `onResume` lets them go on (`autoResume`): those the page stopped meanwhile (it was hidden)
+stay stopped, and a page that was not hidden finds its voices playing as it thinks they are (a looping tick
+included). `stopSounds()` and a page reload stop every voice for good. Losing the window's focus without a pause
+(a panel of the TV over the app) leaves the page's voices playing, on both sides, as Web Audio always did; only
 the sounds of Boom Buds' `playSound` stop then.
 
 **Diagnostics.** `AndroidHost.getAudioInfo()` gives `loaded` and `requested` sounds, `plays` (native),

@@ -84,9 +84,15 @@ export class Hub {
       if (!net || !net.sees(q.from)) continue;
       if (q.input) {
         const m = decodeInputMsg(q.input);
-        if (m && net.onInput) net.onInput(m);
+        if (m && net.onInput) net.onInput(m, q.from);
       } else if (q.ctl) net.receiveCtl(q.from, q.ctl);
     }
+  }
+
+  /** The link between machines `a` and `b` breaks (each loses the other; both keep their other links). */
+  cut(a: number, b: number): void {
+    this.nets.get(a)?.memberGone(b);
+    this.nets.get(b)?.memberGone(a);
   }
 
   /** Machine `id` leaves (its connection is gone for everybody). */
@@ -102,8 +108,8 @@ export class FakeNet implements MatchNet {
   readonly myId: number;
   hostId: number;
   role: 'host' | 'client';
-  members: { id: number; name: string; stale?: boolean }[] = [];
-  onInput: ((msg: InputMsg & { round: number }) => void) | null = null;
+  members: { id: number; name: string; stale?: boolean; away?: boolean }[] = [];
+  onInput: ((msg: InputMsg & { round: number }, from: number) => void) | null = null;
   hostLost = false;
   aborted = false;
   inMatch = false;

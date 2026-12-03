@@ -1,5 +1,5 @@
-// Generic GGPO-style rollback session (ported from Boom Buds; `rebase` and `remoteAcked` are new: the host's
-// state after a desync, src/net/netMatch.ts).
+// Generic GGPO-style rollback session (ported from Boom Buds; `remoteAcked` and the checks of what peers send
+// are new).
 //
 // Every peer simulates the full game deterministically from the same inputs. Local inputs are applied
 // after an optional input delay and broadcast; remote inputs are predicted (last known input repeated)
@@ -26,6 +26,12 @@ export interface InputMsg {
 }
 
 export const HISTORY = 512; // input ring buffer size in ticks (8.5 s at 60 Hz)
+/**
+ * Inputs further ahead of this machine than this are refused: no peer can be that far ahead (it stalls
+ * maxPrediction ticks past what it knows of ours), and storing them would overwrite the ring's entries of the
+ * ticks still needed.
+ */
+export const AHEAD = HISTORY / 4;
 /** state snapshots kept: a rollback never goes deeper than maxPrediction + 1 ticks */
 const SNAPS = 64;
 
@@ -44,7 +50,8 @@ export class RollbackSession<S> {
   private snapshots: (S | undefined)[] = new Array(SNAPS);
   /** local players whose inputs every peer knows anyway (empty slots): never broadcast */
   readonly quiet = new Set<number>();
-  private resendFrom = new Map<number, number>();
+  /** players taken over: their inputs are sent again from `from` until tick `until` (peers may have missed them) */
+  private resendFrom = new Map<number, { from: number; until: number }>();
   private rollbackFrom = Infinity;
   private remoteNow: Int32Array;
   private remoteAck: Int32Array;
@@ -113,16 +120,25 @@ export class RollbackSession<S> {
     return m === Infinity ? this.tick + this.inputDelay : m;
   }
 
-  /** Feed an input message received from a peer. */
+  /**
+   * Feed an input message received from a peer (the caller checked that it comes from the machine that plays
+   * `player`). Values out of range are refused: a player of this session, ticks inside the ring around ours,
+   * bytes for inputs.
+   */
   receive(msg: InputMsg): void {
     const p = msg.player;
-    if (p < 0 || p >= this.players || this.local.has(p)) return;
-    if (msg.now > this.remoteNow[p]) this.remoteNow[p] = msg.now;
-    if (msg.ack > this.remoteAck[p]) this.remoteAck[p] = msg.ack;
+    if (!Number.isInteger(p) || p < 0 || p >= this.players || this.local.has(p)) return;
+    if (!Number.isInteger(msg.tick) || !Array.isArray(msg.inputs)) return;
+    const horizon = this.tick + AHEAD;
+    if (Number.isInteger(msg.now) && msg.now > this.remoteNow[p]) this.remoteNow[p] = Math.min(msg.now, horizon);
+    // (nobody can have acknowledged inputs this machine has not made yet: a larger ack would stop it sending them)
+    if (Number.isInteger(msg.ack) && msg.ack > this.remoteAck[p]) this.remoteAck[p] = Math.min(msg.ack, this.tick + this.inputDelay - 1);
     for (let k = 0; k < msg.inputs.length; k++) {
       const t = msg.tick + k;
       if (t <= this.tick - HISTORY + 2) continue;
+      if (t > horizon) break;
       const v = msg.inputs[k];
+      if (!Number.isInteger(v) || v < 0 || v > 255) continue;
       if (!this.record(p, t, v)) continue;
       if (t < this.tick && this.used[p][t % HISTORY] !== v) this.rollbackFrom = Math.min(this.rollbackFrom, t);
     }
@@ -223,9 +239,9 @@ export class RollbackSession<S> {
       let from = Math.max(minAck + 1, last - 63, 0);
       const rf = this.resendFrom.get(p);
       if (rf !== undefined) {
-        // inputs of a player we took over: peers forgot them from `rf`, resend for a while
-        if (this.tick > rf + 120) this.resendFrom.delete(p);
-        else from = Math.min(from, Math.max(rf, last - 200));
+        // inputs of a player we took over: peers forgot them from `rf.from` (or never got them), resend for a while
+        if (this.tick > rf.until) this.resendFrom.delete(p);
+        else from = Math.min(from, Math.max(rf.from, last - 200, 0));
       }
       if (from > last) {
         // still send a heartbeat so peers learn our tick / ack
@@ -240,13 +256,17 @@ export class RollbackSession<S> {
 
   /**
    * A player's machine left: from now on this peer produces its inputs (AI or neutral). Returns the first
-   * tick taken over; the other peers must accept this peer's inputs from that tick on (forceFrom).
+   * tick taken over; the other peers must accept this peer's inputs from that tick on (forceFrom). The inputs
+   * of p this peer knows from before that tick are sent again too, from the first one some other peer has not
+   * acknowledged: a peer that lost its link to p's machine before this one did never got them otherwise.
    */
   takeOver(p: number): number {
     if (this.local.has(p)) return this.tick;
     const from = this.lastConfirmed[p] + 1;
+    let resend = from;
+    for (let q = 0; q < this.players; q++) if (q !== p && !this.local.has(q)) resend = Math.min(resend, this.remoteAck[q] + 1);
     this.local.add(p);
-    this.resendFrom.set(p, from);
+    this.resendFrom.set(p, { from: Math.max(0, resend), until: this.tick + 120 });
     for (let t = from; t < this.tick + this.inputDelay; t++) {
       const v = this.inputFor(p, t);
       this.record(p, t, v);
@@ -267,28 +287,11 @@ export class RollbackSession<S> {
     this.lastConfirmed[p] = Math.min(this.lastConfirmed[p], from - 1);
   }
 
-  /**
-   * Take `state` as the state at the start of tick `t` (another machine's, after a desync) and simulate again
-   * from there at the next sync. False when tick `t` is out of the snapshot ring (too old, or not reached yet).
-   */
-  rebase(t: number, state: S): boolean {
-    if (t < 0 || t > this.tick || t <= this.tick - SNAPS) return false;
-    this.snapshots[t % SNAPS] = state;
-    if (t === this.tick) this.game.loadState(state);
-    else this.rollbackFrom = Math.min(this.rollbackFrom, t);
-    return true;
-  }
-
   /** Highest tick whose inputs every remote machine has acknowledged (-1 before the first; Infinity alone). */
   remoteAcked(): number {
     let m = Infinity;
     for (let p = 0; p < this.players; p++) if (!this.local.has(p)) m = Math.min(m, this.remoteAck[p]);
     return m;
-  }
-
-  /** Stored state after simulating tick t (i.e. at the start of tick t + 1), if still in the ring. */
-  snapshotAfter(t: number): S | undefined {
-    return t + 1 <= this.tick && t + 1 > this.tick - SNAPS ? this.snapshots[(t + 1) % SNAPS] : undefined;
   }
 
   /** Inputs actually used to simulate tick t (for replays / debugging). */

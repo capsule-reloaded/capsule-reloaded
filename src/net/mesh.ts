@@ -301,7 +301,8 @@ export class Mesh {
 
   constructor(sig: Signaler) {
     this.sig = sig;
-    this.unsub.push(sig.on('signal', (m) => void this.onSignal(Number(m.from), m.data as SignalData)));
+    // (a signal that fails, for a connection given up meanwhile, say, is that connection's end, not an error of the page)
+    this.unsub.push(sig.on('signal', (m) => void this.onSignal(Number(m.from), m.data as SignalData).catch((e) => console.warn('network: a signal failed', e))));
     this.unsub.push(sig.on('peer-left', (m) => this.drop(Number(m.peer))));
   }
 
@@ -381,6 +382,9 @@ export class Mesh {
         if (!servers) return;
         p = this.create(from, 'peer', servers);
       }
+      // (an answer to an offer this connection no longer waits for: a late copy, or one of a connection tried
+      // again; taking it would throw)
+      if (data.sdp.type === 'answer' && p.pc.signalingState !== 'have-local-offer') return;
       await p.pc.setRemoteDescription(data.sdp);
       if (data.sdp.type === 'offer') {
         const answer = await p.pc.createAnswer();

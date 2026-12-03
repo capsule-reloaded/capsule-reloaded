@@ -14,7 +14,7 @@ import { anyButton } from '../input/gamepads.ts';
 import { text } from './strings.ts';
 import { linkCode, type OnlineState } from './online.tsx';
 import type { LobbyModel } from './lobbyModel.ts';
-import { NetMatch, type NetStart } from '../net/netMatch.ts';
+import { NetMatch, type EndReason, type NetStart } from '../net/netMatch.ts';
 import type { ControlSet } from '../input/sets.ts';
 
 type Phase = 'intro' | 'menus' | 'match';
@@ -79,6 +79,9 @@ export class ModernPage implements ModernHooks {
 
   onKey(e: KeyboardEvent, code: string, down: boolean): void {
     if (down) learnKey(e);
+    // keys sent by the page itself (the menus' gamepad and remote navigation, src/menu/nav.ts) come without their
+    // release: they are the menus' business, never keys held for the players
+    if (!e.isTrusted) return;
     if (down) this.keys.press(code);
     else this.keys.release(code);
     if (down && e.altKey && (code === 'Enter' || code === 'NumpadEnter')) {
@@ -135,9 +138,13 @@ export class ModernPage implements ModernHooks {
     if (this.phase !== 'match' || !n) return;
     const s = this.app.state;
     const dialog = !!s && s.acceptsJoyNav() !== 0;
+    // (a gamepad or the TV remote that plays nobody pauses with this machine's first player, and Enter and Esc work
+    // the dialogs with it when nobody here plays with keys)
+    const first = n.sets.findIndex((s) => !!s);
+    const stray = first >= 0 ? this.reader.strayBits(n.sets, dialog) | (n.firstKeys < 0 ? this.reader.dialogBits() : 0) : 0;
     const steps = n.match.update(dt * 1000, (slot) => {
       const set = n.sets[slot];
-      return set ? this.reader.bitsOf(set, dialog, slot === n.firstKeys) : 0;
+      return set ? this.reader.bitsOf(set, dialog, slot === n.firstKeys) | (slot === first ? stray : 0) : 0;
     });
     // a key pressed and let go between two frames counts once a frame has seen it
     if (steps > 0) {
@@ -189,12 +196,21 @@ export class ModernPage implements ModernHooks {
 
   /** Start a local match with the players' choices. */
   startLocal(s: LocalStart): void {
+    // (no network game goes on behind a local one: a lobby still there could start a match over it)
+    const st = this.online;
+    st.lobby?.dispose();
+    st.lobby = null;
+    if (st.net) {
+      st.net.close();
+      st.net = null;
+    }
     const n = Math.max(1, Math.min(4, s.players.length)) as 1 | 2 | 3 | 4;
     this.playing = s.players.slice(0, n);
     this.reader.setPlayers(this.playing);
     this.keys.clear();
     this.menus?.close();
     this.phase = 'match';
+    this.shell.sound.hurry();
     this.app.setMenuMusic(false);
     this.app.startMatch({ players: n, mode: n === 1 ? s.mode : 0, levels: s.levels.slice(0, n), roundsToWin: s.roundsToWin });
     this.shell.showGame(true, this.playing.includes('touch'));
@@ -208,18 +224,23 @@ export class ModernPage implements ModernHooks {
     this.netNames = start.slots.map((s) => s.name);
     const sets = start.slots.map((s) => (s.owner === net.myId ? this.prefs.find(s.ctl) : null));
     const firstKeys = sets.findIndex((s) => s?.kind === 'keys');
+    // (the keys this machine's players play with are not dialog keys in this match)
+    this.reader.setPlayers(start.slots.filter((s) => s.owner === net.myId).map((s) => s.ctl));
     this.keys.clear();
     this.menus?.close();
     this.phase = 'match';
+    this.shell.sound.hurry();
     app.setMenuMusic(false);
     app.startMatch(start.setup);
     const match = new NetMatch(app, net, start, { paused: () => app.paused(), inputDelay: start.setup.players > 2 ? 2 : 1 });
     match.onEvent = (e) => {
-      if (e.type === 'waiting') this.showNote(e.names.length ? text(this.lang, 'waitingFor', { list: e.names.join(', ') }) : '');
-      else if (e.type === 'desync') this.showNote(text(this.lang, 'outOfSync'));
-      else if (e.type === 'resync') this.showNote('');
+      if (e.type === 'waiting') {
+        // (a machine whose page is hidden says so: everybody sees why the game waits)
+        const why = e.away.length ? text(this.lang, 'leftWindow', { list: e.away.join(', ') }) : '';
+        this.showNote(e.names.length ? why || text(this.lang, 'waitingFor', { list: e.names.join(', ') }) : '');
+      } else if (e.type === 'desync') this.showNote(text(this.lang, 'outOfSync'));
       else if (e.type === 'left') this.menus?.toast(`${e.name} · ${text(this.lang, 'chatLeft')}`, true);
-      else if (e.type === 'ended') this.endNet(e.result as MatchResult | undefined);
+      else if (e.type === 'ended') this.endNet(e.result as MatchResult | undefined, e.reason);
     };
     this.net = { match, lobby, sets, firstKeys };
     this.shell.showGame(true, this.playing.includes('touch'));
@@ -232,7 +253,7 @@ export class ModernPage implements ModernHooks {
   }
 
   /** The end of a network match: back to the lobby, with who won. */
-  private endNet(result: MatchResult | undefined): void {
+  private endNet(result: MatchResult | undefined, reason: EndReason): void {
     const n = this.net;
     if (!n) return;
     n.match.dispose();
@@ -250,6 +271,8 @@ export class ModernPage implements ModernHooks {
     menus.open('online');
     if (result && result.winner >= 0) menus.toast(text(this.lang, 'winner', { name: this.netNames[result.winner] ?? '' }));
     else if (n.lobby.net.hostLost) menus.toast(text(this.lang, 'hostLeft'), true);
+    else if (reason === 'desync') menus.toast(text(this.lang, 'outOfSync'), true);
+    else if (reason === 'dropped') menus.toast(text(this.lang, 'droppedOut'), true);
   }
 
   private showNote(msg: string): void {

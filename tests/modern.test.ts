@@ -6,11 +6,13 @@ import { describe, expect, it } from 'vitest';
 import { CapsuleApp } from '../src/game/app.ts';
 import { RELOADED } from '../src/game/fixes.ts';
 import { PAD, PAD_SCAN, STATE_MODERN, type MatchResult } from '../src/game/modern.ts';
-import { STATE_GAME } from '../src/game/state.ts';
+import { STATE_GAME, STATE_MENU } from '../src/game/state.ts';
 import type { TheGame } from '../src/game/play/theGame.ts';
 import { PG_PLAYING } from '../src/game/play/playground.ts';
 import { Settings } from '../src/game/settings.ts';
-import { loadAssets, RecordingHost } from '../tools/lib/node-host.ts';
+import { loadAssets, RecordingHost, startSession } from '../tools/lib/node-host.ts';
+import { VK } from '../src/engine/input.ts';
+import { MenuSystem, widen } from '../src/game/menu/menuSystem.ts';
 import { Bots, modernApp, stepUntilResult } from '../tools/dev/modern-kit.ts';
 
 const none = new Uint8Array(4);
@@ -263,5 +265,152 @@ describe('the modern pages: hooks', () => {
     expect(run.host.sounds.at(-1)![1]).toBe('play');
     run.app.syncSound();
     expect(run.host.sounds.length).toBe(heard + 1);
+  });
+
+  it('sound off for a first match, then on: rollbacks of the second change nothing and leave no voice playing', () => {
+    // Settings.dat with both volumes at 0: the first match runs the voices' model only (soundModelOnly)
+    const st = new Settings();
+    st.bytes.set(modernApp().app.settings.bytes);
+    st.volume = 0;
+    st.musicVolume = 0;
+    const files = { 'Settings.dat': st.save() };
+    const ref = modernApp({ files });
+    const run = modernApp({ files });
+    // what the output plays: per wave and voice, from what byte, at what tick and rate
+    const playing = new Map<string, { loop: boolean; from: number; tick: number; hz: number }>();
+    const app = run.app;
+    const out = run.host.sound;
+    run.host.sound = {
+      ...out,
+      play: (w, v, loop, from, vol, hz) => {
+        playing.set(`${w}:${v}`, { loop, from, tick: app.ticks, hz });
+        out.play(w, v, loop, from, vol, hz);
+      },
+      stop: (w, v) => {
+        playing.delete(`${w}:${v}`);
+        out.stop(w, v);
+      },
+      setFrequency: (w, v, hz) => {
+        const p = playing.get(`${w}:${v}`);
+        if (p) {
+          p.from += Math.floor(((app.ticks - p.tick) * p.hz * 2) / app.options.frequency);
+          p.tick = app.ticks;
+          p.hz = hz;
+        }
+        out.setFrequency(w, v, hz);
+      },
+    };
+    /** voices the output still plays although the model stopped them (one tick of slack for a sound's end) */
+    const leftPlaying = (): string[] => {
+      const bad: string[] = [];
+      for (const [k, p] of playing) {
+        const [w, v] = k.split(':').map(Number);
+        const wave = app.sound[w];
+        const at = p.from + Math.floor(((app.ticks - p.tick - 1) * p.hz * 2) / app.options.frequency);
+        if ((p.loop || at < wave.size) && wave.isPlaying(v) === 0) bad.push(`${k} at frame ${app.frameCount}`);
+      }
+      return bad;
+    };
+    const setup1 = { players: 2, mode: 0, levels: [4, 4], roundsToWin: 3, seed: 11 } as const;
+    const setup2 = { players: 2, mode: 0, levels: [9, 9], roundsToWin: 9, seed: 99 } as const;
+    for (const r of [ref, run]) {
+      expect(r.app.soundStarted).toBe(false);
+      r.app.startMatch(setup1);
+      const bots = new Bots(2, 3);
+      for (let f = 0; f < 400; f++) {
+        r.app.stepPads(bots.next(f));
+        if (f % 50 === 0) r.app.saveState();
+      }
+      expect(r.app.soundModelOnly).toBe(true);
+      // the Options screen: the sound on again
+      r.app.setVolumes(80, 80);
+      expect(r.app.soundModelOnly).toBe(false);
+      r.app.startMatch(setup2);
+    }
+    const ba = new Bots(2, 21);
+    const bb = new Bots(2, 21);
+    const wrong = new Uint8Array([PAD.DOWN | PAD.CW, PAD.LEFT | PAD.DOWN]);
+    let heard = 0;
+    for (let f = 0; f < 3000; f++) {
+      ref.app.stepPads(ba.next(f));
+      if (f % 5 === 2) {
+        // a mistaken prediction, heard for 6 frames, then the right frame played again unheard and the sound follows
+        const s = app.saveState();
+        for (let k = 0; k < 6; k++) app.stepPads(wrong);
+        app.loadState(s);
+        app.syncSound();
+        app.muted = true;
+        app.stepPads(bb.next(f));
+        app.muted = false;
+        app.syncSound();
+      } else {
+        app.stepPads(bb.next(f));
+        app.syncSound();
+      }
+      if (ref.app.checksum() !== app.checksum()) throw new Error(`apart at frame ${f}`);
+      const bad = leftPlaying();
+      if (bad.length) throw new Error(`playing although stopped: ${bad.join(', ')}`);
+      heard = Math.max(heard, playing.size);
+    }
+    // (the sound was heard: the check above was not empty)
+    expect(heard).toBeGreaterThan(0);
+  });
+
+  it("a best score or time and its name: the same Settings.dat bytes as the original's name entry", () => {
+    const cases: [0 | 1, number, number, string][] = [
+      [0, 650, 4, 'AL'],
+      [0, 950, 7, ''],
+      [0, 120, 2, 'A VERY LONG NAME FOR A ROW'],
+      [1, 61234, 2, 'BO'],
+      [1, 50000, 5, ''],
+    ];
+    for (const [mode, score, level, name] of cases) {
+      // the original's menu (a classic page: no modern hooks): the new row, then the name typed and Enter
+      const s = startSession({ name: 'modern-name', seed: 1, steps: [['wait', 100000]] }, { fixes: RELOADED });
+      const atRest = (): MenuSystem => {
+        for (let i = 0; i < 600; i++) {
+          const st = s.app.state;
+          if (st && st.getId() === STATE_MENU && (st as MenuSystem).menu.state === 0 && s.app.fadeState === 0) return st as MenuSystem;
+          s.step();
+        }
+        throw new Error('the menu did not come to rest');
+      };
+      atRest();
+      s.app.settings.mode = mode;
+      s.app.pendingScore = score;
+      s.app.pendingLevel = level;
+      s.app.startMenu();
+      expect(atRest().screen).toBe(10);
+      for (const ch of name) {
+        s.app.onChar(ch.charCodeAt(0));
+        s.step();
+      }
+      s.app.onKeyDown(VK.RETURN);
+      expect(atRest().screen).not.toBe(10);
+      // the modern menus with the same result and name
+      const run = modernApp();
+      const result: MatchResult = { reason: 'end', setup: { players: 1, mode, levels: [1], roundsToWin: 3 }, score, level, reached: level, wins: [], winner: -1 };
+      expect(run.app.recordBest(result, name)).toBeGreaterThanOrEqual(0);
+      const mine = run.app.settings;
+      const theirs = s.app.settings;
+      mine.mode = theirs.mode;
+      const label = `${mode} ${score} ${JSON.stringify(name)}`;
+      expect(Array.from(mine.bytes), label).toEqual(Array.from(theirs.bytes));
+      expect(widen(run.app.lastName, 0), label).toBe(widen(s.app.lastName, 0));
+    }
+  });
+
+  it('the button that starts a match does not also close GET READY: a release and a press do', () => {
+    const run = modernApp();
+    const { app } = run;
+    app.startMatch({ players: 1, mode: 0, levels: [1], roundsToWin: 3 });
+    const g = app.state as TheGame;
+    const playing = () => !g.hasDialog() && g.pg[0].state === PG_PLAYING;
+    // OK held from the first frame on
+    for (let i = 0; i < 400; i++) app.stepPads(pads(PAD.CONFIRM));
+    expect(playing()).toBe(false);
+    app.stepPads(none);
+    for (let i = 0; i < 60 && !playing(); i++) app.stepPads(pads(PAD.CONFIRM));
+    expect(playing()).toBe(true);
   });
 });

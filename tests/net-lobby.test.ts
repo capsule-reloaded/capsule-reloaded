@@ -157,4 +157,51 @@ describe('LobbyModel', () => {
     expect(host.check()).toEqual({ why: 'players' });
     host.dispose();
   });
+
+  it('takes what only the host may send from the host only', async () => {
+    const room = new Room();
+    const hn = new LobbyNet(room, 1, 1, 'Ann');
+    const host = new LobbyModel(asNet(hn), [p('k', 3)], { lanVisible: false });
+    const an = new LobbyNet(room, 2, 1, 'Bob');
+    const a = new LobbyModel(asNet(an), [p('k')], { lanVisible: false });
+    const bn = new LobbyNet(room, 3, 1, 'Cy');
+    const b = new LobbyModel(asNet(bn), [p('k')], { lanVisible: false });
+    await wait();
+    const before = JSON.stringify(a.view);
+    let started = false;
+    a.onStart = () => (started = true);
+    // Cy is not the host: its table, chat lines and start message are not taken
+    bn.broadcast({ t: 'lobby', view: { players: [], waiting: [], machines: [], rules: { roundsToWin: 5 } } });
+    bn.broadcast({ t: 'chat', lines: [{ id: 99, kind: 'say', from: 1, name: 'Ann', text: 'forged', at: 0 }], reset: true });
+    bn.broadcast({ t: 'start', start: { match: 1, setup: { players: 2, mode: 0, levels: [1, 1], roundsToWin: 1, seed: 1 }, slots: [] } });
+    bn.send(2, { t: 'set-level', ctl: 'k', level: 20 });
+    await wait();
+    expect(JSON.stringify(a.view)).toBe(before);
+    expect(a.chat.some((l) => l.text === 'forged')).toBe(false);
+    expect(a.chat.length).toBeGreaterThan(0);
+    expect(started).toBe(false);
+    expect(a.myPlayers[0].level).toBe(1);
+    // a start message of the host that the game cannot play is refused too
+    hn.broadcast({ t: 'start', start: { match: 1, setup: { players: 3, mode: 0, levels: [1, 1], roundsToWin: 1, seed: 1 }, slots: [{ owner: 1 }, { owner: 2 }] } });
+    await wait();
+    expect(started).toBe(false);
+    for (const m of [host, a, b]) m.dispose();
+  });
+
+  it('is not listed on the home network when that is switched off while it gets ready to be', async () => {
+    class HomeRelay extends MemoryRelay {
+      readonly local = true;
+    }
+    for (const off of [false, true]) {
+      const room = new Room();
+      const hn = new LobbyNet(room, 1, 1, 'Ann');
+      hn.relay = new HomeRelay();
+      const host = new LobbyModel(asNet(hn), [p('k')], { lanVisible: true });
+      // (the address keys are being looked up: switched off meanwhile)
+      if (off) host.setLanVisible(false);
+      await wait(50);
+      expect((host as unknown as { beacon: unknown }).beacon !== null).toBe(!off);
+      host.dispose();
+    }
+  });
 });

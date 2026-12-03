@@ -227,7 +227,7 @@ export class AndroidSound extends WebSound {
   }
 
   /** A match is coming (or a sound was needed before it was loaded): load the rest at full speed. */
-  hurry(): void {
+  override hurry(): void {
     if (this.hurried) return;
     this.hurried = true;
     try {
@@ -240,8 +240,8 @@ export class AndroidSound extends WebSound {
   override unlock(): void {
     super.unlock();
     this.nativeLive = true;
-    // the first key press: a game may follow at once
-    this.hurry();
+    // (no hurry here: the menus keep decoding one sound at a time, which leaves a TV's cores to them; the page
+    // hurries when a match starts, and a sound needed before it is loaded hurries too)
   }
 
   override silence(): void {

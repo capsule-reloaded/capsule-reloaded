@@ -4,7 +4,8 @@
 // latency, jitter and loss (tests/net-harness.ts).
 
 import { describe, it, expect } from 'vitest';
-import type { NetGame, StateCodec } from '../src/net/netMatch.ts';
+import { AWAY_TAKEOVER_MS, type NetGame } from '../src/net/netMatch.ts';
+import { encodeInputMsg } from '../src/net/mesh.ts';
 import { connect, confirmedEverywhere, firstDifference, Hub, run, scriptedPads, type Machine } from './net-harness.ts';
 
 const BACK = 128;
@@ -72,14 +73,9 @@ class FakeGame implements NetGame<Int32Array> {
   }
 }
 
-const codec: StateCodec<Int32Array> = {
-  encode: (s) => new Uint8Array(s.buffer.slice(s.byteOffset, s.byteOffset + s.byteLength)),
-  decode: (b) => new Int32Array(b.slice().buffer),
-};
-
-function setup(perMachine: number[], cond: { latency: number; jitter: number; loss: number }, withCodec = true, seed = 1234) {
+function setup(perMachine: number[], cond: { latency: number; jitter: number; loss: number }, seed = 1234) {
   const hub = new Hub(cond, seed);
-  const { machines, start } = connect<Int32Array>(hub, perMachine, (st) => new FakeGame(st.setup.seed), () => (withCodec ? { codec } : {}));
+  const { machines, start } = connect<Int32Array>(hub, perMachine, (st) => new FakeGame(st.setup.seed));
   for (const m of machines) (m.game as FakeGame).onMenu = (r) => m.match.menuRequested(r);
   return { hub, machines, start, game: (m: Machine<Int32Array>) => m.game as FakeGame };
 }
@@ -139,26 +135,19 @@ describe('NetMatch on a stand-in game', () => {
     for (const r of results) expect(r).toEqual(results[0]);
   });
 
-  it('a desync is seen on both sides and the host state wins: everybody plays on from it', () => {
+  it('a desync is seen on both sides and ends the match for everybody', () => {
     const { hub, machines, game } = setup([1, 1], { latency: 50, jitter: 20, loss: 0.05 });
     game(machines[1]).corruptAt = 200;
     const pads = scriptedPads(9, 1000, 2, 0x3f);
     run(hub, machines, { frames: 900, pad: (s, t) => pads[s][t] });
     for (const m of machines) {
-      expect(m.match.ended).toBeNull();
+      expect(m.match.ended).toBe('desync');
       expect(m.events.some((e) => e.type === 'desync')).toBe(true);
-      expect(m.events.filter((e) => e.type === 'resync')).toHaveLength(1);
-      expect(m.match.resyncs).toBe(1);
     }
-    // from the frame the host's state was taken, the games agree again
-    const at = (machines[0].events.find((e) => e.type === 'resync') as { tick: number }).tick;
-    const d = firstDifference(machines, Math.min(confirmedEverywhere(machines), 899), at);
-    expect(d.tick).toBe(-1);
-    expect(machines[0].game.checksum()).toBe(machines[1].game.checksum());
   });
 
-  it('without a way to send the state, a desync ends the match for everybody', () => {
-    const { hub, machines, game } = setup([1, 1, 1], { latency: 50, jitter: 20, loss: 0.05 }, false);
+  it('a desync with three machines ends the match for everybody', () => {
+    const { hub, machines, game } = setup([1, 1, 1], { latency: 50, jitter: 20, loss: 0.05 });
     game(machines[2]).corruptAt = 150;
     const pads = scriptedPads(9, 1000, 3, 0x3f);
     run(hub, machines, { frames: 900, pad: (s, t) => pads[s][t] });
@@ -208,8 +197,90 @@ describe('NetMatch on a stand-in game', () => {
     machines[1].match.update = (dt, pad) => (frozen ? 0 : real(dt, pad));
     run(hub, machines, { frames: 600, pad: (s, t) => pads[s][t], before: (now) => (frozen = now >= 3000 && now < 5000) });
     const waits = machines[0].events.filter((e) => e.type === 'waiting');
-    expect(waits[0]).toEqual({ type: 'waiting', names: ['M1'] });
-    expect(waits[waits.length - 1]).toEqual({ type: 'waiting', names: [] });
+    expect(waits[0]).toEqual({ type: 'waiting', names: ['M1'], away: [] });
+    expect(waits[waits.length - 1]).toEqual({ type: 'waiting', names: [], away: [] });
     expectInSync(machines, 600);
+  });
+
+  it('a broken link between two machines: the host decides which one is out, the others play on in step', () => {
+    const { hub, machines } = setup([1, 1, 1], { latency: 40, jitter: 20, loss: 0.05 });
+    const pads = scriptedPads(21, 1500, 3, 0x3f);
+    const [a, b] = [machines[1].net.myId, machines[2].net.myId];
+    run(hub, machines, { frames: 1200, pad: (s, t) => pads[s][t], before: (now) => now === 5000 && hub.cut(a, b) });
+    // one of the two is out of the match (the one reported first), the other plays on with the host
+    const out = machines.filter((m) => m.match.ended === 'dropped');
+    expect(out).toHaveLength(1);
+    const rest = machines.filter((m) => m.match.ended === null);
+    expect(rest).toHaveLength(2);
+    expect(rest[0]).toBe(machines[0]);
+    for (const m of rest) {
+      expect(m.match.tick).toBeGreaterThanOrEqual(1200);
+      expect(m.events.filter((e) => e.type === 'left')).toEqual([{ type: 'left', id: out[0].net.myId, name: out[0].net.name, slots: [machines.indexOf(out[0])] }]);
+      // the host plays the players of the machine that is out, from the same frame everywhere
+      expect(m.match.ownerOf(machines.indexOf(out[0]))).toBe(machines[0].net.myId);
+    }
+    expectInSync(rest, 1200);
+  });
+
+  it('pads and control messages are only taken from who may send them', () => {
+    const { hub, machines } = setup([1, 1, 1], { latency: 40, jitter: 10, loss: 0 });
+    const pads = scriptedPads(4, 1000, 3, 0x3f);
+    const forger = machines[2].net;
+    run(hub, machines, {
+      frames: 800,
+      pad: (s, t) => pads[s][t],
+      before: (now) => {
+        if (now !== 3000) return;
+        // machine 2 is not the host: it cannot end the match, take a player over or play another machine's player
+        forger.broadcast({ t: 'net-end', m: 1, reason: 'menu' });
+        forger.broadcast({ t: 'takeover', m: 1, p: 0, from: 10 });
+        hub.postInput(forger.myId, encodeInputMsg({ player: 0, tick: 150, inputs: [255, 255, 255, 255], ack: 1e6, now: 1e6, round: 1 }));
+        hub.postInput(forger.myId, encodeInputMsg({ player: 1, tick: 1e6, inputs: [7], ack: 0, now: 0, round: 1 }));
+      },
+    });
+    for (const m of machines) {
+      expect(m.match.ended).toBeNull();
+      expect(m.events.filter((e) => e.type === 'left')).toEqual([]);
+      for (let p = 0; p < 3; p++) expect(m.match.ownerOf(p)).toBe(machines[p].net.myId);
+    }
+    expectInSync(machines, 800);
+  });
+
+  it('a machine that leaves the game window: everybody sees why they wait, then the host plays its players', () => {
+    const { hub, machines } = setup([1, 1, 1], { latency: 30, jitter: 0, loss: 0 });
+    const pads = scriptedPads(6, 2000, 3, 0x3f);
+    // machine 2's page is hidden from 3 s to 20 s: it plays nothing and its page said it went away
+    let hidden = false;
+    const real = machines[2].match.update.bind(machines[2].match);
+    machines[2].match.update = (dt, pad) => (hidden ? 0 : real(dt, pad));
+    const awayOn = (on: boolean) => {
+      for (const m of machines.slice(0, 2)) {
+        const e = m.net.members.find((x) => x.id === machines[2].net.myId);
+        if (e) e.away = on;
+      }
+    };
+    run(hub, machines, {
+      frames: 1500,
+      pad: (s, t) => pads[s][t],
+      before: (now) => {
+        if (now === 3000) {
+          hidden = true;
+          awayOn(true);
+        } else if (now === 20_000) {
+          hidden = false;
+          awayOn(false);
+        }
+      },
+    });
+    for (const m of machines.slice(0, 2)) {
+      expect(m.events.find((e) => e.type === 'waiting' && e.names.length)).toEqual({ type: 'waiting', names: ['M2'], away: ['M2'] });
+      expect(m.match.ended).toBeNull();
+      expect(m.events.filter((e) => e.type === 'left')).toHaveLength(1);
+      expect(m.match.ownerOf(2)).toBe(machines[0].net.myId);
+    }
+    // back in the window: its match is over (the others went on without it)
+    expect(machines[2].match.ended).toBe('dropped');
+    expectInSync(machines.slice(0, 2), 1500);
+    expect(AWAY_TAKEOVER_MS).toBeLessThan(17_000);
   });
 });

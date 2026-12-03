@@ -157,6 +157,8 @@ function Finder(): JSX.Element {
     if (!n) return setBusy('');
     n.setName(name.trim() || t('player', { n: 1 }));
     const r = await n.join(c);
+    // (Back meanwhile: the session is closed, nothing to enter)
+    if (st.net !== n) return;
     setBusy('');
     if (r === 'ok') {
       sound('ok');
@@ -214,6 +216,7 @@ function Finder(): JSX.Element {
       if (!n) return;
       n.setName(name.trim() || t('player', { n: 1 }));
       await n.create();
+      if (st.net !== n) return;
       sound('ok');
       enter(n);
     } catch {

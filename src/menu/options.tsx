@@ -27,14 +27,13 @@ export function Options(): JSX.Element {
     return () => document.removeEventListener('fullscreenchange', f);
   }, []);
 
-  /** The two volumes as the game's SOUNDS screen sets them (round to its steps of 10 %). */
+  /**
+   * The two volumes (0..10000, the settings' scale) as Enter on the game's SOUND VOLUME screen sets them: the same
+   * bytes, the same sound system (app.setVolumes, which also brings the sound back after a match played with the
+   * sound off).
+   */
   const setVolumes = (effects: number, music: number) => {
-    st.volume = effects;
-    st.musicVolume = music;
-    if (!app.soundStarted && (effects > 0 || music > 0)) app.startSound();
-    else if (app.fixes.musicVolume) app.applyVolumes();
-    else app.applyVolume(effects);
-    app.saveSettings();
+    app.setVolumes(effects / 100, music / 100);
     redraw((x) => x + 1);
   };
   const round = (v: number) => Math.round(v / 1000) * 1000;

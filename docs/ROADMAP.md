@@ -36,9 +36,11 @@ is unchanged: `?classic` is the former default page, with the original's menus, 
   rooms): six-character room codes on public MQTT relays, a link and a QR code, browsers connected directly
   (WebRTC), games on the home network found by themselves, the LAN server's relay for play without internet
   (`?relay=local`). Rollback: one input byte per player and frame, frames played again muted, checksums every
-  second, the host's state taken after a desync. A lobby of up to 4 players on up to 4 devices, with a start
-  level per player, rounds to win, ready states and chat. The pause panel and "Exit to main menu" act for
-  everybody; a device leaving leaves its players standing still, the host leaving ends the match.
+  second (a desync ends the match for everybody, with "out of sync"). A lobby of up to 4 players on up to 4
+  devices, with a start level per player, rounds to win, ready states and chat. The pause panel and "Exit to
+  main menu" act for everybody; a device leaving leaves its players standing still (also one whose link to
+  another device broke, or whose page stayed hidden for 10 seconds: the host decides, the others are told), the
+  host leaving ends the match.
 * **Up to four players on one screen**: three and four players on a 1440 x 810 picture, the fields at their
   original size, with the two-player rules generalised (rounds, draws, teasing capsules to each opponent in
   turn). See [DIFFERENCES.md](DIFFERENCES.md), section 5. The game's snapshot for rollback is exact

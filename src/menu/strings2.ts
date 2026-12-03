@@ -145,6 +145,8 @@ const FI: Strings = {
   chatRemoved: 'poistettiin',
   waitingFor: 'Odotetaan: {list}…',
   outOfSync: 'Pelit eivät ole tahdissa',
+  leftWindow: '{list} poistui pelin ikkunasta',
+  droppedOut: 'Yhteys toiseen pelaajaan katkesi: ottelu jatkuu ilman sinua',
 };
 
 const SV: Strings = {
@@ -289,6 +291,8 @@ const SV: Strings = {
   chatRemoved: 'togs bort',
   waitingFor: 'Väntar på {list}…',
   outOfSync: 'Spelen är inte i takt',
+  leftWindow: '{list} lämnade spelfönstret',
+  droppedOut: 'Anslutningen till en annan spelare bröts: matchen fortsätter utan dig',
 };
 
 const DE: Strings = {
@@ -433,6 +437,8 @@ const DE: Strings = {
   chatRemoved: 'wurde entfernt',
   waitingFor: 'Warte auf {list}…',
   outOfSync: 'Nicht mehr synchron',
+  leftWindow: '{list} hat das Spielfenster verlassen',
+  droppedOut: 'Die Verbindung zu einem anderen Spieler ist abgebrochen: Die Partie geht ohne dich weiter',
 };
 
 const FR: Strings = {
@@ -577,6 +583,8 @@ const FR: Strings = {
   chatRemoved: 'a été retiré',
   waitingFor: 'En attente de {list}…',
   outOfSync: 'Les parties ne sont plus synchronisées',
+  leftWindow: '{list} a quitté la fenêtre du jeu',
+  droppedOut: "La connexion avec un autre joueur s'est coupée : la partie continue sans toi",
 };
 
 const ES: Strings = {
@@ -721,6 +729,8 @@ const ES: Strings = {
   chatRemoved: 'ha sido expulsado',
   waitingFor: 'Esperando a {list}…',
   outOfSync: 'Las partidas no van sincronizadas',
+  leftWindow: '{list} ha salido de la ventana del juego',
+  droppedOut: 'Se ha perdido la conexión con otro jugador: la partida sigue sin ti',
 };
 
 const IT: Strings = {
@@ -865,6 +875,8 @@ const IT: Strings = {
   chatRemoved: 'è stato tolto',
   waitingFor: 'In attesa di {list}…',
   outOfSync: 'Le partite non sono più sincronizzate',
+  leftWindow: '{list} ha lasciato la finestra del gioco',
+  droppedOut: "La connessione con un altro giocatore si è interrotta: la partita continua senza di te",
 };
 
 export const STRINGS_OTHER: Strings[] = [FI, SV, DE, FR, ES, IT];

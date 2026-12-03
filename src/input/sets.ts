@@ -28,13 +28,14 @@ export interface ControlSet {
 /**
  * Boom Buds' default keys (Erwin's rule for all his games): one player alone or the right one, the arrows with
  * `,` turning anticlockwise and `.` clockwise; the left one E S D F with A anticlockwise and Q clockwise; then
- * I J K L and the number pad for a third and fourth player.
+ * I J K L and the number pad for a third and fourth player (Num 0 and Num . turn, so that Num Enter stays the
+ * number pad's key for the game's dialogs: src/input/players.ts).
  */
 export const BUILTIN_SETS: readonly ControlSet[] = [
   { id: 'kb-arrows', name: '', kind: 'keys', keys: ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'Comma', 'Period', 'ArrowUp'], builtin: true },
   { id: 'kb-esdf', name: '', kind: 'keys', keys: ['KeyS', 'KeyF', 'KeyD', 'KeyA', 'KeyQ', 'KeyE'], builtin: true },
   { id: 'kb-ijkl', name: '', kind: 'keys', keys: ['KeyJ', 'KeyL', 'KeyK', 'Semicolon', 'KeyP', 'KeyI'], builtin: true },
-  { id: 'kb-numpad', name: '', kind: 'keys', keys: ['Numpad4', 'Numpad6', 'Numpad5', 'Numpad0', 'NumpadEnter', 'Numpad8'], builtin: true },
+  { id: 'kb-numpad', name: '', kind: 'keys', keys: ['Numpad4', 'Numpad6', 'Numpad5', 'Numpad0', 'NumpadDecimal', 'Numpad8'], builtin: true },
 ];
 
 export const TOUCH_SET: ControlSet = { id: 'touch', name: '', kind: 'touch' };

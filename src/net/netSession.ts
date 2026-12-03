@@ -22,6 +22,8 @@ export interface Member {
   since: number;
   /** nothing heard from it for a few seconds (shown as "connection lost") */
   stale?: boolean;
+  /** its page is hidden (it said so: it left the game window) */
+  away?: boolean;
 }
 
 /**
@@ -68,7 +70,7 @@ export class NetSession {
   /** the host removed this machine from the room (clients; this machine left it at once) */
   kicked = false;
   /** inputs received for the running round */
-  onInput: ((msg: InputMsg & { round: number }) => void) | null = null;
+  onInput: ((msg: InputMsg & { round: number }, from: number) => void) | null = null;
   /** a member left (or its connection failed) */
   onLeave: ((id: number) => void) | null = null;
   /** something about the members changed (lobby display) */
@@ -102,9 +104,9 @@ export class NetSession {
         this.kicked = true;
       } else this.ctl.push({ from, msg: msg as CtlMsg });
     };
-    this.mesh.onInput = (_from, data) => {
+    this.mesh.onInput = (from, data) => {
       const m = decodeInputMsg(data);
-      if (m && this.onInput) this.onInput(m);
+      if (m && this.onInput) this.onInput(m, from);
     };
     this.mesh.onPeerOpen = (p) => {
       const name = this.room.names.get(p.id) ?? p.name;
@@ -182,8 +184,9 @@ export class NetSession {
       }
       const m = this.members.find((x) => x.id === p.id);
       const stale = silent > STALE_AFTER || p.away;
-      if (m && !!m.stale !== stale) {
+      if (m && (!!m.stale !== stale || !!m.away !== p.away)) {
         m.stale = stale;
+        m.away = p.away;
         changed = true;
       }
     }
@@ -255,6 +258,11 @@ export class NetSession {
   /** Host: whether new machines may enter (closed while a match runs). */
   setOpen(open: boolean): void {
     this.room.open = open;
+  }
+
+  /** Host: new machines may enter (no match runs). */
+  get open(): boolean {
+    return this.room.open;
   }
 
   /** Join the room `code`; resolves once the data channels to every machine of the room are open. */

@@ -155,6 +155,8 @@ test('every screen with a gamepad alone', async ({ page }) => {
   await onScreen(page, 'scores');
   await padPress(page, PAD_B);
   await onScreen(page, 'home');
+  // the menus' gamepad moves are keys sent by the page itself, which no player holds (they come with no release)
+  expect(await page.evaluate(() => (window as unknown as { __capsule: { page: { keys: { down: Set<string> } } } }).__capsule.page.keys.down.size)).toBe(0);
   expect(errors).toEqual([]);
 });
 

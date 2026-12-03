@@ -159,6 +159,8 @@ export const EN = {
   chatRemoved: 'was removed',
   waitingFor: 'Waiting for {list}…',
   outOfSync: 'Out of sync',
+  leftWindow: '{list} left the game window',
+  droppedOut: 'The connection to another player was lost: the match goes on without you',
 };
 
 export type StringKey = keyof typeof EN;

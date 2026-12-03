@@ -55,6 +55,9 @@ export class WebSound implements SoundOutput {
     this.context();
   }
 
+  /** A match is coming: sounds still being prepared should be ready now (the Android app's mixer; nothing here). */
+  hurry(): void {}
+
   /** Browsers allow sound only after a key press, click or touch: call this from those. */
   unlock(): void {
     const ctx = this.context();

@@ -1,6 +1,6 @@
-// Rollback session (ported from Boom Buds' tests, with the host's state taken after a desync: rebase).
+// Rollback session (ported from Boom Buds' tests, with the checks of what peers send).
 import { describe, it, expect } from 'vitest';
-import { RollbackSession, type RollbackGame, type InputMsg } from '../src/net/rollback.ts';
+import { AHEAD, HISTORY, RollbackSession, type RollbackGame, type InputMsg } from '../src/net/rollback.ts';
 
 class ToyGame implements RollbackGame<Int32Array> {
   s = new Int32Array(8);
@@ -104,28 +104,31 @@ describe('RollbackSession', () => {
   });
 });
 
-describe('RollbackSession.rebase (the host state after a desync)', () => {
-  it('replays from a given state and agrees with the machine that sent it', () => {
-    const a = new ToyGame();
-    const b = new ToyGame();
-    const sa = new RollbackSession(a, 2, [0], 1);
-    const sb = new RollbackSession(b, 2, [1], 1);
-    sa.send = (m) => sb.receive(JSON.parse(JSON.stringify(m)));
-    sb.send = (m) => sa.receive(JSON.parse(JSON.stringify(m)));
-    for (let t = 0; t < 100; t++) {
-      sa.advance(new Map([[0, t % 7]]));
-      sb.advance(new Map([[1, t % 5]]));
-      if (t === 40) b.s[3] ^= 1; // b goes wrong
-    }
-    sa.sync();
-    sb.sync();
-    expect(b.checksum()).not.toBe(a.checksum());
-    const t0 = sa.confirmedTick() - 10;
-    expect(sb.rebase(t0, sa.snapshotAfter(t0 - 1)!.slice())).toBe(true);
-    sb.sync();
-    expect(b.checksum()).toBe(a.checksum());
-    // out of the ring: refused
-    expect(sb.rebase(0, a.saveState())).toBe(false);
-    expect(sb.rebase(sb.tick + 1, a.saveState())).toBe(false);
+describe('RollbackSession: what a peer sends is checked', () => {
+  it('refuses inputs outside the ring around this tick, values that are not bytes, players out of range', () => {
+    const s = new RollbackSession(new ToyGame(), 2, [0], 1);
+    for (let t = 0; t < 30; t++) s.advance(new Map([[0, 1]]));
+    const known = (t: number) => s.usedInputs(t)[1];
+    // a tick so far ahead that it would overwrite the entry of a tick still needed (same place in the ring)
+    s.receive({ player: 1, tick: 30 + HISTORY - 30, inputs: [9], ack: 0, now: 0 });
+    s.receive({ player: 1, tick: s.tick + AHEAD + 1, inputs: [9], ack: 0, now: 0 });
+    expect(s.confirmedTick()).toBe(0);
+    // not bytes: refused; players that do not exist or that this machine plays: refused
+    s.receive({ player: 1, tick: 1, inputs: [300, -1, 1.5], ack: 0, now: 0 });
+    s.receive({ player: 2, tick: 1, inputs: [5], ack: 0, now: 0 });
+    s.receive({ player: 0, tick: 1, inputs: [5], ack: 0, now: 0 });
+    expect(s.confirmedTick()).toBe(0);
+    // an absurd ack or clock is held to what can be true (an ack beyond it would stop us sending our inputs)
+    const sent: InputMsg[] = [];
+    s.send = (m) => sent.push(m);
+    s.receive({ player: 1, tick: 1, inputs: [4, 4], ack: 1e9, now: 1e9 });
+    expect(s.confirmedTick()).toBe(2);
+    expect(s.frameAdvantage()).toBe(30 - (30 + AHEAD));
+    s.advance(new Map([[0, 1]]));
+    const last = sent[sent.length - 1];
+    expect(last.tick + last.inputs.length - 1).toBe(s.tick);
+    expect(last.inputs.length).toBeGreaterThan(0);
+    s.sync();
+    expect(known(1)).toBe(4);
   });
 });

@@ -54,6 +54,8 @@ export class Menus {
   /** a keyboard has been used (phones, tablets and TVs offer keyboard sets only then) */
   keyboardSeen = false;
   private startAction: (() => void) | null = null;
+  /** the screen's own Back (src/menu/ui.tsx, TopBar), else the screen before */
+  private backAction: (() => void) | null = null;
   private redrawFn: () => void = () => {};
   /** the screen asked to leave the TV app (a question on the main menu) */
   askLeave = false;
@@ -104,7 +106,8 @@ export class Menus {
         }
         return;
       }
-      this.back();
+      if (this.backAction) this.backAction();
+      else this.back();
     };
     this.device = isTvApp() ? 'remote' : isTouchOnly() ? 'touch' : 'keys';
     this.root.prepend(this.background.canvas);
@@ -146,6 +149,7 @@ export class Menus {
     this.root.classList.remove('open');
     this.background.stop();
     this.startAction = null;
+    this.backAction = null;
     this.askLeave = false;
     this.redraw();
   }
@@ -256,6 +260,7 @@ export class Menus {
       sound: (k) => this.sound(k),
       setJoinHook: (h) => (this.nav.joinHook = h),
       setStartAction: (f) => (this.startAction = f),
+      setBackAction: (f) => (this.backAction = f),
       device: this.device,
       touchScreen: isTouchOnly() || (matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0),
       keyboards: !(isTouchOnly() || isTvApp()) || this.keyboardSeen,

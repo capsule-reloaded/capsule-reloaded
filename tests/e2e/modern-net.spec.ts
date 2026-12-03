@@ -1,7 +1,7 @@
 // A network game on the modern page: two browsers on one dev server meet through its relay (?relay=local), one
 // creates a game, the other joins with the link, says it is ready, the host starts a two-player match, both play
 // a moment, the host pauses (the pause panel opens for everybody) and leaves to the menus: both are back in the
-// lobby.
+// lobby; the guest's Back leaves the room, then closes the session.
 
 import { expect, test, type Page } from '@playwright/test';
 
@@ -78,5 +78,13 @@ test('a two-player network match between two pages', async ({ browser }) => {
     await expect.poll(async () => (await info(p)).screen, { timeout: 10_000 }).toBe('online');
   }
   await expect(b.locator('.code-big')).toHaveText(room);
+  // Back (Esc, a gamepad's B, the remote's Back) leaves the room as the top bar's Back does: the host sees the
+  // guest go; Back again closes the session and goes home
+  await b.keyboard.press('Escape');
+  await expect(b.locator('.code-big')).toHaveCount(0, { timeout: 10_000 });
+  await expect(a.locator('.lobby .pcard:not(.empty)')).toHaveCount(1, { timeout: 20_000 });
+  await b.keyboard.press('Escape');
+  await expect.poll(async () => (await info(b)).screen, { timeout: 10_000 }).toBe('home');
+  expect(await b.evaluate(() => (window as unknown as { __capsule: { page: { online: { net: unknown; lobby: unknown } } } }).__capsule.page.online.net === null)).toBe(true);
   expect(errors).toEqual([]);
 });

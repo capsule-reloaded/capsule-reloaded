@@ -284,7 +284,10 @@ export function beginMatch(app: CapsuleApp, setup: MatchSetup): void {
   app.particles.init(500, 0);
   for (let k = 0; k < 5 * MAX_PLAYERS; k++) app.keyboard.device[PAD_SCAN + k] = 0;
   app.keyboard.state.fill(0);
-  app.pads.fill(0);
+  // every button counts as held at the start: the press that started the match (OK, A, Enter, still down on the
+  // first frame) does not also close GET READY; a dialog key needs a release and a press. The same on every
+  // machine of a network game, whatever its players hold.
+  app.pads.fill(0xff);
   app.pendingScore = 0;
   app.pendingLevel = 0;
   app.match = { ...setup, levels: setup.levels.slice() };
@@ -364,7 +367,10 @@ export function snapshotSkip(app: CapsuleApp, extra: readonly object[]): Set<obj
     app.backBuffer,
     app.between,
   ]);
-  for (const k of ['betweenPicture', 'savedBytes', 'fadesApplied', 'follower', 'snapshotRules']) if (a[k]) skip.add(a[k]);
+  // (`soundLink` always exists: the sound follower in it is left out however late it is made)
+  for (const k of ['betweenPicture', 'savedBytes', 'fadesApplied', 'soundLink']) if (a[k]) skip.add(a[k]);
+  // the rules themselves (the app keeps them in `snapshotRules`)
+  skip.add(skip);
   if (app.modern) skip.add(app.modern);
   for (const o of extra) skip.add(o);
   return skip;
@@ -710,12 +716,16 @@ export function recordBest(app: CapsuleApp, result: MatchResult, name: string | 
     st.setU32(st.timeOffset(level, rank), v);
     slot = st.timeNameOffset(level, rank);
   }
+  // the original's order: the placeholder name goes into the new row first (as the row opens, menuSystem.ts), then
+  // the name confirmed over it, which leaves the placeholder's bytes after a shorter name's 0; an empty name
+  // leaves the placeholder
+  narrow(app.language.get(STR_NAMELESS), st.bytes, slot);
   const max = app.fixes.nameLimit ? NAME_SIZE - 1 : NAME_SIZE;
   const typed = (name ?? '').slice(0, max);
   if (typed.length > 0) {
     narrow(typed, st.bytes, slot);
     narrow(typed, app.lastName, 0);
-  } else narrow(app.language.get(STR_NAMELESS), st.bytes, slot);
+  }
   app.saveSettings();
   return rank;
 }

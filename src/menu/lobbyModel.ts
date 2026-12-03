@@ -174,6 +174,54 @@ function cleanPlayers(list: unknown): LocalPlayer[] {
   }));
 }
 
+/** The host's table as received: the shape the menus draw, or null. */
+function cleanView(v: unknown): LobbyView | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const player = (p: Record<string, unknown>): LobbyPlayer => ({
+    owner: Number(p?.owner) || 0,
+    ctl: String(p?.ctl ?? '').slice(0, 40),
+    label: String(p?.label ?? '').slice(0, 40),
+    name: String(p?.name ?? '').slice(0, 40),
+    level: clampLevel(p?.level),
+  });
+  if (!Array.isArray(o.players) || !Array.isArray(o.machines)) return null;
+  const machines: LobbyMachine[] = o.machines.slice(0, 16).map((m: Record<string, unknown>) => ({
+    id: Number(m?.id) || 0,
+    name: String(m?.name ?? '').slice(0, 40),
+    host: !!m?.host,
+    ready: !!m?.ready,
+    players: Math.max(0, Math.min(MAX_PLAYERS, Number(m?.players) || 0)),
+  }));
+  const rules = (o.rules ?? {}) as Record<string, unknown>;
+  return {
+    players: o.players.slice(0, MAX_PLAYERS).map(player),
+    waiting: Array.isArray(o.waiting) ? o.waiting.slice(0, 16).map(player) : [],
+    machines,
+    rules: { roundsToWin: clampRounds(rules.roundsToWin) },
+  };
+}
+
+/** The host's start message as received: a setup the game can play, or null. */
+export function cleanStart(v: unknown): NetStart | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const setup = o.setup as Record<string, unknown> | undefined;
+  const slots = o.slots;
+  if (!setup || !Array.isArray(slots) || slots.length < 2 || slots.length > MAX_PLAYERS) return null;
+  const n = slots.length;
+  const levels = setup.levels;
+  const match = Number(o.match);
+  const seed = Number(setup.seed);
+  if (Number(setup.players) !== n || !Array.isArray(levels) || levels.length !== n || !Number.isInteger(match) || match < 1) return null;
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return null;
+  return {
+    match,
+    setup: { players: n as NetSetup['players'], mode: 0, levels: levels.map((l) => clampLevel(l)), roundsToWin: clampRounds(setup.roundsToWin), seed },
+    slots: slots.map((x: Record<string, unknown>) => ({ owner: Number(x?.owner) || 0, ctl: String(x?.ctl ?? '').slice(0, 40), name: String(x?.name ?? '').slice(0, 40) })),
+  };
+}
+
 export interface LobbyOptions {
   /** the host's rules (from the last game) */
   rules?: LobbyRules;
@@ -212,6 +260,7 @@ export class LobbyModel {
   /** host: machines it removed (their departure is said differently) */
   private removed = new Set<number>();
   private known = '';
+  private disposed = false;
 
   constructor(net: NetSession, players: LocalPlayer[], opts: LobbyOptions = {}) {
     this.net = net;
@@ -364,6 +413,8 @@ export class LobbyModel {
   private async startBeacon(): Promise<void> {
     if (!this.showOnLan) return;
     const keys = await lanKeys(this.net.relay);
+    // (the choice may have changed while the keys were looked up, the lobby closed or a match started)
+    if (!this.showOnLan || this.disposed || !this.net.open) return;
     if (!keys.length || !this.isHost || !this.net.code || this.beacon) return;
     this.beacon = new LanBeacon(this.net.relay, keys, {
       code: this.net.code,
@@ -482,6 +533,8 @@ export class LobbyModel {
         if (t) this.post({ kind: 'say', from, name: net.memberName(from), text: t });
       }
       for (const { from, msg } of net.take('chat-ask')) this.asked(from, msg.change);
+      // (what only the host sends: another machine sending it is ignored)
+      for (const t of ['lobby', 'start', 'chat', 'set-level']) net.take(t);
       // machines that left lose their players; newcomers get the current table
       const ids = new Set(net.members.filter((m) => m.open).map((m) => m.id));
       for (const id of [...this.wants.keys()]) {
@@ -498,18 +551,24 @@ export class LobbyModel {
       }
       if (changed) this.arrange();
     } else {
-      const lobby = net.take('lobby');
+      // what only the host may send is only taken from the host (another machine cannot rewrite the table, the
+      // chat or start a match); what only clients send is dropped
+      const host = net.hostId;
+      const lobby = net.take('lobby').filter((x) => x.from === host);
       if (lobby.length) {
-        const v = lobby[lobby.length - 1].msg.view as LobbyView | undefined;
-        if (v && Array.isArray(v.players)) {
+        const v = cleanView(lobby[lobby.length - 1].msg.view);
+        if (v) {
           this.view = v;
           this.onChange();
         }
       }
       for (const { from, msg } of net.take('set-level')) {
-        if (from === net.hostId) this.setMyLevel(String(msg.ctl), Number(msg.level));
+        if (from === host) this.setMyLevel(String(msg.ctl), Number(msg.level));
       }
-      for (const { msg } of net.take('chat')) {
+      net.take('mine');
+      net.take('chat-say');
+      net.take('chat-ask');
+      for (const { msg } of net.take('chat').filter((x) => x.from === host)) {
         if (msg.reset) this.chat = [];
         for (const l of (msg.lines as ChatLine[] | undefined) ?? []) {
           const i = this.chat.findIndex((x) => x.id === l.id);
@@ -519,10 +578,10 @@ export class LobbyModel {
         if (this.chat.length > CHAT_KEEP) this.chat.splice(0, this.chat.length - CHAT_KEEP);
         this.onChange();
       }
-      const start = net.take('start');
+      const start = net.take('start').filter((x) => x.from === host);
       if (start.length) {
-        const s = start[start.length - 1];
-        if (s.from === net.hostId && s.msg.start) this.onStart(s.msg.start as NetStart);
+        const s = cleanStart(start[start.length - 1].msg.start);
+        if (s) this.onStart(s);
       }
       // the member list (pings, names) changes the display too
       const sig = net.members.map((m) => `${m.id}:${m.open}:${!!m.stale}`).join(',');
@@ -534,6 +593,7 @@ export class LobbyModel {
   }
 
   dispose(): void {
+    this.disposed = true;
     clearInterval(this.timer);
     this.net.onRejoined = null;
     this.beacon?.stop();

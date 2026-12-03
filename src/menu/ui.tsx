@@ -145,7 +145,12 @@ export function Panel(props: { colour?: 'blue' | 'yellow' | 'red'; title?: strin
 
 /** The bar at the top of a screen: Back, the title in the game's font, and the screen's main action. */
 export function TopBar(props: { title: string; right?: ComponentChildren; onBack?: () => void }): JSX.Element {
-  const { back, t } = useMenu();
+  const { back, t, setBackAction } = useMenu();
+  // every way back (Escape, B, the remote's Back) does what this button does
+  useEffect(() => {
+    setBackAction(props.onBack ?? null);
+    return () => setBackAction(null);
+  });
   return (
     <div class="topbar">
       <button class="btn back" onClick={props.onBack ?? back}>

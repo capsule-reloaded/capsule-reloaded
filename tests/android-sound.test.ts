@@ -357,7 +357,7 @@ describe('Android TV sound: details', () => {
     return { mixer, out };
   }
 
-  it('preloads every effect and no music, hurries at the first key press', () => {
+  it('preloads every effect and no music; hurries when a match starts, not at the first key press', () => {
     const mixer = new FakeMixer();
     const out = new AndroidSound(mixer);
     out.setSounds(pcm);
@@ -366,6 +366,9 @@ describe('Android TV sound: details', () => {
     expect(mixer.hurried).toBe(0);
     out.unlock();
     out.unlock();
+    expect(mixer.hurried).toBe(0);
+    out.hurry();
+    out.hurry();
     expect(mixer.hurried).toBe(1);
   });
 

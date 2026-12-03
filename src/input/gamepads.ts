@@ -136,6 +136,19 @@ export function padMenuBits(gp: Gamepad): number {
   return bits;
 }
 
+/**
+ * A gamepad that plays no player (`playing`: the set ids of those that do) asks for the pause: its Start or Select,
+ * which is what the TV remote's Back is during play (android/tv/tv.js), or its B while a dialog is up (the remote's
+ * Back there). Any match can be paused from any controller, as from the keyboard's Esc.
+ */
+export function strayBack(playing: ReadonlySet<string>, dialog: boolean): boolean {
+  for (const gp of connectedPads()) {
+    if (playing.has(padSetId(gp))) continue;
+    if (pressed(gp, 8) || pressed(gp, 9) || (dialog && pressed(gp, 1))) return true;
+  }
+  return false;
+}
+
 /** True while any button of any gamepad is held (a press counts as a gesture that may start sound). */
 export function anyButton(): boolean {
   for (const gp of connectedPads()) if (gp.buttons.some((b) => b.pressed)) return true;

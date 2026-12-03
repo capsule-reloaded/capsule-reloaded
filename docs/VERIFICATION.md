@@ -142,15 +142,18 @@ played straight (1, 2 and 4 players, a pause included).
 ## Network play
 
 `tests/net-*.test.ts` check the network layer without a browser. The rollback session converges under
-latency, jitter and loss, and takes another machine's state after a desync (`net-rollback`). Rooms, codes,
+latency, jitter and loss, and refuses inputs it cannot use (ticks outside its ring, values that are not bytes)
+(`net-rollback`). Rooms, codes,
 refusals, the MQTT codec and Capsule's own topics (`net-room`); the ICE server list and relay checks
 (`net-ice`). The LAN server serves its pages with the relay tag and carries the room handshake and the home
-network's game list on `/signal` (`net-lan`). The lobby orders players, levels, rounds, ready states, chat
-and the start message (`net-lobby`). `NetMatch` runs 2, 3 and 4 machines through an in-memory network with
+network's game list on `/signal`, and nothing a client sends stops it: addresses that are not ones (400),
+broken or oversized frames, pages of other sites, too many topics, another socket's room id (`net-lan`). The lobby orders players, levels, rounds, ready states, chat
+and the start message, taken from the host only (`net-lobby`). `NetMatch` runs 2, 3 and 4 machines through an in-memory network with
 latency, jitter and loss and checks that every machine has the same checksum at every frame once inputs are
-confirmed, that frames played again are muted, that a desync is shown on both sides and repaired from the
-host's state (or ends the match), that pause and "Exit to main menu" end the match on every machine at the
-same frame, and what happens when a device or the host leaves (`net-match`). `net-game` does the same with
+confirmed, that frames played again are muted, that a desync is shown on both sides and ends the match, that
+pause and "Exit to main menu" end the match on every machine at the same frame, what happens when a device or
+the host leaves, when two machines lose the link between them, when a page leaves the game window, and that
+pads and control messages are only taken from the machine that may send them (`net-match`). `net-game` does the same with
 real `CapsuleApp` instances in Node, the game's data loaded as the replay tests load it.
 
 ## Performance

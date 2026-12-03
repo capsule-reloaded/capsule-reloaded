@@ -3,7 +3,7 @@
 // between two frames is not lost), as the classic page's keyboard snapshot does.
 
 import { ACTION_BITS, PAD_BACK, PAD_CCW, PAD_CONFIRM, PAD_CW, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_UP } from './bits.ts';
-import { padBits, padOf } from './gamepads.ts';
+import { padBits, padOf, strayBack } from './gamepads.ts';
 import type { ControlPrefs, ControlSet } from './sets.ts';
 
 /** The keys held now, and the keys pressed since the last frame took them. */
@@ -41,9 +41,13 @@ const TOUCH_BITS: Record<string, number> = {
   Enter: PAD_CONFIRM, Escape: PAD_BACK,
 };
 
-/** Keys that work the game's dialogs for every keyboard player: Enter confirms, Esc pauses or goes back. */
-const CONFIRM_KEYS = ['Enter', 'NumpadEnter'];
-const BACK_KEYS = ['Escape', 'Backspace'];
+/**
+ * Keys that work the game's dialogs for every keyboard player: Enter confirms, Esc pauses or goes back. A key that
+ * a player of the match plays with (a set of one's own may use Backspace, say) is not a dialog key in that match:
+ * turning a capsule never also closes a dialog.
+ */
+export const CONFIRM_KEYS = ['Enter', 'NumpadEnter'];
+export const BACK_KEYS = ['Escape', 'Backspace'];
 
 export class PadReader {
   readonly keys: KeyState;
@@ -51,6 +55,8 @@ export class PadReader {
   private readonly prefs: ControlPrefs;
   /** the control set of each player, left to right */
   sets: ControlSet[] = [];
+  /** the keys the players of the match play with (never dialog keys then) */
+  private playKeys = new Set<string>();
   readonly pads = new Uint8Array(4);
 
   constructor(prefs: ControlPrefs, keys: KeyState) {
@@ -58,8 +64,15 @@ export class PadReader {
     this.keys = keys;
   }
 
+  /** This machine's players (control set ids, left to right). */
   setPlayers(ids: string[]): void {
     this.sets = ids.map((id) => this.prefs.find(id)).filter((s): s is ControlSet => !!s);
+    this.playKeys = new Set(this.sets.flatMap((s) => (s.kind === 'keys' ? s.keys! : [])));
+  }
+
+  /** A dialog key of `list` is held (not one a player plays with). */
+  private dialogKey(list: readonly string[]): boolean {
+    return list.some((c) => !this.playKeys.has(c) && this.keys.held(c));
   }
 
   /** One player's byte now. `dialog`: one of the game's dialogs is up. */
@@ -70,8 +83,8 @@ export class PadReader {
       for (let a = 0; a < ACTION_BITS.length; a++) if (k[a] && this.keys.held(k[a])) bits |= ACTION_BITS[a];
       // Enter and Esc belong to every keyboard player; the first one's byte carries them
       if (firstKeys) {
-        if (CONFIRM_KEYS.some((c) => this.keys.held(c))) bits |= PAD_CONFIRM;
-        if (BACK_KEYS.some((c) => this.keys.held(c))) bits |= PAD_BACK;
+        if (this.dialogKey(CONFIRM_KEYS)) bits |= PAD_CONFIRM;
+        if (this.dialogKey(BACK_KEYS)) bits |= PAD_BACK;
       }
     } else if (set.kind === 'pad') {
       const gp = padOf(set.id);
@@ -99,6 +112,18 @@ export class PadReader {
     return bits;
   }
 
+  /** Enter and Esc of the keyboard as CONFIRM and BACK (for a machine whose players play with no keyboard set). */
+  dialogBits(): number {
+    return (this.dialogKey(CONFIRM_KEYS) ? PAD_CONFIRM : 0) | (this.dialogKey(BACK_KEYS) ? PAD_BACK : 0);
+  }
+
+  /** A gamepad that plays nobody asks for the pause (strayBack): the bit for the first player of this machine. */
+  strayBits(sets: readonly (ControlSet | null)[], dialog: boolean): number {
+    const playing = new Set<string>();
+    for (const s of sets) if (s?.kind === 'pad') playing.add(s.id);
+    return strayBack(playing, dialog) ? PAD_BACK : 0;
+  }
+
   /** The pads of every player for this frame (index = player, left to right); the keys pressed are then seen. */
   read(dialog: boolean): Uint8Array {
     this.pads.fill(0);
@@ -109,10 +134,8 @@ export class PadReader {
       if (s.kind === 'keys') firstKeys = false;
     });
     // nobody plays with keys: Enter and Esc still work the dialogs, as the first player's
-    if (firstKeys && this.sets.length) {
-      if (CONFIRM_KEYS.some((c) => this.keys.held(c))) this.pads[0] |= PAD_CONFIRM;
-      if (BACK_KEYS.some((c) => this.keys.held(c))) this.pads[0] |= PAD_BACK;
-    }
+    if (firstKeys && this.sets.length) this.pads[0] |= this.dialogBits();
+    if (this.sets.length) this.pads[0] |= this.strayBits(this.sets, dialog);
     this.keys.frameDone();
     this.touch.frameDone();
     return this.pads.subarray(0, Math.max(1, Math.min(4, this.sets.length)));

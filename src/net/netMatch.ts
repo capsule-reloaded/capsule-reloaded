@@ -14,13 +14,18 @@
 // its "Exit to main menu" ends the match on every machine (menuRequested, at the same frame everywhere).
 //
 // Desync check: about once a second every machine sends a checksum of the state after a confirmed frame. On a
-// mismatch every machine says so (event 'desync') and the host's state wins: when the game can turn its state
-// into bytes (`codec`), the host sends it and every machine takes it and plays on from there (event 'resync');
-// otherwise, or after a third desync in the same match, or when a machine cannot take it, the host ends the
-// match for everybody (event 'ended', reason 'desync'). A desync means a determinism bug: playing on from the
-// host's state keeps the match alive, ending it is the honest answer when that does not work.
+// mismatch every machine says so (event 'desync') and the host ends the match for everybody (event 'ended',
+// reason 'desync'). A desync means a determinism bug; the game's state is a graph of objects (src/game/modern.ts,
+// Snapshot) that is not turned into bytes, so it cannot be sent to repair the others.
 //
-// A machine that leaves: its players stand still (their pads read 0 from then on; the host plays them) and the
+// Who plays which player: the machine that brought it, until the host decides that machine is out of the match;
+// from then on the host plays its players (their pads read 0) and every machine takes their pads from the host
+// from the same frame (the 'takeover' message names it), the machine that is out included (its match ends,
+// reason 'dropped'). A player's pads are only taken from the machine that plays it. The host decides that a
+// machine is out when its own connection to it is lost, when another machine reports that it lost its link to
+// it ('lost': two machines that cannot reach each other cannot play on together; the one reported first is
+// out), or when it left the game window (its page hidden) for AWAY_TAKEOVER_MS of an unpaused match. A machine
+// that lost a link and hears no decision from the host gives up after LOST_GIVE_UP_MS (reason 'dropped'). The
 // others are told (event 'left'). The host leaving ends the match (as in Boom Buds: there is no host migration).
 
 import { RollbackSession, type RollbackGame, type InputMsg } from './rollback.ts';
@@ -39,12 +44,6 @@ export interface NetGame<S = unknown> {
   muted: boolean;
   /** after frames played muted: what is heard follows the game again (CapsuleApp.syncSound) */
   syncSound?(): void;
-}
-
-/** The game's state as bytes, for the host's state after a desync (optional). */
-export interface StateCodec<S> {
-  encode(s: S): Uint8Array;
-  decode(b: Uint8Array): S;
 }
 
 /** The game's setup (src/game/modern.ts); network games always set the seed. */
@@ -70,8 +69,10 @@ export interface MatchNet {
   readonly myId: number;
   readonly hostId: number;
   readonly role: 'host' | 'client';
-  readonly members: readonly { id: number; name: string; stale?: boolean }[];
-  onInput: ((msg: InputMsg & { round: number }) => void) | null;
+  /** `away`: its page is hidden (it left the game window) */
+  readonly members: readonly { id: number; name: string; stale?: boolean; away?: boolean }[];
+  /** `from`: the machine that sent it */
+  onInput: ((msg: InputMsg & { round: number }, from: number) => void) | null;
   hostLost: boolean;
   aborted: boolean;
   inMatch: boolean;
@@ -91,18 +92,21 @@ export type EndReason =
   | 'host-left'
   /** the host stopped the match (NetMatch.abort) */
   | 'aborted'
-  /** the machines did not agree on the game any more and the host's state could not be taken */
-  | 'desync';
+  /** the machines did not agree on the game any more */
+  | 'desync'
+  /** the host gave this machine's players to the others' game (a lost link, or it left the game window) */
+  | 'dropped';
 
 export type NetMatchEvent =
   /** this machine's game and another's differ at `tick` (show "out of sync") */
   | { type: 'desync'; tick: number; machine: string }
-  /** every machine took the host's state of tick `tick` and plays on (the "out of sync" note can go) */
-  | { type: 'resync'; tick: number }
-  /** a machine left: its players (`slots`) stand still from now on */
+  /** a machine is out of the match: its players (`slots`) stand still from now on */
   | { type: 'left'; id: number; name: string; slots: number[] }
-  /** the game waits for these machines (nothing heard for a moment); an empty list: it goes on */
-  | { type: 'waiting'; names: string[] }
+  /**
+   * the game waits for these machines (nothing heard for a moment); `away`: those of them that left the game
+   * window (their page is hidden); an empty list: it goes on
+   */
+  | { type: 'waiting'; names: string[]; away: string[] }
   /** the match is over; `result` is what the game handed to menuRequested (reason 'menu') */
   | { type: 'ended'; reason: EndReason; result?: unknown };
 
@@ -112,32 +116,22 @@ export const STEP_MS = 1000 / 60;
 export const HASH_EVERY = 60;
 /** frames played at most per update (the page was busy): beyond that, the game runs late and catches up */
 const MAX_STEPS = 4;
-/** desyncs answered by the host's state in one match; the next one ends it */
-const MAX_RESYNCS = 2;
 /** how long a machine keeps sending its last inputs after the end, so that the others reach the end too (ms) */
 const LINGER_MS = 3000;
-/** the host's state is sent over the reliable channel: larger ones end the match instead */
-const MAX_STATE_CHARS = 200_000;
 /** stalled this long (ms) before the menus are told who everybody waits for */
 const WAIT_NOTE_MS = 500;
-
-function toBase64(b: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
-function fromBase64(s: string): Uint8Array {
-  const bin = atob(s);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
+/** host: a machine whose page is hidden this long during an unpaused match is out of it (ms) */
+export const AWAY_TAKEOVER_MS = 10_000;
+/** a machine that lost its link to another one tells the host again this often (ms) ... */
+export const LOST_REPORT_MS = 2_000;
+/** ... and gives up after this long without the host's decision (ms) */
+export const LOST_GIVE_UP_MS = 15_000;
+/** a takeover further back than this cannot be followed (the snapshots kept for going back, src/net/rollback.ts) */
+const TAKEOVER_BACK = 60;
 
 export interface NetMatchOptions<S> {
   /** frames between a local pad and the frame it applies to (default 1) */
   inputDelay?: number;
-  codec?: StateCodec<S>;
   /** whether the game's pause panel is open (machines are then given more time before they count as gone) */
   paused?: () => boolean;
   /** the clock (ms), for tests */
@@ -160,9 +154,6 @@ export class NetMatch<S = unknown> {
   result: unknown = undefined;
   /** desyncs seen (statistics) */
   desyncs = 0;
-  /** times the host's state was taken */
-  resyncs = 0;
-  private codec: StateCodec<S> | undefined;
   private pausedFn: (() => boolean) | undefined;
   private now: () => number;
   private acc = 0;
@@ -175,13 +166,19 @@ export class NetMatch<S = unknown> {
   /** checksums of the other machines: tick -> machine -> checksum */
   private theirs = new Map<number, Map<number, number>>();
   private nextHash = HASH_EVERY - 1;
-  /** desync answers so far (every machine counts the host's resync messages) */
-  private epoch = 0;
-  private gone = new Set<number>();
+  /** the machine each player's pads are taken from (the host, once it took the player over) */
+  private owners: number[];
+  /** machines out of the match (told as 'left') */
+  private out = new Set<number>();
+  /** clients: machines this one lost its link to, waiting for the host's decision (first seen, last report) */
+  private lost = new Map<number, { since: number; told: number }>();
+  /** host: since when each machine's page has been hidden */
+  private awaySince = new Map<number, number>();
   private delaysAt = -Infinity;
   private gaveBackAt = -Infinity;
   private stalledSince = -1;
-  private waitingNames = '';
+  private waitingKey = '';
+  private waitingNames: string[] = [];
   private lingerUntil = 0;
   private lingerTimer: ReturnType<typeof setInterval> | null = null;
   private disposed = false;
@@ -190,10 +187,10 @@ export class NetMatch<S = unknown> {
     this.game = game;
     this.net = net;
     this.start = start;
-    this.codec = opts.codec;
     this.pausedFn = opts.paused;
     this.now = opts.now ?? (() => performance.now());
     const n = start.slots.length;
+    this.owners = start.slots.map((s) => s.owner);
     this.localSlots = start.slots.flatMap((s, i) => (s.owner === net.myId ? [i] : []));
     const adapter: RollbackGame<S> = {
       saveState: () => game.saveState(),
@@ -205,8 +202,9 @@ export class NetMatch<S = unknown> {
     this.rb = new RollbackSession<S>(adapter, n, this.localSlots, delay, Math.min(delay, 1));
     const round = start.match & 0xff;
     this.rb.send = (msg) => net.sendInput(encodeInputMsg({ ...msg, round }));
-    net.onInput = (m) => {
-      if (m.round === round) this.rb.receive(m);
+    // a player's pads only from the machine that plays it (late pads of a machine taken over are ignored)
+    net.onInput = (m, from) => {
+      if (m.round === round && Number.isInteger(m.player) && m.player >= 0 && m.player < n && from === this.owners[m.player]) this.rb.receive(m);
     };
     net.inMatch = true;
     net.paused = false;
@@ -225,14 +223,19 @@ export class NetMatch<S = unknown> {
   }
 
   /** Statistics (tests, a debug overlay). */
-  stats(): { tick: number; confirmed: number; rollbacks: number; rolledBackTicks: number; maxRollback: number; stalls: number; desyncs: number; resyncs: number } {
+  stats(): { tick: number; confirmed: number; rollbacks: number; rolledBackTicks: number; maxRollback: number; stalls: number; desyncs: number } {
     const rb = this.rb;
-    return { tick: rb.tick, confirmed: rb.confirmedTick(), rollbacks: rb.rollbacks, rolledBackTicks: rb.rolledBackTicks, maxRollback: rb.maxRollback, stalls: rb.stalls, desyncs: this.desyncs, resyncs: this.resyncs };
+    return { tick: rb.tick, confirmed: rb.confirmedTick(), rollbacks: rb.rollbacks, rolledBackTicks: rb.rolledBackTicks, maxRollback: rb.maxRollback, stalls: rb.stalls, desyncs: this.desyncs };
   }
 
   /** The names of the machines everybody waits for (none while the game runs). */
   waitingFor(): string[] {
-    return this.waitingNames ? this.waitingNames.split('\n') : [];
+    return this.waitingNames.slice();
+  }
+
+  /** The machine whose pads player `slot` plays with now. */
+  ownerOf(slot: number): number {
+    return this.owners[slot];
   }
 
   // ------------------------------------------------------------------------------------- the game
@@ -316,16 +319,18 @@ export class NetMatch<S = unknown> {
   }
 
   private advance(pad: (slot: number) => number): boolean {
-    const ok = this.rb.advance((p) => (this.gone.has(this.start.slots[p]?.owner) ? 0 : pad(p) & 0xff));
+    // (the players this machine took over stand still)
+    const me = this.net.myId;
+    const ok = this.rb.advance((p) => (this.start.slots[p]?.owner === me ? pad(p) & 0xff : 0));
     const now = this.now();
     if (ok) {
       if (this.stalledSince >= 0) {
         this.stalledSince = -1;
-        this.setWaiting([]);
+        this.setWaiting([], []);
       }
     } else {
       if (this.stalledSince < 0) this.stalledSince = now;
-      else if (now - this.stalledSince > WAIT_NOTE_MS) this.setWaiting(this.late());
+      else if (now - this.stalledSince > WAIT_NOTE_MS) this.setWaiting(...this.late());
     }
     return ok;
   }
@@ -354,18 +359,20 @@ export class NetMatch<S = unknown> {
     }
   }
 
-  /** The machines nothing was heard from for a moment, or all the others. */
-  private late(): string[] {
-    const owners = new Set(this.start.slots.map((s) => s.owner).filter((o) => o !== this.net.myId && !this.gone.has(o)));
-    const stale = this.net.members.filter((m) => owners.has(m.id) && m.stale).map((m) => m.name);
-    return stale.length ? stale : [...owners].map((o) => this.net.memberName(o));
+  /** The machines nothing was heard from for a moment (or all the others), and those of them that left the game window. */
+  private late(): [string[], string[]] {
+    const owners = new Set(this.owners.filter((o) => o !== this.net.myId && !this.out.has(o)));
+    const stale = this.net.members.filter((m) => owners.has(m.id) && (m.stale || m.away));
+    const names = stale.length ? stale.map((m) => m.name) : [...owners].map((o) => this.net.memberName(o));
+    return [names, stale.filter((m) => m.away).map((m) => m.name)];
   }
 
-  private setWaiting(names: string[]): void {
-    const key = names.join('\n');
-    if (key === this.waitingNames) return;
-    this.waitingNames = key;
-    this.onEvent({ type: 'waiting', names });
+  private setWaiting(names: string[], away: string[]): void {
+    const key = names.join('\n') + '\t' + away.join('\n');
+    if (key === this.waitingKey) return;
+    this.waitingKey = key;
+    this.waitingNames = names;
+    this.onEvent({ type: 'waiting', names, away });
   }
 
   // ------------------------------------------------------------------------------------- the end
@@ -381,7 +388,7 @@ export class NetMatch<S = unknown> {
     this.result = result;
     this.net.inMatch = false;
     this.net.paused = false;
-    this.setWaiting([]);
+    this.setWaiting([], []);
     this.onEvent({ type: 'ended', reason, result });
   }
 
@@ -403,31 +410,34 @@ export class NetMatch<S = unknown> {
   private poll(): void {
     const net = this.net;
     const m = this.start.match;
+    const host = net.hostId;
     if (!this.isHost) {
       if (net.hostLost) return this.finish('host-left');
       if (net.aborted) return this.finish('aborted');
-      for (const { msg } of net.take('net-end')) {
-        if (Number(msg.m) !== m) continue;
+      // (the host's messages only: another machine cannot end the match or take players over)
+      for (const { from, msg } of net.take('net-end')) {
+        if (from !== host || Number(msg.m) !== m) continue;
         const r = String(msg.reason);
         return this.finish(r === 'menu' || r === 'aborted' || r === 'desync' ? r : 'desync');
       }
-      for (const { msg } of net.take('takeover')) {
-        if (Number(msg.m) === m) this.rb.forceFrom(Number(msg.p), Number(msg.from));
-      }
-      for (const { from, msg } of net.take('resync')) {
-        if (from === net.hostId && Number(msg.m) === m) this.takeHostState(Number(msg.tick), Number(msg.epoch), String(msg.state ?? ''));
+      for (const { from, msg } of net.take('takeover')) {
+        if (from !== host || Number(msg.m) !== m) continue;
+        this.takenOver(Number(msg.p), Number(msg.from));
+        if (this.ended) return;
       }
     } else {
-      for (const { from, msg } of net.take('resync-failed')) {
-        if (Number(msg.m) === m && Number(msg.epoch) === this.epoch) {
-          console.error(`network match: ${net.memberName(from)} could not take the host's state`);
-          return this.endForAll('desync');
-        }
+      for (const { from, msg } of net.take('lost')) {
+        const id = Number(msg.id);
+        // a machine of the match lost its link to another one: that one is out (the first reported)
+        if (Number(msg.m) !== m || !this.plays(from) || !this.plays(id) || id === net.myId) continue;
+        console.warn(`network match: ${net.memberName(from)} lost its link to ${net.memberName(id)}`);
+        this.dropMachine(id);
       }
     }
     for (const { from, msg } of net.take('sum')) {
-      if (Number(msg.m) !== m || Number(msg.epoch) !== this.epoch) continue;
+      if (Number(msg.m) !== m || !this.plays(from)) continue;
       const t = Number(msg.tick);
+      if (!Number.isInteger(t) || t < 0 || t % HASH_EVERY !== HASH_EVERY - 1) continue;
       let map = this.theirs.get(t);
       if (!map) this.theirs.set(t, (map = new Map()));
       map.set(from, Number(msg.h) >>> 0);
@@ -435,24 +445,97 @@ export class NetMatch<S = unknown> {
     this.checkMembers();
   }
 
-  /** Machines that left: their players stand still, the others are told; the host leaving ends the match. */
+  /** Machine `id` plays in this match and is not out of it (this machine included). */
+  private plays(id: number): boolean {
+    return !this.out.has(id) && this.start.slots.some((s) => s.owner === id);
+  }
+
+  /** The slots machine `id` brought. */
+  private slotsOf(id: number): number[] {
+    return this.start.slots.flatMap((x, i) => (x.owner === id ? [i] : []));
+  }
+
+  /** Machine `id` is out of the match: the others are told (event 'left'). */
+  private tellOut(id: number): void {
+    if (this.out.has(id)) return;
+    this.out.add(id);
+    this.lost.delete(id);
+    this.awaySince.delete(id);
+    const slots = this.slotsOf(id);
+    const name = this.net.memberName(id);
+    this.onEvent({ type: 'left', id, name: name === '?' ? this.start.slots[slots[0]].name : name, slots });
+  }
+
+  /** Host: machine `id` is out; this machine plays its players from now on and tells everybody from which frame. */
+  private dropMachine(id: number): void {
+    if (!this.isHost || id === this.net.myId || !this.plays(id)) return;
+    this.tellOut(id);
+    for (const p of this.slotsOf(id)) {
+      const from = this.rb.takeOver(p);
+      this.owners[p] = this.net.myId;
+      this.net.broadcast({ t: 'takeover', m: this.start.match, p, from });
+    }
+  }
+
+  /** Clients: the host plays player `p` from frame `from` on. */
+  private takenOver(p: number, from: number): void {
+    const net = this.net;
+    if (!Number.isInteger(p) || p < 0 || p >= this.owners.length || !Number.isInteger(from) || from < 0) return;
+    const was = this.owners[p];
+    if (was === net.hostId) return;
+    if (was === net.myId) {
+      // this machine is out of the match (the others could not reach it, or its page was hidden too long)
+      return this.finish('dropped');
+    }
+    if (from < this.rb.tick - TAKEOVER_BACK) {
+      // further back than this machine can go: it cannot follow the others any more
+      console.error(`network match: a takeover from frame ${from} at frame ${this.rb.tick}`);
+      return this.finish('desync');
+    }
+    this.rb.forceFrom(p, from);
+    this.owners[p] = net.hostId;
+    this.tellOut(was);
+  }
+
+  /**
+   * Machines that left: the host takes their players over (and those whose page stayed hidden too long); the
+   * others report a lost link to the host, which decides. The host leaving ends the match.
+   */
   private checkMembers(): void {
     const net = this.net;
-    const here = new Set(net.members.map((x) => x.id));
-    for (const s of this.start.slots) {
-      const id = s.owner;
-      if (id === net.myId || this.gone.has(id) || here.has(id)) continue;
-      this.gone.add(id);
-      const slots = this.start.slots.flatMap((x, i) => (x.owner === id ? [i] : []));
-      const name = net.memberName(id);
-      this.onEvent({ type: 'left', id, name: name === '?' ? s.name : name, slots });
-      if (id === net.hostId) return this.finish('host-left');
-      if (this.isHost) {
-        for (const p of slots) {
-          const from = this.rb.takeOver(p);
-          net.broadcast({ t: 'takeover', m: this.start.match, p, from });
+    const now = this.now();
+    const here = new Map(net.members.map((x) => [x.id, x]));
+    const paused = this.pausedFn ? this.pausedFn() : net.paused;
+    for (const id of new Set(this.owners)) {
+      if (id === net.myId || this.out.has(id)) continue;
+      const member = here.get(id);
+      if (!member) {
+        if (id === net.hostId) return this.finish('host-left');
+        if (this.isHost) {
+          this.dropMachine(id);
+          continue;
         }
+        const l = this.lost.get(id);
+        if (!l) {
+          this.lost.set(id, { since: now, told: now });
+          net.send(net.hostId, { t: 'lost', m: this.start.match, id });
+        } else if (now - l.since > LOST_GIVE_UP_MS) {
+          console.error(`network match: no decision of the host about ${net.memberName(id)}`);
+          return this.finish('dropped');
+        } else if (now - l.told > LOST_REPORT_MS) {
+          l.told = now;
+          net.send(net.hostId, { t: 'lost', m: this.start.match, id });
+        }
+        continue;
       }
+      if (!this.isHost) continue;
+      if (!member.away || paused) {
+        this.awaySince.delete(id);
+        continue;
+      }
+      const since = this.awaySince.get(id);
+      if (since === undefined) this.awaySince.set(id, now);
+      else if (now - since > AWAY_TAKEOVER_MS) this.dropMachine(id);
     }
   }
 
@@ -466,7 +549,7 @@ export class NetMatch<S = unknown> {
       this.nextHash += HASH_EVERY;
       const h = this.sums.get(t);
       if (h === undefined) continue;
-      net.broadcast({ t: 'sum', m: this.start.match, epoch: this.epoch, tick: t, h });
+      net.broadcast({ t: 'sum', m: this.start.match, tick: t, h });
     }
     // compare what both sides have; forget what is old
     for (const [t, map] of this.theirs) {
@@ -487,54 +570,12 @@ export class NetMatch<S = unknown> {
     for (const t of this.sums.keys()) if (t < c - 20 * HASH_EVERY) this.sums.delete(t);
   }
 
+  /** Both sides see it; the host ends the match for everybody. */
   private desynced(tick: number, from: number): void {
     this.desyncs++;
     console.error(`network match ${this.start.match}: out of sync at frame ${tick} with ${this.net.memberName(from)}`);
     this.onEvent({ type: 'desync', tick, machine: this.net.memberName(from) });
-    if (!this.isHost) return; // the host decides (it sees the same mismatch)
-    this.sendHostState();
-  }
-
-  /** Host: everybody takes this machine's state at its last confirmed frame, or the match ends. */
-  private sendHostState(): void {
-    const rb = this.rb;
-    const t = rb.confirmedTick() + 1;
-    const snap = t === rb.tick ? this.game.saveState() : rb.snapshotAfter(t - 1);
-    if (!this.codec || this.resyncs >= MAX_RESYNCS || snap === undefined) return this.endForAll('desync');
-    const state = toBase64(this.codec.encode(snap));
-    if (state.length > MAX_STATE_CHARS) return this.endForAll('desync');
-    this.epoch++;
-    this.resyncs++;
-    this.afterResync(t);
-    this.net.broadcast({ t: 'resync', m: this.start.match, epoch: this.epoch, tick: t, state });
-    this.onEvent({ type: 'resync', tick: t });
-  }
-
-  /** Clients: the host's state at the start of frame `tick`. */
-  private takeHostState(tick: number, epoch: number, state: string): void {
-    if (!this.codec || epoch <= this.epoch) return;
-    let ok = false;
-    try {
-      ok = this.rb.rebase(tick, this.codec.decode(fromBase64(state)));
-    } catch {
-      ok = false;
-    }
-    this.epoch = epoch;
-    if (!ok) {
-      this.net.send(this.net.hostId, { t: 'resync-failed', m: this.start.match, epoch });
-      return;
-    }
-    this.resyncs++;
-    this.afterResync(tick);
-    this.rb.sync();
-    this.onEvent({ type: 'resync', tick });
-  }
-
-  /** Checksums start again after the host's state, in the new epoch. */
-  private afterResync(tick: number): void {
-    this.theirs.clear();
-    const first = Math.ceil((tick + 1) / HASH_EVERY) * HASH_EVERY + HASH_EVERY - 1;
-    this.nextHash = Math.max(this.nextHash, first);
+    if (this.isHost) this.endForAll('desync');
   }
 
   // ------------------------------------------------------------------------------------- leaving
