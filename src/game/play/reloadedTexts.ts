@@ -12,9 +12,19 @@ const TEXTS = {
   PLAYER_WINS: ['PLAYER # WINS', 'PELAAJA # VOITTAA', 'SPELARE # VINNER', 'SPIELER # GEWINNT', 'LE JOUEUR # GAGNE', 'GANA EL JUGADOR #', 'VINCE IL GIOCATORE #'],
   /** `sameDrawOption`: the item under the two start levels of the two-player setup */
   SAME_DRAW: ['SAME BUGS AND CAPSULES', 'SAMAT ÖKÖT JA KAPSELIT', 'SAMMA KRYP OCH KAPSLAR', 'GLEICHE KÄFER UND KAPSELN', 'MÊMES BESTIOLES ET CAPSULES', 'MISMOS BICHOS Y CÁPSULAS', 'STESSI INSETTI E CAPSULE'],
-  /** `sameDrawOption`: its two values */
+  /** `sameDrawOption`, `settingsPageItems`: the two values of a switch */
   OFF: ['OFF', 'EI', 'AV', 'AUS', 'NON', 'NO', 'NO'],
   ON: ['ON', 'KYLLÄ', 'PÅ', 'AN', 'OUI', 'SÍ', 'SÌ'],
+  /** `settingsPageItems`: the item of SETTINGS that switches the page's full screen */
+  FULL_SCREEN: ['FULL SCREEN', 'KOKO NÄYTTÖ', 'HELSKÄRM', 'VOLLBILD', 'PLEIN ÉCRAN', 'PANTALLA COMPLETA', 'SCHERMO INTERO'],
+  /** `settingsPageItems`: the item of SETTINGS that chooses the 2008 game with only its worst bugs corrected (`?2008`) */
+  PURE_2008: ['EXACTLY AS IN 2008', 'TÄSMÄLLEEN KUIN 2008', 'EXAKT SOM 2008', 'GENAU WIE 2008', 'EXACTEMENT COMME EN 2008', 'EXACTAMENTE COMO EN 2008', 'ESATTAMENTE COME NEL 2008'],
+  /**
+   * `settingsPageItems`: what PURE_2008 means, in two lines shown while it is selected (no comma at the end of the
+   * first: the font's comma is a dot, and reads as a full stop)
+   */
+  PURE_2008_LINE_1: ['EVERYTHING EXACTLY AS IN 2008', 'KAIKKI TÄSMÄLLEEN KUIN 2008', 'ALLT EXAKT SOM 2008', 'ALLES GENAU WIE 2008', 'TOUT EXACTEMENT COMME EN 2008', 'TODO EXACTAMENTE COMO EN 2008', 'TUTTO ESATTAMENTE COME NEL 2008'],
+  PURE_2008_LINE_2: ['ONLY THE WORST BUGS FIXED', 'VAIN PAHIMMAT VIRHEET KORJATTU', 'BARA DE VÄRSTA BUGGARNA RÄTTADE', 'NUR DIE SCHLIMMSTEN FEHLER BEHOBEN', 'SEULS LES PIRES BUGS CORRIGÉS', 'SOLO LOS PEORES FALLOS CORREGIDOS', 'CORRETTI SOLO I BUG PEGGIORI'],
 } as const;
 
 export type ReloadedText = keyof typeof TEXTS;

@@ -10,10 +10,10 @@ import { curveAttenuation, SH, SND, SW, type CapsuleApp } from '../app.ts';
 import { Bug, BUG_ANIM_DIE } from '../play/bug.ts';
 import { NAME_SIZE, S } from '../settings.ts';
 import { AppState, STATE_MENU } from '../state.ts';
-import { CapsuleMenu, MENU_OPEN, menuHeightForItems, menuHeightForLines, menuWidthForChars, MOUSE_LEFT_DOWN, MOUSE_MOVE, type MouseTaker } from './capsuleMenu.ts';
+import { CapsuleMenu, MENU_OPEN, MENU_OPENING, menuHeightForItems, menuHeightForLines, menuWidthForChars, MOUSE_LEFT_DOWN, MOUSE_MOVE, type MouseTaker } from './capsuleMenu.ts';
 import { keyName, keyNameCorrected } from './keyNames.ts';
 import { StringWriter } from './stringWriter.ts';
-import { reloadedText } from '../play/reloadedTexts.ts';
+import { reloadedText, type ReloadedText } from '../play/reloadedTexts.ts';
 
 /**
  * `repoAddress`: the game's repository, as the ABOUT screen shows it: in capitals, as the original writes its web
@@ -59,6 +59,12 @@ const HELPER_CAPTURE_X = 600.0;
 
 /** The Enter key of the number pad: it sends the same key-down message as Enter. */
 const DIK_NUMPADENTER = 0x9c;
+
+/** `settingsPageItems`: the `user` codes of the items it adds to SETTINGS (the original's items have 0). */
+const ITEM_FULL_SCREEN = 1;
+const ITEM_PURE_2008 = 2;
+/** `settingsPageItems`: the right end of a switch's value (ON, OFF) from the panel's right edge. */
+const VALUE_RIGHT = 56;
 
 /** Settings offsets of the ten key bindings in the order of the rows of the controls screen. */
 const KEY_ROWS = [0x1800, 0x1808, 0x1810, 0x1818, 0x1820, 0x1804, 0x180c, 0x1814, 0x181c, 0x1824];
@@ -133,6 +139,18 @@ export class MenuSystem extends AppState implements MouseTaker {
   private previewed = -1;
   /** `musicVolume`: the positions of the two sliders (effects, music) the sounds were last set to (-1: none yet) */
   private readonly previewedTwo = [-1, -1];
+  /** `settingsPageItems`: on SETTINGS, the index of the item FULL SCREEN and of EXACTLY AS IN 2008 (-1: not shown) */
+  private fullItem = -1;
+  private pureItem = -1;
+  /** `settingsPageItems`: the page's full screen as the value of FULL SCREEN shows it */
+  private fullShown = false;
+  /** `settingsPageItems`: the two lines that explain EXACTLY AS IN 2008 are on the panel */
+  private explained = false;
+  /**
+   * `settingsPageItems`: Enter switched an item and has not been seen up since: a held key or gamepad button (which
+   * sends Enter again every tenth of a second) switches once
+   */
+  private switchHeld = false;
 
   /** Init: takes the result the game left, if any, and opens the first screen. */
   override init(app: CapsuleApp): number {
@@ -299,6 +317,8 @@ export class MenuSystem extends AppState implements MouseTaker {
       }
     }
 
+    if (this.screen === SCREEN_SETTINGS && (this.fullItem >= 0 || this.pureItem >= 0)) this.updateSwitches();
+
     if (this.screen === SCREEN_CONTROLS && this.helper && this.helper.x > 200.0) {
       // waiting for the key of the selected row: "???" in the first half of every second, a blank in the other
       if (0.5 < this.blink) menu.drawLineTop('', 400, this.sub + 3, 1);
@@ -429,6 +449,13 @@ export class MenuSystem extends AppState implements MouseTaker {
     if (vk === VK.ESCAPE && this.prev === 0) return;
 
     switch (this.screen) {
+      case SCREEN_SETTINGS:
+        // `settingsPageItems`: Enter on FULL SCREEN or EXACTLY AS IN 2008 switches it, and the panel stays open
+        if (vk === VK.RETURN && this.switchSelected() !== 0) {
+          this.flipSwitch();
+          return;
+        }
+        break;
       case SCREEN_PLAYER_LEVELS:
       case SCREEN_VOLUME:
         // Up or Down: the other slider becomes the active one (where there is another one)
@@ -627,6 +654,12 @@ export class MenuSystem extends AppState implements MouseTaker {
         next = this.prev;
         break;
       case SCREEN_SETTINGS:
+        if (app.fixes.settingsPageItems && (menu.items[i]?.user ?? 0) !== 0) {
+          // `settingsPageItems`: the switches are known by their user codes (their position depends on LANGUAGES).
+          // Enter on one switches it and never closes the panel (handleKey); were it closed, the screen comes back.
+          next = SCREEN_SETTINGS;
+          break;
+        }
         // by position, although the third item is optional
         if (i === 0) next = SCREEN_VOLUME;
         else if (i === 1) next = SCREEN_CONTROLS;
@@ -708,6 +741,8 @@ export class MenuSystem extends AppState implements MouseTaker {
   enterScreen(n: number): number {
     if (n === 0) return 1;
     if (this.app.fixes.languageOnce && n !== SCREEN_LANGUAGES) this.firstRunList = false;
+    this.fullItem = -1;
+    this.pureItem = -1;
     this.inputActive = 0;
     this.writer.reset();
     this.writer.setText('');
@@ -884,6 +919,12 @@ export class MenuSystem extends AppState implements MouseTaker {
       }
 
       case SCREEN_SETTINGS:
+        if (app.fixes.settingsPageItems && (app.host.fullScreen || app.host.pure2008)) {
+          // `settingsPageItems`: the page's switches under the original's items
+          this.buildSettingsWithSwitches();
+          this.prev = SCREEN_MAIN;
+          break;
+        }
         menu.init(app, cx, cy, w20(), menuHeightForItems(4));
         menu.addItem(L(0x2f));
         menu.addItem(L(0x30));
@@ -1001,6 +1042,153 @@ export class MenuSystem extends AppState implements MouseTaker {
     }
     this.screen = n;
     return 1;
+  }
+
+  // ====================================================================== SETTINGS's switches (settingsPageItems)
+
+  /**
+   * `settingsPageItems`: SETTINGS with the page's switches. The original's items (SOUNDS, CONTROLS and, with more
+   * than one language, LANGUAGES), a thin line in the gap under them, then FULL SCREEN and EXACTLY AS IN 2008 (each
+   * only if the page offers it), with their values at the right end of their rows. The panel is as wide as its
+   * widest row and the explanation of EXACTLY AS IN 2008 need, at least the original's width, and tall enough for
+   * every item on one page, a free line, the two lines of the explanation, a free line and the two hints. The random
+   * numbers are the original screen's: the panel's, then the new seed; nothing else draws one.
+   */
+  private buildSettingsWithSwitches(): void {
+    const app = this.app;
+    const menu = this.menu;
+    const font = this.font;
+    const host = app.host;
+    const L = (i: number) => app.language.get(i);
+    const T = (name: ReloadedText) => reloadedText(name, app.language.current);
+    const own = app.language.nameCount > 1 ? 3 : 2;
+    const added: [number, string][] = [];
+    if (host.fullScreen) added.push([ITEM_FULL_SCREEN, T('FULL_SCREEN')]);
+    if (host.pure2008) added.push([ITEM_PURE_2008, T('PURE_2008')]);
+    const valueW = Math.max(font.textWidth(T('ON')), font.textWidth(T('OFF')));
+    let w = menuWidthForChars(font, 20);
+    for (const [, text] of added) w = Math.max(w, 80 + font.textWidth(text) + 24 + valueW + VALUE_RIGHT);
+    if (host.pure2008) for (const line of [T('PURE_2008_LINE_1'), T('PURE_2008_LINE_2')]) w = Math.max(w, font.textWidth(line) + 96);
+    if (w & 1) w += 1;
+    const count = own + added.length;
+    const step = this.lineH + 2;
+    // the last item's line ends at 45 + 25 (count - 1) + lineH; under it a free line, then the explanation's two
+    // lines (5th and 4th from the bottom), a free line, and the hints (2nd and 1st)
+    let h = 45 + 25 * (count - 1) + this.lineH + step + 4 * step + this.lineH + 26;
+    h = Math.max(h, menuHeightForItems(count));
+    if (h & 1) h += 1;
+    menu.init(app, SW >> 1, SH >> 1, w, h);
+    menu.addItem(L(0x2f));
+    menu.addItem(L(0x30));
+    if (own === 3) menu.addItem(L(0x31));
+    this.drawSeparator(own);
+    for (const [user, text] of added) {
+      menu.addItem(text, user);
+      if (user === ITEM_FULL_SCREEN) this.fullItem = menu.last;
+      else this.pureItem = menu.last;
+    }
+    // the original seeds its random numbers anew when it builds this screen
+    app.seedRandom();
+    menu.drawLineBottom(L(HINT_SELECT), CENTER, 1, 0);
+    menu.drawLineBottom(L(HINT_BACK), CENTER, 0, 0);
+    if (host.fullScreen) {
+      this.fullShown = host.fullScreen.get();
+      this.drawSwitchValue(this.fullItem, this.fullShown);
+    }
+    if (host.pure2008) this.drawSwitchValue(this.pureItem, host.pure2008.get());
+    this.explained = false;
+    this.switchHeld = false;
+  }
+
+  /**
+   * `settingsPageItems`: the line between the original's items and the switches: two rows of pixels in the middle of
+   * the gap above item `item`, in two of the darker shades of the panel's border (read from the border itself, so
+   * that the line has its colour), across the width the items use.
+   */
+  private drawSeparator(item: number): void {
+    const surf = this.menu.surf;
+    const y = 45 + 25 * item - ((25 - this.font.cellH) >> 1) - 1;
+    const mid = surf.height >> 1;
+    const light = surf.getPixelRaw(21, mid);
+    const dark = surf.getPixelRaw(22, mid);
+    surf.fill(light, { left: 48, top: y, right: surf.width - 48, bottom: y + 1 });
+    surf.fill(dark, { left: 48, top: y + 1, right: surf.width - 48, bottom: y + 2 });
+  }
+
+  /** `settingsPageItems`: the value of switch item `item`, ON or OFF, at the right end of its row (in place of the one before). */
+  private drawSwitchValue(item: number, on: boolean): void {
+    const menu = this.menu;
+    const font = this.font;
+    const T = (name: ReloadedText) => reloadedText(name, this.app.language.current);
+    const valueW = Math.max(font.textWidth(T('ON')), font.textWidth(T('OFF')));
+    const right = menu.w - VALUE_RIGHT;
+    const y = 45 + 25 * item;
+    menu.surf.fill(PANEL_FILL, { left: right - valueW - 4, top: y, right: menu.w - 24, bottom: y + this.lineH });
+    const text = T(on ? 'ON' : 'OFF');
+    font.drawText(right - font.seenSpan(text)[1], y, menu.surf, text, 1);
+  }
+
+  /** `settingsPageItems`: the user code of the selected item of SETTINGS when it is one of the switches, else 0. */
+  private switchSelected(): number {
+    if (this.fullItem < 0 && this.pureItem < 0) return 0;
+    return this.menu.items[this.menu.getSelectedIndex()]?.user ?? 0;
+  }
+
+  /**
+   * `settingsPageItems`: Enter on a switch. Taken while the panel opens or is open (later, closing after Esc, it does
+   * nothing: Enter there would make the closing an Enter on an item that has no screen), once per press. FULL
+   * SCREEN asks the page for the other state, which its value shows as soon as the page has it (updateSwitches);
+   * EXACTLY AS IN 2008 shows its new value and hands it to the page, which then loads the other classic page.
+   */
+  private flipSwitch(): void {
+    const app = this.app;
+    const menu = this.menu;
+    if (this.switchHeld || (menu.state !== MENU_OPEN && menu.state !== MENU_OPENING)) return;
+    this.switchHeld = true;
+    app.playSound(SND.MENU_SEL);
+    const user = this.switchSelected();
+    if (user === ITEM_FULL_SCREEN) app.host.fullScreen?.toggle();
+    else if (user === ITEM_PURE_2008 && app.host.pure2008) {
+      const on = !app.host.pure2008.get();
+      this.drawSwitchValue(this.pureItem, on);
+      app.host.pure2008.set(on);
+    }
+  }
+
+  /**
+   * `settingsPageItems`, every frame of SETTINGS: the value of FULL SCREEN follows the page (also when full screen
+   * was left with the browser's Esc or entered with a double click); the explanation of EXACTLY AS IN 2008 shows
+   * while it is selected (by the keys, a gamepad or the mouse), in two centred lines above the hints, and goes when
+   * another item is; a switch can be switched again once Enter (the keyboard's, or a gamepad's buttons that send it)
+   * is seen up.
+   */
+  private updateSwitches(): void {
+    const app = this.app;
+    const menu = this.menu;
+    const full = app.host.fullScreen;
+    if (this.fullItem >= 0 && full) {
+      const on = full.get();
+      if (on !== this.fullShown) {
+        this.fullShown = on;
+        this.drawSwitchValue(this.fullItem, on);
+      }
+    }
+    const explain = this.pureItem >= 0 && menu.getSelectedIndex() === this.pureItem;
+    if (explain !== this.explained) {
+      this.explained = explain;
+      const T = (name: ReloadedText) => reloadedText(name, app.language.current);
+      menu.drawLineBottom(explain ? T('PURE_2008_LINE_1') : '', CENTER, 4, 1);
+      menu.drawLineBottom(explain ? T('PURE_2008_LINE_2') : '', CENTER, 3, 1);
+    }
+    if (this.switchHeld) {
+      let held = app.keyboard.isKeyDown(DIK.RETURN) !== 0 || app.keyboard.isKeyDown(DIK_NUMPADENTER) !== 0;
+      for (const joy of app.joystick) {
+        if (!joy.connected) continue;
+        const s = joy.getState();
+        if (s.buttons[0] !== 0 || s.buttons[(joy.buttonCount - 1) & 0x7f] !== 0) held = true;
+      }
+      if (!held) this.switchHeld = false;
+    }
   }
 
   /**

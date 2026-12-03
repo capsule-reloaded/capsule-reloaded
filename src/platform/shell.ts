@@ -16,7 +16,7 @@ import { charOf, codeOf, codeOfDik, dikOf, printsCharacter, vkOf } from './keys.
 import { md5 } from './md5.ts';
 import { MouseMenus } from './mouse.ts';
 import { showModeBar } from './modeBar.ts';
-import { toNewMenus } from './modes.ts';
+import { pageOf, setPure2008, toNewMenus } from './modes.ts';
 import { decodePng } from './png.ts';
 import { isTouchDevice, TouchControls } from './touch.ts';
 import type { MatchResult } from '../game/modern.ts';
@@ -171,6 +171,18 @@ export class Shell {
     this.original = query.has('2008');
     this.modern = modernPage(location.search);
     const chosen = query.get('fixes');
+    if (!this.modern) {
+      // `settingsPageItems`: the classic pages' SETTINGS switch full screen (not in the TV app, which always fills
+      // the screen) and EXACTLY AS IN 2008, which is the Pure original setting: on, the `?2008` page, off `?classic`
+      if (!androidHost()) host.fullScreen = { get: () => !!document.fullscreenElement, toggle: () => this.toggleFullscreen() };
+      host.pure2008 = {
+        get: () => this.original,
+        set: (on) => {
+          setPure2008(on);
+          location.href = pageOf(on ? '2008' : 'classic');
+        },
+      };
+    }
     // the browser's (or the TV's) language, when it is one of the game's seven: with `browserLanguage` a first run
     // starts in it at the main menu (src/platform/language.ts)
     const language = browserGameLanguage();

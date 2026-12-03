@@ -1,18 +1,17 @@
 // The corner bar of the classic pages (`?classic`, `?2008`: the 2008 mode): in the top right corner, while the game
-// is in its menus only (never during play), the way back to the new menus and the 2008 mode's own choice, Pure
-// original (which of the two pages it is), in the style of the new menus' 2008 mode button: an edge in the
+// is in its menus only (never during play), Back to today: the way back to the new menus (the 2008 mode's own
+// choices, full screen and Pure original, are items of its SETTINGS, `settingsPageItems`), in the style of the new menus' 2008 mode button: an edge in the
 // capsules' colours that keeps turning, and the menus' display font. Ctrl+M goes to the new menus at any time. It is
 // the page's, not the game's: the game's pictures and its input stay as they are.
 
 import type { CapsuleApp } from '../game/app.ts';
 import { STATE_MENU } from '../game/state.ts';
 import lilita from '../menu/fonts/lilita-one-latin.woff2';
-import { pageOf, setPure2008, toNewMenus } from './modes.ts';
+import { toNewMenus } from './modes.ts';
 
 /** The labels, in the game's language order (English, Finnish, Swedish, German, French, Spanish, Italian). */
-const LABELS: Record<'modern' | 'pure', readonly string[]> = {
-  modern: ['New menus', 'Uudet valikot', 'Nya menyer', 'Neue Menüs', 'Nouveaux menus', 'Menús nuevos', 'Nuovi menu'],
-  pure: ['Pure original', 'Puhdas alkuperäinen', 'Rena originalet', 'Reines Original', 'Original pur', 'Original puro', 'Originale puro'],
+const LABELS: Record<'modern', readonly string[]> = {
+  modern: ['Back to today', 'Takaisin nykyaikaan', 'Tillbaka till i dag', 'Zurück ins Heute', "Retour à aujourd'hui", 'Volver a hoy', 'Torna a oggi'],
 };
 
 const CSS = `
@@ -48,19 +47,7 @@ export function showModeBar(app: CapsuleApp, original: boolean): void {
   bar.className = 'mode-bar';
   bar.setAttribute('aria-label', 'the 2008 mode');
 
-  const pure = document.createElement('button');
-  pure.className = 'pure';
-  pure.setAttribute('aria-pressed', String(original));
-  const pureText = document.createElement('span');
-  const sw = document.createElement('span');
-  sw.className = 'sw';
-  pure.append(pureText, sw);
-  // the other page of the 2008 mode, kept as the setting
-  pure.onclick = () => {
-    setPure2008(!original);
-    location.href = pageOf(original ? 'classic' : '2008');
-  };
-
+  void original;
   const back = document.createElement('button');
   const arrow = document.createElement('span');
   arrow.className = 'arrow';
@@ -70,11 +57,11 @@ export function showModeBar(app: CapsuleApp, original: boolean): void {
   back.onclick = toNewMenus;
 
   // never focused: the game's Enter and Space must not press them after a click
-  for (const b of [pure, back]) {
+  for (const b of [back]) {
     b.tabIndex = -1;
     b.addEventListener('mousedown', (e) => e.preventDefault());
   }
-  bar.append(pure, back);
+  bar.append(back);
   document.body.appendChild(bar);
   let lang = -1;
   const update = () => {
@@ -83,7 +70,6 @@ export function showModeBar(app: CapsuleApp, original: boolean): void {
     const l = app.language.current;
     if (l === lang) return;
     lang = l;
-    pureText.textContent = LABELS.pure[l] ?? LABELS.pure[0];
     backText.textContent = LABELS.modern[l] ?? LABELS.modern[0];
   };
   update();

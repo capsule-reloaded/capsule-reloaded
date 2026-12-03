@@ -70,6 +70,17 @@ export interface Host {
    * knows it), or null when it cannot tell (a key that prints no character, a browser that does not say)
    */
   keyLabel?(dik: number): string | null;
+  /**
+   * `settingsPageItems`: the page's full screen, for the FULL SCREEN item of SETTINGS: whether the game fills the
+   * screen now, and a switch to the other state (which may take a moment). Absent where the page has none.
+   */
+  fullScreen?: { get(): boolean; toggle(): void };
+  /**
+   * `settingsPageItems`: the classic page in use, for the EXACTLY AS IN 2008 item of SETTINGS: on for the 2008 game
+   * with only its worst bugs corrected (`?2008`, LEGACY), off for `?classic` (RELOADED); `set` changes the setting and
+   * goes to that page. Absent where there is no such choice.
+   */
+  pure2008?: { get(): boolean; set(on: boolean): void };
 }
 
 /**

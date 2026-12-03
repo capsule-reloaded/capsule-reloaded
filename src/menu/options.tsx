@@ -6,7 +6,9 @@ import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { useMenu } from './ctx.ts';
 import { Hints, Panel, Stepper, Toggle, TopBar } from './ui.tsx';
-import { mode2008On, mode2008Page, pure2008, setMode2008, setPure2008 } from '../platform/modes.ts';
+import { mode2008Page, pure2008, setPure2008 } from '../platform/modes.ts';
+import { Icon } from './icons.tsx';
+import { isTvApp } from '../input/sets.ts';
 
 /** The game's repository: its code, its releases and its issues. */
 export const REPO_URL = 'https://github.com/capsule-reloaded/capsule-reloaded';
@@ -94,32 +96,33 @@ export function Options(): JSX.Element {
         <div class="col">
           <Panel title={t('mode2008')}>
             <p class="muted">{t('classicText')}</p>
-            {/* one switch, as Boom Buds' 1997 mode; its own choice (Pure original) and the way in only once it is on */}
-            <Toggle
-              label={t('mode2008Toggle')}
-              help={t('mode2008Help')}
-              value={mode2008On()}
-              onChange={(on) => {
-                setMode2008(on);
-                redraw((x) => x + 1);
-              }}
-            />
-            {mode2008On() && (
-              <div class="sub-options">
-                <Toggle
-                  label={t('pure2008')}
-                  help={t('pure2008Help')}
-                  value={pure2008()}
-                  onChange={(on) => {
-                    setPure2008(on);
+            {/* which 2008 mode: two cards to pick from, as the modes of a local game, then one big way in */}
+            <div class="choices2008" role="radiogroup" aria-label={t('mode2008')}>
+              {[
+                { pure: false, title: t('m2008FixedTitle'), text: t('m2008FixedText') },
+                { pure: true, title: t('m2008PureTitle'), text: t('m2008PureText') },
+              ].map((c) => (
+                <button
+                  class={`choice2008 ${pure2008() === c.pure ? 'on' : ''}`}
+                  role="radio"
+                  aria-checked={pure2008() === c.pure}
+                  onClick={() => {
+                    setPure2008(c.pure);
                     redraw((x) => x + 1);
                   }}
-                />
-                <a class="mode2008 go2008" href={mode2008Page()}>
-                  ▶ {t('mode2008')}
-                </a>
-              </div>
-            )}
+                >
+                  <span class="dot" aria-hidden="true" />
+                  <span class="choice-text">
+                    <b>{c.title}</b>
+                    <small>{c.text}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <a class="mode2008 go2008" href={mode2008Page()}>
+              <Icon name="retro" /> {t('mode2008Toggle')}
+            </a>
+            <p class="note-2008">{isTvApp() ? t('m2008RememberTv') : t('m2008Remember')}</p>
           </Panel>
           <Panel title={t('about')}>
             <p class="muted">{t('aboutText')}</p>

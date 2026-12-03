@@ -1,7 +1,7 @@
 import dataHashes from 'virtual:capsule-data';
 import { watchForUpdates } from './app/update.ts';
 import { loadAssets, modernPage, Shell } from './platform/shell.ts';
-import { mode2008On, mode2008Page } from './platform/modes.ts';
+import { mode2008On, mode2008Page, setMode2008 } from './platform/modes.ts';
 
 const BASE = import.meta.env.BASE_URL + 'data/';
 
@@ -17,6 +17,9 @@ async function boot(): Promise<void> {
     location.replace(mode2008Page());
     return;
   }
+  // in the 2008 mode (either page): the game remembers it, and opens in it again until Back to today
+  const query = new URLSearchParams(location.search);
+  if (query.has('classic') || query.has('2008')) setMode2008(true);
   // a page served from the browser's cache right after a release reloads before anything else
   watchForUpdates();
   const canvas = document.getElementById('game') as HTMLCanvasElement;
