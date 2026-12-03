@@ -42,6 +42,13 @@
   to { opacity: 1; }
 }
 #menu-root * { box-sizing: border-box; }
+/* scroll bars in the menus' colours, thin (the system's white bar looked broken on the dark panels) */
+#menu-root, #menu-root * { scrollbar-width: thin; scrollbar-color: rgba(140, 200, 255, 0.45) transparent; }
+#menu-root ::-webkit-scrollbar { width: 0.55em; height: 0.55em; }
+#menu-root ::-webkit-scrollbar-track { background: transparent; }
+#menu-root ::-webkit-scrollbar-thumb { background: rgba(140, 200, 255, 0.4); border-radius: 1em; }
+#menu-root ::-webkit-scrollbar-thumb:hover { background: rgba(140, 200, 255, 0.7); }
+#menu-root ::-webkit-scrollbar-button { display: none; height: 0; }
 #menu-root .menu-bg {
   position: absolute;
   inset: 0;
@@ -391,6 +398,12 @@ p { margin: 0.2em 0 0.6em; font-weight: 500; }
 .tile.play:hover .go, .kbd .tile.play:focus .go { transform: translateX(0.2em) scale(1.1); }
 .cap-mark { width: 4.4em; height: auto; overflow: visible; filter: drop-shadow(0 0.12em 0.15em rgba(90, 45, 0, 0.45)); transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .tile.play:hover .cap-mark, .tile.play:focus .cap-mark { transform: rotate(-14deg) scale(1.08); }
+.tile-art.play-bugs { width: auto; min-width: 6.6em; justify-content: center; align-items: flex-end; margin: 0 0.2em 0 0.4em; }
+.play-bugs .bug { margin: 0 -0.45em; transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); filter: drop-shadow(0 0.12em 0.12em rgba(90, 45, 0, 0.5)); }
+.play-bugs .bug:nth-child(2) { z-index: 1; margin-bottom: 0.1em; }
+.tile.play:hover .play-bugs .bug:nth-child(1), .tile.play:focus .play-bugs .bug:nth-child(1) { transform: translate(-0.15em, -0.15em) rotate(-8deg); }
+.tile.play:hover .play-bugs .bug:nth-child(2), .tile.play:focus .play-bugs .bug:nth-child(2) { transform: translateY(-0.3em) scale(1.06); }
+.tile.play:hover .play-bugs .bug:nth-child(3), .tile.play:focus .play-bugs .bug:nth-child(3) { transform: translate(0.15em, -0.15em) rotate(8deg); }
 .kbd .tile.play:focus { box-shadow: 0 0 0 0.16em #fff, 0 0 0 0.4em #3a8dff, 0 0 2.2em rgba(255, 210, 58, 0.75); }
 .tile-art { width: 5em; display: flex; justify-content: center; align-items: center; flex: none; }
 .tile-art .ico { width: 2.1em; height: 2.1em; color: var(--blue-2); }
@@ -932,7 +945,13 @@ kbd sub { font-size: 0.55em; font-weight: 700; opacity: 0.75; margin-left: 0.1em
 .online .col .btn.big { width: 100%; }
 .online .body > .games-panel { flex: 1 1 0; }
 .online .body > .col { flex: 1.25 1 0; }
-.online .lobby-bottom > .rules-panel { flex: 1.7 1 0; overflow: auto; }
+/* the lobby is taller than a laptop's window once the rules have four settings: the whole screen scrolls (the focus
+   brings what it reaches into view), never a panel cut in the middle of a sentence */
+.screen.lobby { overflow-y: auto; overflow-x: hidden; }
+.screen.lobby > * { flex: none; }
+.lobby-bottom.body { flex: none; min-height: auto; overflow: visible; }
+.online .lobby-bottom > .panel { min-height: auto; }
+.online .lobby-bottom > .rules-panel { flex: 1.7 1 0; overflow: visible; }
 .online .lobby-bottom > .chat { flex: 1 1 0; }
 
 /* over the game during a network match */
@@ -957,3 +976,16 @@ kbd sub { font-size: 0.55em; font-weight: 700; opacity: 0.75; margin-left: 0.1em
 /* Options, About: the address of the game's repository (a long word: it may break at its slashes) */
 .repo-link { color: #ffd93f; overflow-wrap: anywhere; }
 .owners { color: var(--gold-2); font-weight: 700; }
+
+/* the mouse over any control: it lifts and lights, as the Play and Online tiles do (only where there is a mouse) */
+@media (hover: hover) {
+  .chip, .btn, .lang, .pick, .mode, .tile { transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s, filter 0.14s, background 0.14s; }
+  .chip:hover, .btn:hover, .lang:hover, .pick:hover, .mode:hover {
+    border-color: var(--blue-2);
+    filter: brightness(1.22);
+    transform: translateY(-0.08em);
+    box-shadow: 0 0.45em 1em rgba(0, 0, 0, 0.4), 0 0 0 0.08em rgba(140, 200, 255, 0.45);
+  }
+  .chip:hover .ico { color: #fff; }
+  .tile:hover { transform: translateY(-0.08em); box-shadow: 0 0.6em 1.4em rgba(0, 0, 0, 0.45); }
+}

@@ -5,7 +5,7 @@ import type { JSX } from 'preact';
 import { useMenu, PLAYER_BUGS } from './ctx.ts';
 import { Bug, Hints, Modal, Title } from './ui.tsx';
 import { Icon } from './icons.tsx';
-import { CapsuleMark, Logo } from './logo.tsx';
+import { Logo } from './logo.tsx';
 import { quickStart } from './local.tsx';
 import { isTvApp } from '../input/sets.ts';
 import { pageWith, REPO_URL } from './options.tsx';
@@ -23,8 +23,11 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
         <div class="home-main">
           {/* the main action, as the game's own: a big yellow capsule of a button */}
           <button class="tile big play" data-autofocus="" onClick={() => go('local')}>
-            <span class="tile-art">
-              <CapsuleMark class="cap-mark" angle={-28} />
+            {/* the game's three bugs, waiting for the players (the logo above already has the capsule) */}
+            <span class="tile-art play-bugs">
+              <Bug colour={1} size={2.5} />
+              <Bug colour={0} size={3.1} />
+              <Bug colour={2} size={2.5} />
             </span>
             <span class="tile-text">
               <span class="play-word">{t('play')}</span>
