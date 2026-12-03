@@ -3,10 +3,12 @@
 
 import type { JSX } from 'preact';
 import { useMenu, PLAYER_BUGS } from './ctx.ts';
-import { Bug, Hints, Modal, PixelText } from './ui.tsx';
+import { Bug, Hints, Modal, Title } from './ui.tsx';
 import { Icon } from './icons.tsx';
+import { Logo } from './logo.tsx';
 import { quickStart } from './local.tsx';
 import { isTvApp } from '../input/sets.ts';
+import { pageWith, REPO_URL } from './options.tsx';
 
 export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) => void }): JSX.Element {
   const ctx = useMenu();
@@ -15,7 +17,7 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
   return (
     <div class="screen home">
       <div class="home-title">
-        <img class="title-pic" src={art.title} alt="Capsule SE, Reloaded edition" draggable={false} />
+        <Logo />
       </div>
       <nav class="home-menu panel frame-blue" aria-label="main menu">
         <div class="home-main">
@@ -24,7 +26,7 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
               <img class="cap-spin" src={art.capsule(3)} alt="" draggable={false} />
             </span>
             <span class="tile-text">
-              <PixelText text={t('play').toUpperCase()} tone="gold" size={2.1} />
+              <Title text={t('play')} size={2.5} />
               <small>{t('playSub')}</small>
             </span>
           </button>
@@ -42,7 +44,7 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
                 ))}
               </span>
               <span class="tile-text">
-                <PixelText text={t('playAgain').toUpperCase()} tone="white" size={1.5} />
+                <Title text={t('playAgain')} tone="white" size={1.8} />
                 <small>{quick.label}</small>
               </span>
             </button>
@@ -52,7 +54,7 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
               <Icon name="globe" />
             </span>
             <span class="tile-text">
-              <PixelText text={t('online').toUpperCase()} tone="white" size={1.5} />
+              <Title text={t('online')} tone="white" size={1.8} />
               <small>{t('onlineSub')}</small>
             </span>
           </button>
@@ -79,6 +81,24 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
               <Icon name="exit" />
               <span>{t('leave')}</span>
             </button>
+          )}
+        </div>
+        {/* the other ways to play, one press away as in Boom Buds: the original menus (today's fixes) and the 2008 mode */}
+        <div class="home-foot">
+          <a class="foot-link" href={pageWith('classic')}>
+            <Icon name="retro" />
+            <span>{t('originalMenus')}</span>
+          </a>
+          <a class="foot-link" href={pageWith('2008')}>
+            <Icon name="retro" />
+            <span>{t('mode2008')}</span>
+          </a>
+          {/* (the TV app has no browser to open it in) */}
+          {!isTvApp() && (
+            <a class="foot-link" href={REPO_URL} target="_blank" rel="noopener" aria-label="Capsule Reloaded on GitHub">
+              <Icon name="link" />
+              <span>GitHub</span>
+            </a>
           )}
         </div>
       </nav>

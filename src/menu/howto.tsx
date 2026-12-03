@@ -6,7 +6,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useMenu, type MenuContext } from './ctx.ts';
-import { Hints, Panel, PixelText, TopBar } from './ui.tsx';
+import { Hints, Panel, Title, TopBar } from './ui.tsx';
 import { GamepadArt, Legend } from './controller.tsx';
 import { KeyCluster } from './players.tsx';
 import { BUG_DIE, BUG_IDLE, type MenuArt } from './art.ts';
@@ -368,7 +368,7 @@ function Field(): JSX.Element {
         <canvas ref={ref} width={W * CELL} height={H * CELL} />
         {state.won && (
           <div class="mini-won">
-            <PixelText text={ctx.t('wellDone').toUpperCase()} tone="gold" size={1.6} />
+            <Title text={ctx.t('wellDone')} size={1.9} />
           </div>
         )}
       </div>

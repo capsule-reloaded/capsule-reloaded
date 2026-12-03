@@ -7,7 +7,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { useMenu, PLAYER_COLOURS, type LocalStart, type MenuContext } from './ctx.ts';
-import { Hints, Panel, PixelText, Stepper, Toggle, TopBar } from './ui.tsx';
+import { Hints, Panel, PixelText, Stepper, Title, Toggle, TopBar } from './ui.tsx';
 import { ControlPicker, PlayerBug, PlayerCard, useDeviceChanges, useJoinListener } from './players.tsx';
 import { Icon } from './icons.tsx';
 import { loadLineup, saveLineup, LEVEL_MAX, ROUNDS_MAX, type Lineup } from '../input/lineup.ts';
@@ -166,7 +166,7 @@ export function LocalGame(): JSX.Element {
             return (
               <div class="pcard empty join" key={`join${i}`}>
                 <PlayerBug i={i} size={2.6} mood="laugh" />
-                <PixelText text={t('joinTitle').toUpperCase()} tone="dim" size={1.3} />
+                <Title text={t('joinTitle')} tone="dim" size={1.35} />
                 <ul class="join-how">
                   {joinLines.map((l) => (
                     <li>{l}</li>

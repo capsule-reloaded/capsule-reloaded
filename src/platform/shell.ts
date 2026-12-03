@@ -15,6 +15,7 @@ import { anyPadButton, pollGamepads } from './gamepads.ts';
 import { charOf, codeOf, codeOfDik, dikOf, printsCharacter, vkOf } from './keys.ts';
 import { md5 } from './md5.ts';
 import { MouseMenus } from './mouse.ts';
+import { showModeBar } from './modeBar.ts';
 import { decodePng } from './png.ts';
 import { isTouchDevice, TouchControls } from './touch.ts';
 import type { MatchResult } from '../game/modern.ts';
@@ -175,6 +176,9 @@ export class Shell {
     const fixes = this.original ? LEGACY : chosen !== null ? fixesFrom(chosen) : RELOADED;
     if (this.modern) this.app = new CapsuleApp(assets, host, { fixes, language, modern: { menuRequested: (r) => this.driver?.menuRequested(r) } });
     else this.app = new CapsuleApp(assets, host, { fixes, language });
+    // the classic pages: the way to the new menus and the other classic page, in the corner while in the menus (the
+    // TV app has no pointer for it: there the game's EXIT leads back to the new menus, see onQuit)
+    if (!this.modern && !androidHost()) showModeBar(this.app, this.original);
     const pcm: (Pcm | null)[] = SOUND_FILES.map(([name]) => (assets.sounds[name] ? decodeWav(assets.sounds[name]) : null));
     this.sound.setSounds(pcm);
     this.touch = new TouchControls(document.body);
@@ -375,6 +379,12 @@ export class Shell {
   private onQuit(): void {
     this.ended = true;
     const exit = androidHost()?.exit;
+    // the TV app on a classic page (entered from the new menus' Options): EXIT goes back to the new menus, which
+    // leave the app with their own Leave
+    if (exit && !this.modern) {
+      location.href = location.pathname;
+      return;
+    }
     if (exit) {
       androidHost()!.exit!();
       return;

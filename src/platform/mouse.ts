@@ -143,6 +143,13 @@ export class MouseMenus {
     // presses count over the picture only
     if (!this.inside) return;
     if (down & 1) {
+      // a link written on a menu (the repository on ABOUT): the browser opens it, the game is not told (the TV app
+      // has no browser to open it in)
+      const url = this.tvApp ? null : this.game.linkAt(x, y);
+      if (url) {
+        window.open(url, '_blank', 'noopener');
+        return;
+      }
       this.took = [this.took[1], this.game.mouseOver(x, y)];
       this.leftHeld = true;
       this.post(MOUSE_LEFT_DOWN);

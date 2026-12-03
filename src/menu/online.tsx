@@ -6,7 +6,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useMenu, type MenuContext } from './ctx.ts';
-import { Hints, Panel, PixelText, Stepper, Toggle, TopBar } from './ui.tsx';
+import { Hints, Panel, PixelText, Stepper, Title, Toggle, TopBar } from './ui.tsx';
 import { PlayerBug, PlayerCard, ControlPicker, useDeviceChanges, useJoinListener } from './players.tsx';
 import { qrPicture } from './qr.ts';
 import { NetSession, type JoinOutcome } from '../net/netSession.ts';
@@ -464,7 +464,7 @@ function Lobby(props: { model: LobbyModel }): JSX.Element {
             return i === view.players.length && canAdd ? (
               <div class="pcard empty join" key={`j${i}`}>
                 <PlayerBug i={i} size={2.4} mood="laugh" />
-                <PixelText text={t('joinTitle').toUpperCase()} tone="dim" size={1.2} />
+                <Title text={t('joinTitle')} tone="dim" size={1.25} />
                 <button class="btn small" onClick={() => setPicker('add')}>
                   ＋ {t('addHere')}
                 </button>

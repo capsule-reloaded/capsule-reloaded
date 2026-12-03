@@ -33,6 +33,22 @@ export function PixelText(props: { text: string; tone?: Tone; size?: number; cla
   return <img class={`ptext ${props.class ?? ''}`} src={p.url} alt={props.text} draggable={false} style={{ height: `${(size * p.h) / 14}em` }} />;
 }
 
+/**
+ * A title in the menus' display font (Lilita One, src/menu/fonts): a gradient of the tone, a dark outline and a soft
+ * shadow. The outline is a copy behind the text (`aria-hidden`), so that the gradient stays clean on every browser.
+ */
+export function Title(props: { text: string; tone?: Tone; size?: number; class?: string }): JSX.Element {
+  const tone = props.tone ?? 'gold';
+  return (
+    <span class={`title-text tone-${tone} ${props.class ?? ''}`} style={{ fontSize: `${props.size ?? 1.6}em` }}>
+      <span class="tt-back" aria-hidden="true">
+        {props.text}
+      </span>
+      <span class="tt-front">{props.text}</span>
+    </span>
+  );
+}
+
 /** One of the game's bugs, alive: `colour` 0 red, 1 yellow, 2 blue; `mood` idle or laughing. */
 export function Bug(props: { colour: number; size?: number; mood?: 'idle' | 'laugh'; class?: string; tint?: string }): JSX.Element {
   const { art } = useMenu();
@@ -135,7 +151,7 @@ export function Panel(props: { colour?: 'blue' | 'yellow' | 'red'; title?: strin
     <section class={`panel frame-${props.colour ?? 'blue'} ${props.scroll ? 'scroll' : ''} ${props.class ?? ''}`}>
       {props.title && (
         <h2>
-          <PixelText text={props.title.toUpperCase()} tone="gold" size={1.25} />
+          <Title text={props.title} size={1.15} />
         </h2>
       )}
       {props.children}
@@ -162,7 +178,7 @@ export function TopBar(props: { title: string; right?: ComponentChildren; onBack
         <span class="chev">◀</span> {t('back')}
       </button>
       <h1>
-        <PixelText text={props.title.toUpperCase()} tone="gold" size={1.7} />
+        <Title text={props.title} size={1.75} />
       </h1>
       <div class="topright">{props.right}</div>
     </div>
@@ -200,7 +216,7 @@ export function Modal(props: { title: string; children: ComponentChildren; onClo
     >
       <div class={`panel frame-yellow modal ${props.wide ? 'wide' : ''}`} ref={ref} role="dialog" aria-label={props.title}>
         <h2>
-          <PixelText text={props.title.toUpperCase()} tone="gold" size={1.25} />
+          <Title text={props.title} size={1.15} />
           {props.onClose && (
             <button class="btn icon ghost modal-x" onClick={props.onClose} aria-label="close">
               ✕

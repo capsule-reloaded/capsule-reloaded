@@ -55,6 +55,8 @@ export interface MouseTaker {
   mouseOver(x: number, y: number): boolean;
   /** a MOUSE_* message at (x, y) */
   onMouse(kind: number, x: number, y: number): void;
+  /** the web address shown at (x, y), which a click there opens (the page does that; the game is not told) */
+  linkAt?(x: number, y: number): string | null;
 }
 
 /** The key a hint line names when it is not Enter or Esc: ARROWS - ADJUST (Left and Right). */
@@ -169,6 +171,8 @@ export class CapsuleMenu {
   hints: Hint[] = [];
   /** the slider that follows the mouse while the left button, pressed on it, is held (-1: none) */
   drag = -1;
+  /** the web addresses written on the panel (addLinkTop), which a click opens */
+  links: { url: string; left: number; top: number; right: number; bottom: number }[] = [];
 
   /** width and height of the panel */
   get w(): number {
@@ -192,6 +196,7 @@ export class CapsuleMenu {
     this.activeSlider = null;
     // `mouseMenus`: nothing of the old content is clickable
     this.hints = [];
+    this.links = [];
     this.drag = -1;
   }
 
@@ -470,6 +475,23 @@ export class CapsuleMenu {
     const y = step * row + 26;
     if (fill) this.surf.fill(PANEL_FILL, { left: x === CENTER ? 24 : x, top: y, right: this.w - 24, bottom: y + step });
     this.app.font.drawText(x, y, this.surf, str, 1);
+  }
+
+  /** `mouseMenus`: the text of line `row` (drawn by drawLineTop at x, which may be CENTER) is a link to `url`. */
+  addLinkTop(str: string, x: number, row: number, url: string): void {
+    const font = this.app.font;
+    const y = (lineHeight(font) + 2) * row + 26;
+    const w = font.textWidth(str);
+    const left = x === CENTER ? (this.w >> 1) - (w >> 1) : x;
+    this.links.push({ url, left: left - 4, top: y - 2, right: left + w + 4, bottom: y + lineHeight(font) + 2 });
+  }
+
+  /** The address of the link at (x, y) of the screen, or null. */
+  linkAt(x: number, y: number): string | null {
+    const px = x - this.screenLeft;
+    const py = y - this.screenTop;
+    for (const l of this.links) if (px >= l.left && px < l.right && py >= l.top && py < l.bottom) return l.url;
+    return null;
   }
 
   /** DrawLineBottom: text on line `row` counted from the bottom. */

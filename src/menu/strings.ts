@@ -97,6 +97,7 @@ export const EN = {
   about: 'About',
   aboutText: "Capsule SE is Jani Immonen's game (1998-2008). Capsule Reloaded rebuilds it for browsers and TVs, frame for frame, with new menus, up to four players and online play.",
   repoLink: 'The game on GitHub',
+  ownersNote: 'Made for people who own a copy of the original game.',
   // how to play
   goal: 'The goal',
   goalText: 'Bugs of three colours sit in the field and two-coloured capsules fall. Line up four or more parts of one colour, across or down, and they disappear: capsule parts and bugs count alike. Clear every bug to finish the level.',

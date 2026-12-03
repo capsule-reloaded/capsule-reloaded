@@ -6,7 +6,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useMenu, PLAYER_COLOURS, type ShownResult } from './ctx.ts';
-import { Hints, Panel, PixelText } from './ui.tsx';
+import { Hints, Panel, PixelText, Title } from './ui.tsx';
 import { PlayerBug } from './players.tsx';
 import { quickStart } from './local.tsx';
 
@@ -113,7 +113,7 @@ export function Result(): JSX.Element {
             <>
               <div class="result-head">
                 {r && r.winner >= 0 && <PlayerBug i={r.winner} size={4} mood="laugh" />}
-                <PixelText text={headline.toUpperCase()} tone="gold" size={2.6} />
+                <Title text={headline} size={3} />
                 {rank >= 0 && <span class="badge">{`${game(timeMode ? 42 : 41)} · ${rank + 1}`}</span>}
               </div>
               {r && (

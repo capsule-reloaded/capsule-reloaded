@@ -1,1 +1,1 @@
-First test release of Capsule Reloaded on Google TV: one or two players, the TV remote and gamepads, all 25 levels and the time challenge, in seven languages.
+New menus made for the TV remote and gamepads. Up to four players on one TV, and online games with friends on other TVs, computers or phones, with a room code or on your home network. A new option gives every player the same bugs and capsules. The original menus are still there. Sound effects now play through Android's own sound mixer.

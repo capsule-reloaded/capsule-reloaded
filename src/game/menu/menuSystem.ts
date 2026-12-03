@@ -21,6 +21,8 @@ import { reloadedText } from '../play/reloadedTexts.ts';
  * as a 9 ("9ithub"). 446 pixels wide, on a panel of 504 inside its border.
  */
 export const REPO_ADDRESS = 'GITHUB.COM/CAPSULE-RELOADED/CAPSULE-RELOADED';
+/** The address REPO_ADDRESS writes, which a click on it opens (`mouseMenus`). */
+export const REPO_URL = 'https://github.com/capsule-reloaded/capsule-reloaded';
 
 /** Screen numbers (`CMenuSystem+0x11C`). */
 export const SCREEN_MAIN = 1;
@@ -511,6 +513,11 @@ export class MenuSystem extends AppState implements MouseTaker {
     return !(this.app.fixes.levelLatched && this.starting);
   }
 
+  /** `mouseMenus`: the web address written at (x, y) of the open panel, or null. */
+  linkAt(x: number, y: number): string | null {
+    return this.wantsMouse() && this.menu.state === MENU_OPEN ? this.menu.linkAt(x, y) : null;
+  }
+
   /** `mouseMenus`: (x, y) is on the panel. */
   mouseOver(x: number, y: number): boolean {
     return this.wantsMouse() && this.menu.contains(x, y);
@@ -960,6 +967,8 @@ export class MenuSystem extends AppState implements MouseTaker {
           menu.drawLineTop(`${L(0x3f)}: 2.0`, CENTER, 0, 0);
           menu.drawLineTop(app.fixes.reloadedTitle ? 'RELOADED EDITION' : '10th ANNIVERSARY EDITION', CENTER, 1, 0);
           menu.drawLineTop(REPO_ADDRESS, CENTER, 2, 0);
+          // `mouseMenus`: a click on it opens the repository (the page opens it, the game is not told)
+          if (app.fixes.mouseMenus) menu.addLinkTop(REPO_ADDRESS, CENTER, 2, REPO_URL);
           menu.drawLineTop(L(0x40), CENTER, 4, 0);
           menu.drawLineTop('JANI IMMONEN', CENTER, 5, 0);
           if (app.fixes.reloadedTitle) {

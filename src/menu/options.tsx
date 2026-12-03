@@ -103,6 +103,7 @@ export function Options(): JSX.Element {
           </Panel>
           <Panel title={t('about')}>
             <p class="muted">{t('aboutText')}</p>
+            <p class="owners">{t('ownersNote')}</p>
             <p class="muted">
               {t('repoLink')}:{' '}
               <a class="repo-link" href={REPO_URL} target="_blank" rel="noopener">

@@ -578,6 +578,11 @@ export class CapsuleApp {
     this.mouseTaker()?.onMouse(kind, x, y);
   }
 
+  /** `mouseMenus`: the web address written at (x, y) of the picture (a link of a menu), or null. Reads only. */
+  linkAt(x: number, y: number): string | null {
+    return this.mouseTaker()?.linkAt?.(x, y) ?? null;
+  }
+
   /** `mouseMenus`: the mouse acts now: the page shows its cursor. */
   wantsMouse(): boolean {
     return this.mouseTaker() !== null;

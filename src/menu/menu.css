@@ -1,6 +1,13 @@
 /* The modern menus. Sizes follow the screen (one em is about 2.2 % of its height), so a 720p TV, a 1080p TV and
-   a laptop show the same layout; the smallest text is readable at three metres on a 1080p TV. No web fonts: the
-   titles are written with the game's own font (src/menu/art.ts), the rest with the system's. */
+   a laptop show the same layout; the smallest text is readable at three metres on a 1080p TV. Titles use one
+   bundled display font (Lilita One, src/menu/fonts, SIL Open Font License), numbers and the game's own words its
+   font (src/menu/art.ts), the rest the system's. */
+
+@font-face {
+  font-family: 'Lilita One';
+  src: url('./fonts/lilita-one-latin.woff2') format('woff2');
+  font-display: block;
+}
 
 #menu-root {
   --ink: #eaf2ff;
@@ -72,6 +79,33 @@
   vertical-align: middle;
   filter: drop-shadow(0.08em 0.1em 0 rgba(0, 0, 0, 0.85));
 }
+.title-text {
+  position: relative;
+  display: inline-grid;
+  vertical-align: middle;
+  font: 400 1em/1.08 'Lilita One', system-ui, sans-serif;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+  --t1: #fffbe0;
+  --t2: #ffd84a;
+  --t3: #f59a16;
+  --tline: #2a1606;
+}
+.title-text > span { grid-area: 1 / 1; padding: 0 0.06em; }
+.title-text .tt-back {
+  color: var(--tline);
+  -webkit-text-stroke: 0.16em var(--tline);
+  text-shadow: 0 0.09em 0 var(--tline), 0 0.14em 0.22em rgba(0, 0, 0, 0.55);
+}
+.title-text .tt-front {
+  background: linear-gradient(180deg, var(--t1) 8%, var(--t2) 48%, var(--t3) 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.title-text.tone-white { --t1: #ffffff; --t2: #e4efff; --t3: #9cc4ff; --tline: #081a4a; }
+.title-text.tone-blue { --t1: #e6f4ff; --t2: #8cc8ff; --t3: #3a8dff; --tline: #061542; }
+.title-text.tone-dim { --t1: #c3d2f2; --t2: #8ea2cf; --t3: #6f84b4; --tline: #050d2a; }
 .ptext-alt {
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -278,6 +312,10 @@ p { margin: 0.2em 0 0.6em; font-weight: 500; }
   padding-bottom: 2.6em;
 }
 .home-title { display: flex; justify-content: center; }
+.logo { height: min(27vh, 32vw); aspect-ratio: 820 / 250; animation: title-float 6s ease-in-out infinite; filter: drop-shadow(0 0.5em 1.2em rgba(0, 0, 0, 0.55)) drop-shadow(0 0 2.4em rgba(58, 141, 255, 0.3)); }
+.logo svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.logo-cap > g { transform-box: fill-box; transform-origin: center; animation: logo-rock 3.2s ease-in-out infinite; }
+@keyframes logo-rock { 0%, 100% { rotate: -6deg; } 50% { rotate: 6deg; } }
 .title-pic {
   height: min(36vh, 42vw);
   image-rendering: pixelated;
@@ -319,6 +357,22 @@ p { margin: 0.2em 0 0.6em; font-weight: 500; }
 .tile:focus .cap-spin, .tile:hover .cap-spin { transform: rotate(-90deg); }
 .home-small { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6em; }
 .home-small .chip { white-space: nowrap; }
+.home-foot { display: flex; justify-content: center; gap: 0.5em; margin-top: -0.2em; flex-wrap: wrap; }
+.foot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.3em 0.9em;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.85em;
+  text-decoration: none;
+  border: 0.1em solid transparent;
+  transition: color 0.14s, background 0.14s, border-color 0.14s;
+}
+.foot-link .ico { width: 1.15em; height: 1.15em; }
+.foot-link:hover, .foot-link:focus { color: var(--ink); background: rgba(58, 141, 255, 0.16); border-color: var(--line); outline: none; }
+.kbd .foot-link:focus { color: #fff; border-color: var(--gold); box-shadow: 0 0 0 0.12em rgba(255, 210, 58, 0.35); }
 .chip {
   display: flex;
   align-items: center;
@@ -832,3 +886,4 @@ kbd sub { font-size: 0.55em; font-weight: 700; opacity: 0.75; margin-left: 0.1em
 
 /* Options, About: the address of the game's repository (a long word: it may break at its slashes) */
 .repo-link { color: #ffd93f; overflow-wrap: anywhere; }
+.owners { color: var(--gold-2); font-weight: 700; }
