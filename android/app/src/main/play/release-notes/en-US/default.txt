@@ -1,1 +1,1 @@
-Bots from Easy to Hardest, a daily challenge with the same level for everyone, a new pause menu, and a demo on the home screen. Online games stay smooth on slow connections. 3 and 4 players look like the two-player game. The 2008 mode has full screen and an exactly-as-in-2008 option in its SETTINGS, and BACK TO TODAY in its menu.
+Each bot difficulty is now clearly stronger than the one below it. Online games on slow connections are smoother still: your own field never jumps, other players' fields move as smoothly as yours, and their sounds match what you see.

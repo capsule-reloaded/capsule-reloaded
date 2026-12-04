@@ -49,9 +49,9 @@ interface Skill {
 }
 
 const SKILLS: Skill[] = [
-  { think: 44, tap: 11, slip: 0.35, slipAmong: 7, ahead: 0, drop: 0.2 },
-  { think: 24, tap: 7, slip: 0.12, slipAmong: 4, ahead: 0, drop: 0.65 },
-  { think: 10, tap: 4, slip: 0.03, slipAmong: 2, ahead: 6, drop: 1 },
+  { think: 44, tap: 11, slip: 0.45, slipAmong: 8, ahead: 0, drop: 0.2 },
+  { think: 22, tap: 6, slip: 0.08, slipAmong: 3, ahead: 0, drop: 0.75 },
+  { think: 12, tap: 4, slip: 0.07, slipAmong: 3, ahead: 4, drop: 1 },
   { think: 2, tap: 2, slip: 0, slipAmong: 1, ahead: 14, drop: 1, early: true },
 ];
 
@@ -326,6 +326,8 @@ function reach(g: Int8Array, col: number, row: number): [number, number] {
 }
 
 const scratch = [newField(), newField(), newField()];
+/** places tried so far (each a copy of the field played out and judged): the measure of a decision's work */
+let tries = 0;
 const NOTHING = { bugs: 0, cleared: 0, chains: 0 };
 
 /** A line of four or more through (c1, r1) or (c2, r2). */
@@ -359,6 +361,7 @@ function eachPlace(f: Field, a: number, b: number, fromCol: number, fromRow: num
       if (col + dc < lo || col + dc > hi) continue;
       const row = landing(f.cell, o, col, fromRow);
       if (row < 0) continue;
+      tries++;
       copyField(f, into);
       put(into, o, col, row, a, b);
       // (most places make no line: nothing to play out)
@@ -413,6 +416,8 @@ export class CpuPlayer {
   /** the time the last decision took (ms, all its frames), and its slowest frame, for tests/cpu.test.ts */
   lastPlanMs = 0;
   slowestFrameMs = 0;
+  /** the most places tried in one frame (the work of a frame, the same on every machine) */
+  mostTriesInAFrame = 0;
   private planMs = 0;
   /** a decision under way: the places of the first move, those tried with the next capsule so far */
   private pending: { list: Place[]; done: number; width: number; a: number; b: number; row: number; ahead: [number, number]; rivals: boolean } | null = null;
@@ -460,12 +465,14 @@ export class CpuPlayer {
     const row = Math.max(1, Math.floor((c.y + 12) / 24) + 2);
     if (!this.target) {
       const t0 = performance.now();
+      const tried = tries;
       if (!this.pending) {
         this.plan(pg, c.type, c.colorMain >>> 0, c.colorPartner >>> 0, col, row, (app.state as TheGame).players > 1);
         this.planMs = 0;
       } else this.think();
       const ms = performance.now() - t0;
       this.slowestFrameMs = Math.max(this.slowestFrameMs, ms);
+      this.mostTriesInAFrame = Math.max(this.mostTriesInAFrame, tries - tried);
       this.planMs += ms;
       if (this.target) this.lastPlanMs = this.planMs;
       // (the next frames go on thinking)
