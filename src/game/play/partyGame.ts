@@ -25,7 +25,7 @@ import { CapsuleMenu } from '../menu/capsuleMenu.ts';
 import { padKeys, PARTY_H, PARTY_W } from '../modern.ts';
 import { AppState, STATE_GAME } from '../state.ts';
 import { roundCompleteText } from '../translations.ts';
-import { ownDrawsOn, PG_APPEARING, PG_COMPLETE, PG_OVER, PG_PLAYING, PG_READY, Playground } from './playground.ts';
+import { ownDrawsOn, PG_APPEARING, PG_COMPLETE, PG_OVER, PG_PAUSED, PG_PLAYING, PG_READY, Playground } from './playground.ts';
 import { reloadedText } from './reloadedTexts.ts';
 import { TheGame } from './theGame.ts';
 
@@ -163,6 +163,8 @@ export class PartyGame extends TheGame {
     this.graceFrames = 0;
     this.windowOpen = false;
     this.roundDecided = false;
+    this.settleWinner = -3;
+    this.settleIn = 0;
     this.roundDrawn = false;
     this.buildBackground();
     this.dlgReady = null;
@@ -339,9 +341,14 @@ export class PartyGame extends TheGame {
     const fixes = this.app.fixes;
     const waiting = !this.roundDecided && this.windowOpen;
     let played = false;
+    const settling = this.settleWinner !== -3;
     this.fields.forEach((f, i) => {
       const r = f.update(dt);
-      if (this.roundDecided || this.endedAs[i] !== 0) {
+      if (settling) {
+        // network games: the result is known, it shows in a moment; a field still playing plays on
+        if (r !== PG_PAUSED) played = true;
+        if (this.endedAs[i] !== 0 && r !== PG_OVER && r !== PG_COMPLETE) f.state = PG_OVER;
+      } else if (this.roundDecided || this.endedAs[i] !== 0) {
         // the panel is up, or the field is out: it stands still, as the loser's field does with two players
         if (r !== PG_OVER && r !== PG_COMPLETE) f.state = PG_OVER;
       } else if (r === PG_OVER || r === PG_COMPLETE) {
@@ -349,7 +356,9 @@ export class PartyGame extends TheGame {
         if (!fixes.drawnRounds) this.endInOrder(i);
       } else if (r === PG_PLAYING) played = true;
     });
-    if (!this.roundDecided) {
+    if (settling) {
+      if (played && --this.settleIn <= 0) this.showPartyResult(this.settleWinner);
+    } else if (!this.roundDecided) {
       this.tease();
       this.ticks();
       this.flashes();
@@ -391,8 +400,22 @@ export class PartyGame extends TheGame {
     else this.decide(left.length === 1 ? left[0] : -1);
   }
 
-  /** The round's result: player `w` wins it, or (-1) nobody: a draw, played again. */
+  /**
+   * The round's result: player `w` wins it, or (-1) nobody: a draw, played again. In a network game
+   * (`MatchSetup.settleDelay`) it shows a moment later (`showResult`); the fields still playing play on meanwhile.
+   */
   private decide(w: number): void {
+    const delay = this.app.match?.settleDelay ?? 0;
+    if (delay > 0) {
+      this.settleWinner = w;
+      this.settleIn = delay;
+      return;
+    }
+    this.showPartyResult(w);
+  }
+
+  private showPartyResult(w: number): void {
+    this.settleWinner = -3;
     this.roundDecided = true;
     this.fields.forEach((f, i) => {
       if (this.endedAs[i] === 0) f.state = PG_OVER;
@@ -419,7 +442,7 @@ export class PartyGame extends TheGame {
         const earned = combo > 2 ? combo - 2 : 0;
         if (earned > this.teaseSentBy[from]) {
           const t = this.target(from);
-          if (t >= 0) this.fields[t].pendingTeasers += earned - this.teaseSentBy[from];
+          if (t >= 0) this.fields[t].receiveTeasers(earned - this.teaseSentBy[from]);
         }
         if (earned === 0) this.teaseTarget[from] = -1;
         this.teaseSentBy[from] = earned;

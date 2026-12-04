@@ -13,6 +13,11 @@
 //   changes this machine's capsules;
 // - a sound corrected after a late pad is started whole and a little late, never cut (src/engine/sound.ts,
 //   followRules);
+// - what another player's pad does to this machine's field shows a moment after it (GET READY and the round
+//   panels close a third of a second after the presses, teasing capsules arrive and a decided round stops the
+//   fields a third of a second later: MatchSetup.readyDelay, settleDelay), so it is known here before it shows;
+// - the other players' sounds come from the view, when it shows what made them (followRules.quiet), and their
+//   fields are smoothed between frames on fast screens as this machine's own (Playground.draw);
 // - the time sync averages a second of messages and gives back one frame at most once a second (twice when far
 //   ahead).
 // tools/dev/net-latency.ts measures all of it; tests/net-latency.test.ts keeps it.
@@ -298,6 +303,10 @@ export class NetMatch<S = unknown> {
     if (!this.isHost) net.aborted = false;
     // sounds corrected after a late pad: whole and a little late, never cut (src/engine/sound.ts)
     followRules.gentle = true;
+    // the other players' sounds come from the view of their fields, when it shows what made them
+    const theirs = new Set(remote);
+    this.theirSounds = (owner) => theirs.has(owner);
+    this.soundRules();
     // machines that left between the start message and now
     this.checkMembers();
   }
@@ -390,6 +399,7 @@ export class NetMatch<S = unknown> {
       this.rb.flush();
       return 0;
     }
+    this.soundRules();
     this.poll();
     if (this.ended) return 0;
     const rb = this.rb;
@@ -425,6 +435,7 @@ export class NetMatch<S = unknown> {
       this.rb.flush();
       return false;
     }
+    this.soundRules();
     this.poll();
     if (this.ended) return false;
     const ok = this.advance(pad);
@@ -523,6 +534,18 @@ export class NetMatch<S = unknown> {
   private dropView(): void {
     this.view?.dispose();
     this.view = null;
+    followRules.quiet = null;
+  }
+
+  private theirSounds: (owner: number) => boolean = () => false;
+
+  /**
+   * How what is heard follows the game (src/engine/sound.ts, followRules): set again before this match plays,
+   * as the rules are the page's (tests run several matches in one page).
+   */
+  private soundRules(): void {
+    followRules.gentle = true;
+    followRules.quiet = this.view ? this.theirSounds : null;
   }
 
   /** The one-way delay to each other machine (half the round trip measured by the pings). */
@@ -574,6 +597,7 @@ export class NetMatch<S = unknown> {
     if (this.ended) return;
     this.dropView();
     followRules.gentle = false;
+    followRules.quiet = null;
     this.ended = reason;
     this.result = result;
     this.net.inMatch = false;
@@ -781,6 +805,7 @@ export class NetMatch<S = unknown> {
     this.disposed = true;
     this.dropView();
     followRules.gentle = false;
+    followRules.quiet = null;
     if (!this.ended) {
       this.net.inMatch = false;
       this.net.paused = false;

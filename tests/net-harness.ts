@@ -198,6 +198,8 @@ export function connect<S>(
   ctlOf?: (slot: number) => string | undefined,
   /** GET READY's wait after the last player (MatchSetup.readyDelay, as the lobby sets it); below 0: the original's */
   readyDelay = READY_DELAY,
+  /** more of the setup (tools/dev/net-latency.ts: `settleDelay`) */
+  extra: Partial<NetStart['setup']> = {},
 ): { machines: Machine<S>[]; start: NetStart } {
   const ids = perMachine.map((_, i) => 100 + i);
   const names = perMachine.map((_, i) => `M${i}`);
@@ -213,6 +215,7 @@ export function connect<S>(
     start.setup.readyDelay = readyDelay;
     start.setup.readyAuto = slots.reduce((bits, s, i) => (cpuNumber(s.ctl) ? bits | (1 << i) : bits), 0);
   }
+  Object.assign(start.setup, extra);
   const machines = nets.map((net, i) => {
     const game = makeGame(start, i);
     const match = new NetMatch<S>(game, net, start, { now: () => hub.now, ...opts(i) });

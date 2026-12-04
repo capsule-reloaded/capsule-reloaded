@@ -18,7 +18,8 @@ import { PAD, type Snapshot } from '../src/game/modern.ts';
 import { TheGame } from '../src/game/play/theGame.ts';
 import type { NetGame } from '../src/net/netMatch.ts';
 import { RollbackSession, SNAP_EVERY, type RollbackGame } from '../src/net/rollback.ts';
-import { followRules, silentOutput, SoundFollower, SoundWave, type SoundOutput } from '../src/engine/sound.ts';
+import { followRules, silentOutput, soundOwner, SoundFollower, SoundWave, type SoundOutput } from '../src/engine/sound.ts';
+import { fieldsOf } from '../src/game/netView.ts';
 
 function check(machines: number, latency: number, frames: number): void {
   const r = measure(machines, latency, { frames, jitter: 0.8, loss: 0.03, pads: 'human' });
@@ -32,9 +33,9 @@ function check(machines: number, latency: number, frames: number): void {
   expect(r.remoteJumpsPerMin).toBe(0);
   // (a frame of another player's field shown twice now and then, when their pads come later than ever)
   expect(r.remoteFreezes / r.remoteShown).toBeLessThan(0.03);
-  // (only when another player's pad acts on this field: a teasing capsule, the end of a round)
-  // (at 600 ms more of them: the end of a round, which a late pad decides, comes later on this machine)
-  expect(r.localWrong / r.localShown, "frames of this machine's own field shown wrong").toBeLessThan(latency <= 300 ? 0.005 : 0.03);
+  // (another player's pad acts on this field only a moment after it was pressed: known everywhere by then)
+  // (teasing capsules and the end of a round a moment later, MatchSetup.settleDelay; round panels as GET READY)
+  expect(r.localWrong / r.localShown, "frames of this machine's own field shown wrong").toBeLessThan(0.002);
   expect(r.soundPerMin, 'sounds heard cut, per minute').toBeLessThan(3);
   expect(r.gaveBackPerMin, 'frames given back by the time sync, per minute').toBeLessThan(15);
   expect(r.viewDelay).toBeLessThan((latency * 1.4) / (1000 / 60) + 8);
@@ -117,6 +118,82 @@ describe('GET READY in network games (MatchSetup.readyDelay)', () => {
     expect(machines[0].match.ended).toBeNull();
     expect(started).toBeGreaterThan(0);
     expect(game(peers[0].app).dlgReady).toBeNull();
+  });
+});
+
+describe('teasing capsules in network games (MatchSetup.settleDelay)', () => {
+  it('arrive that many frames after they are sent; at once elsewhere', () => {
+    for (const settle of [0, 40]) {
+      const { app } = modernApp();
+      app.startMatch({ players: 2, mode: 0, levels: [5, 5], roundsToWin: 3, seed: 9, ownDraws: true, readyDelay: 0, settleDelay: settle });
+      const both = new Uint8Array([PAD.CONFIRM, PAD.CONFIRM]);
+      const none = new Uint8Array(2);
+      for (let f = 0; f < 400 && (app.state as TheGame).dlgReady; f++) app.stepPads(f % 2 ? none : both);
+      expect((app.state as TheGame).dlgReady).toBeNull();
+      const field = fieldsOf(app)[0];
+      field.receiveTeasers(2);
+      expect(field.pendingTeasers + field.teasersComing.length).toBe(2);
+      let arrived = -1;
+      for (let f = 0; f < 60 && arrived < 0; f++) {
+        // (arrived: none on its way any more, and some there, or already used by a capsule)
+        if (field.teasersComing.length === 0) arrived = f;
+        app.stepPads(none);
+      }
+      expect(arrived).toBe(settle);
+    }
+  });
+});
+
+describe('a fast screen (pictures between frames) and the sounds of the other players', () => {
+  /** Two machines; machine 0's pictures between frames made (or not) after every update. */
+  function play(between: boolean) {
+    const hub = new Hub({ latency: 90, jitter: 120, loss: 0.02 }, 4321);
+    const peers: ReturnType<typeof peer>[] = [];
+    const { machines } = connect<Snapshot>(hub, [1, 1], (st, i) => {
+      const p = peer(st, i);
+      peers.push(p);
+      return p.app as NetGame<Snapshot>;
+    });
+    machines.forEach((m, i) => (peers[i].onMenu = (r) => m.match.menuRequested(r)));
+    const heard = { view: 0, theirsFromGame: 0 };
+    const out = peers[0].host.sound;
+    const play = out.play;
+    out.play = (...a) => {
+      // the other player's sounds: only on the view's voices (4 and up)
+      if (a[1] >= 4) heard.view++;
+      else if (soundOwner.field === 1) heard.theirsFromGame++;
+      play(...a);
+    };
+    const lifts = { mine: 0, theirs: 0 };
+    const app = peers[0].app;
+    const update = machines[0].match.update.bind(machines[0].match);
+    machines[0].match.update = (dt, pad) => {
+      const n = update(dt, pad);
+      if (between && n > 0) {
+        app.between.lifting = true;
+        for (const a of [0.25, 0.5, 0.75]) {
+          app.pictureBetween(a);
+          // (the other player's field is the right one, from x = 414)
+          for (const l of app.between.lifts) l.x >= 400 ? lifts.theirs++ : lifts.mine++;
+        }
+        app.between.lifting = false;
+      }
+      return n;
+    };
+    run(hub, machines, { frames: 1500, pad: humanPads(2, 5) });
+    return { sums: machines.map((m) => [...m.sums.entries()].filter(([t]) => t < 1450)), lifts, heard };
+  }
+
+  it("the other player's field is smoothed and lifted as one's own; the game is the same whatever the screen", () => {
+    const plain = play(false);
+    const fast = play(true);
+    expect(fast.sums).toEqual(plain.sums);
+    expect(fast.lifts.mine).toBeGreaterThan(1000);
+    expect(fast.lifts.theirs).toBeGreaterThan(fast.lifts.mine * 0.5);
+    // the other player's sounds: from the view of their field, never from this machine's game
+    expect(fast.heard.view).toBeGreaterThan(5);
+    expect(fast.heard.theirsFromGame).toBe(0);
+    expect(plain.heard).toEqual(fast.heard);
   });
 });
 

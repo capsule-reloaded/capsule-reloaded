@@ -14,7 +14,7 @@ import { CapsuleMenu } from '../menu/capsuleMenu.ts';
 import { AppState, STATE_GAME } from '../state.ts';
 import { Bug, BUG_ANIM_DIE, BUG_ANIM_IDLE } from './bug.ts';
 import { ID_COLOUR } from './capsuleSprite.ts';
-import { ownDrawsOn, PG_APPEARING, PG_COMPLETE, PG_OVER, PG_PLAYING, PG_READY, Playground } from './playground.ts';
+import { ownDrawsOn, PG_APPEARING, PG_COMPLETE, PG_OVER, PG_PAUSED, PG_PLAYING, PG_READY, Playground } from './playground.ts';
 import { reloadedText } from './reloadedTexts.ts';
 import { roundCompleteText } from '../translations.ts';
 import { padKeys } from '../modern.ts';
@@ -109,6 +109,8 @@ export class TheGame extends AppState {
   readyIn = -1;
   /** GET READY: the players its line names as awaited (-1: no line drawn yet) */
   readyShown = -1;
+  /** a round's or the match's panel: frames until it closes after the first press; -1: none yet; -2: closed */
+  panelIn = -1;
 
   // What follows is used by corrections only (src/game/fixes.ts); the original has none of it.
   /** `exactClock`: the part of the time-challenge clock that is less than a millisecond */
@@ -121,6 +123,13 @@ export class TheGame extends AppState {
   graceFrames = 0;
   /** `drawnRounds`: the round has its result (the panel is up) */
   roundDecided = false;
+  /**
+   * Network games (`MatchSetup.settleDelay`): the round has its result, which shows in `settleIn` frames; the
+   * fields still playing play on meanwhile (nothing they do changes the result). -3: no result waiting; -1: a
+   * draw; else the field (`pg` index, or `fields` index with 3 and 4 players) whose player wins.
+   */
+  settleWinner = -3;
+  settleIn = 0;
   /** `drawnRounds`: the result is a draw: nobody wins the round and it is played again */
   roundDrawn = false;
   /** `speedLimit`: the colour of the four frames of a one-player game (to draw the speed box again) */
@@ -196,6 +205,8 @@ export class TheGame extends AppState {
     this.ended[1] = 0;
     this.graceFrames = 0;
     this.roundDecided = false;
+    this.settleWinner = -3;
+    this.settleIn = 0;
     this.roundDrawn = false;
     this.buildBackground();
     this.dlgReady = null;
@@ -676,7 +687,7 @@ export class TheGame extends AppState {
       for (let from = 0; from < 2; from++) {
         const combo = pg[from].killCounter >>> 0;
         const earned = combo > 2 ? combo - 2 : 0;
-        if (earned > this.teaseSent[from]) pg[1 - from].pendingTeasers += earned - this.teaseSent[from];
+        if (earned > this.teaseSent[from]) pg[1 - from].receiveTeasers(earned - this.teaseSent[from]);
         // back to 0 with the sender's next capsule
         this.teaseSent[from] = earned;
       }
@@ -739,9 +750,13 @@ export class TheGame extends AppState {
     // one field ended on an earlier frame: this frame is one of the other field's six, if it plays in it
     const waiting = !this.roundDecided && (ended[0] === 0) !== (ended[1] === 0);
     let played = false;
+    const settling = this.settleWinner !== -3;
     for (let i = 0; i < 2; i++) {
       const r = pg[i].update(dt);
-      if (this.roundDecided) {
+      if (settling) {
+        // network games: the result is known, it shows in a moment; a field still playing plays on
+        if (r !== PG_PAUSED) played = true;
+      } else if (this.roundDecided) {
         // the panel is up: a field that had not ended stands still, as the loser's field does in the original
         if (r !== PG_OVER && r !== PG_COMPLETE) pg[i].state = PG_OVER;
       } else if (r === PG_OVER || r === PG_COMPLETE) {
@@ -750,6 +765,10 @@ export class TheGame extends AppState {
         if (r === PG_PLAYING && ended[i] === 0) played = true;
         this.whileRoundRuns(i);
       }
+    }
+    if (settling) {
+      if (played && --this.settleIn <= 0) this.showRoundResult(this.settleWinner);
+      return;
     }
     if (this.roundDecided || (ended[0] === 0 && ended[1] === 0)) return;
     if (ended[0] === 0 || ended[1] === 0) {
@@ -761,6 +780,20 @@ export class TheGame extends AppState {
     let winner: number;
     if (ended[0] !== 0 && ended[1] !== 0) winner = claim(0) === claim(1) ? claim(0) : -1;
     else winner = ended[0] !== 0 ? claim(0) : claim(1);
+    const delay = this.app.match?.settleDelay ?? 0;
+    if (delay > 0) {
+      this.settleWinner = winner;
+      this.settleIn = delay;
+      return;
+    }
+    this.showRoundResult(winner);
+  }
+
+  /** `drawnRounds`: the round's result, -1 for a draw, else the field whose player wins: the fields stop, the panel. */
+  private showRoundResult(winner: number): void {
+    const pg = this.pg;
+    const ended = this.ended;
+    this.settleWinner = -3;
     this.roundDecided = true;
     for (let i = 0; i < 2; i++) if (ended[i] === 0) pg[i].state = PG_OVER;
     if (winner < 0) {
@@ -872,6 +905,19 @@ export class TheGame extends AppState {
       for (let p = 0; p < this.players; p++) if (waiting & (1 << p)) who.push(p + 1);
       d.drawLineTop(who.length ? `${reloadedText('WAITING_FOR', this.app.language.current)} ${who.join(' - ')}` : '', CENTER, 1, 1);
     }
+  }
+
+  /**
+   * Network games (`MatchSetup.readyDelay`): a round's or the match's panel closes `delay` frames after the first
+   * press of CONFIRM (`pressed`), as GET READY does after the last one: what follows (the next round's fields)
+   * then starts at a frame every machine knows before it comes.
+   */
+  netPanel(pressed: boolean, delay: number): void {
+    if (this.panelIn === -1 && pressed) this.panelIn = delay;
+    if (this.panelIn === 0) {
+      this.panelIn = -2;
+      this.app.onKeyDown(VK.RETURN);
+    } else if (this.panelIn > 0) this.panelIn--;
   }
 
   /** ShowGetReady */

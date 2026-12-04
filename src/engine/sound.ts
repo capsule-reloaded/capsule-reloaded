@@ -35,8 +35,18 @@ export interface SoundClock {
   frequency: number;
 }
 
+/**
+ * Whose sound starts now: the player (left to right) whose field is playing its frame, -1 for the rest (music,
+ * panels). The game sets it around each field's frame (Playground.update); a voice keeps it as `owner` from its
+ * start. Only what is heard uses it (network games: the other players' sounds come from the view of their fields,
+ * src/game/netView.ts); the game's rules never read it.
+ */
+export const soundOwner = { field: -1 };
+
 /** A voice of the model (SoundWave.voiceState). */
 export interface Voice {
+  /** `soundOwner.field` when it last started */
+  owner: number;
   playing: boolean;
   loop: boolean;
   startTick: number;
@@ -68,7 +78,7 @@ export class SoundWave {
     this.baseFrequency = pcm.sampleRate;
     this.voices = [];
     for (let i = 0; i <= extraVoices; i++) {
-      this.voices.push({ playing: false, loop: false, startTick: 0, startPos: 0, frequency: pcm.sampleRate, volume: 0 });
+      this.voices.push({ owner: -1, playing: false, loop: false, startTick: 0, startPos: 0, frequency: pcm.sampleRate, volume: 0 });
     }
   }
 
@@ -104,6 +114,7 @@ export class SoundWave {
       v.playing = true;
       v.startTick = this.clock.ticks();
       v.loop = loop;
+      v.owner = soundOwner.field;
       this.out().play(this.index, i, loop, v.startPos, v.volume, v.frequency);
     } else if (v.loop !== loop) {
       // DirectSound: Play on a playing buffer only updates the looping flag
@@ -253,7 +264,21 @@ export class SoundWave {
  * plays and the model does not plays on to its end; two starts of the same sound up to `sameMs` apart count as
  * one. Music (looping voices) always follows the model exactly. What the game computes is not changed.
  */
-export const followRules = { gentle: false, wholeMs: 250, sameMs: 120 };
+export const followRules = {
+  gentle: false,
+  wholeMs: 250,
+  sameMs: 120,
+  /**
+   * With `gentle`: the players whose sounds are not heard from here (the other machines' players, whose sounds
+   * the view of their fields plays when it shows what made them, src/game/netView.ts); null: everybody's.
+   */
+  quiet: null as ((owner: number) => boolean) | null,
+};
+
+/** The owner's sounds are not heard from the follower (`followRules.quiet`). */
+function isQuiet(owner: number): boolean {
+  return followRules.gentle && owner >= 0 && followRules.quiet !== null && followRules.quiet(owner);
+}
 
 /**
  * A SoundOutput between the model and the host's output that remembers what each voice was last told (modern
@@ -262,11 +287,22 @@ export const followRules = { gentle: false, wholeMs: 250, sameMs: 120 };
  * plays and the output does not are started where the model is, voices the output plays and the model does not
  * are stopped, a voice started again in between is started again.
  */
+/** What a voice of the output was told (`quiet`: it plays in the model, unheard: `followRules.quiet`). */
+interface Told {
+  playing: boolean;
+  loop: boolean;
+  tick: number;
+  from: number;
+  frequency: number;
+  volume: number;
+  quiet: boolean;
+}
+
 export class SoundFollower implements SoundOutput {
   private readonly target: () => SoundOutput;
   private readonly clock: SoundClock;
   /** per wave, per voice: what the output was told */
-  private told: ({ playing: boolean; loop: boolean; tick: number; from: number; frequency: number; volume: number } | undefined)[][] = [];
+  private told: (Told | undefined)[][] = [];
 
   constructor(target: () => SoundOutput, clock: SoundClock) {
     this.target = target;
@@ -275,22 +311,27 @@ export class SoundFollower implements SoundOutput {
 
   private voice(wave: number, voice: number) {
     const w = (this.told[wave] ??= []);
-    return (w[voice] ??= { playing: false, loop: false, tick: 0, from: 0, frequency: 22050, volume: 0 });
+    return (w[voice] ??= { playing: false, loop: false, tick: 0, from: 0, frequency: 22050, volume: 0, quiet: false });
   }
 
   play(wave: number, voice: number, loop: boolean, fromByte: number, volume: number, frequency: number): void {
-    Object.assign(this.voice(wave, voice), { playing: true, loop, tick: this.clock.ticks(), from: fromByte, frequency, volume });
-    this.target().play(wave, voice, loop, fromByte, volume, frequency);
+    // (a sound of another machine's player: the view of their field plays it, src/game/netView.ts)
+    const quiet = !loop && isQuiet(soundOwner.field);
+    Object.assign(this.voice(wave, voice), { playing: true, loop, tick: this.clock.ticks(), from: fromByte, frequency, volume, quiet });
+    if (!quiet) this.target().play(wave, voice, loop, fromByte, volume, frequency);
   }
 
   stop(wave: number, voice: number): void {
-    this.voice(wave, voice).playing = false;
-    this.target().stop(wave, voice);
+    const t = this.voice(wave, voice);
+    t.playing = false;
+    if (t.quiet) t.quiet = false;
+    else this.target().stop(wave, voice);
   }
 
   setVolume(wave: number, voice: number, volume: number): void {
-    this.voice(wave, voice).volume = volume;
-    this.target().setVolume(wave, voice, volume);
+    const t = this.voice(wave, voice);
+    t.volume = volume;
+    if (!t.quiet) this.target().setVolume(wave, voice, volume);
   }
 
   setFrequency(wave: number, voice: number, frequency: number): void {
@@ -300,7 +341,7 @@ export class SoundFollower implements SoundOutput {
       t.tick = this.clock.ticks();
     }
     t.frequency = frequency;
-    this.target().setFrequency(wave, voice, frequency);
+    if (!t.quiet) this.target().setFrequency(wave, voice, frequency);
   }
 
   setLoop(wave: number, voice: number, loop: boolean): void {
@@ -310,7 +351,7 @@ export class SoundFollower implements SoundOutput {
       t.tick = this.clock.ticks();
     }
     t.loop = loop;
-    this.target().setLoop(wave, voice, loop);
+    if (!t.quiet) this.target().setLoop(wave, voice, loop);
   }
 
   /**
@@ -331,6 +372,17 @@ export class SoundFollower implements SoundOutput {
           else if (bytes < w.size) toldAt = bytes;
           else t.playing = false; // it has ended by itself
         }
+        if (!m.loop && isQuiet(m.owner)) {
+          // another machine's player's sound: unheard from here (a sound heard on this voice plays to its end)
+          Object.assign(t, { playing: at >= 0, quiet: true, loop: false, from: Math.max(0, at), tick: this.clock.ticks(), frequency: m.frequency, volume: m.volume });
+          continue;
+        }
+        if (t.quiet) {
+          // the voice was another player's sound, unheard: the output plays nothing there
+          t.quiet = false;
+          t.playing = false;
+          toldAt = -1;
+        }
         if (followRules.gentle && !m.loop && !t.loop) this.gently(w, i, t, at, toldAt, m, slack);
         else if (at < 0) {
           if (t.playing) this.stop(w.index, i);
@@ -349,7 +401,7 @@ export class SoundFollower implements SoundOutput {
   private gently(
     w: SoundWave,
     i: number,
-    t: { playing: boolean; loop: boolean; tick: number; from: number; frequency: number; volume: number },
+    t: Told,
     at: number,
     toldAt: number,
     m: { volume: number; frequency: number },

@@ -195,7 +195,7 @@ export interface Measure {
   msPerFrame: number;
 }
 
-export function measure(machines: number, latency: number, opts: { frames: number; jitter: number; loss: number; pads: 'human' | 'bots'; seed?: number; predict?: Predict; noView?: boolean; readyDelay?: number; lookFirst?: boolean }): Measure {
+export function measure(machines: number, latency: number, opts: { frames: number; jitter: number; loss: number; pads: 'human' | 'bots'; seed?: number; predict?: Predict; noView?: boolean; readyDelay?: number; lookFirst?: boolean; settleDelay?: number }): Measure {
   const lat = latency * (1 - opts.jitter / 2);
   const jit = latency * opts.jitter;
   const hub = new Hub({ latency: lat, jitter: jit, loss: opts.loss }, 4321 + (opts.seed ?? 0));
@@ -216,6 +216,7 @@ export function measure(machines: number, latency: number, opts: { frames: numbe
     levels,
     undefined,
     opts.readyDelay,
+    opts.settleDelay !== undefined ? { settleDelay: opts.settleDelay } : {},
   );
   ms.forEach((m, i) => (peers[i].onMenu = (r) => m.match.menuRequested(r)));
   const pads = opts.pads === 'human' ? humanPads(machines, 5 + (opts.seed ?? 0), opts.lookFirst) : botPads(machines, 17 + (opts.seed ?? 0));
@@ -410,6 +411,7 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/').replace(/
   const predict = predicts[process.env.NETLAT_PREDICT ?? ''];
   const noView = process.env.NETLAT_VIEW === '0';
   const readyDelay = process.env.NETLAT_READY !== undefined ? Number(process.env.NETLAT_READY) : undefined;
+  const settleDelay = process.env.NETLAT_SETTLE !== undefined ? Number(process.env.NETLAT_SETTLE) : undefined;
   if (process.env.NETLAT_STARTS) {
     // node tools/dev/net-latency.ts 330 150 300 600 with NETLAT_STARTS=20 (runs) and NETLAT_READY (frames; -1: as the original)
     for (const n of machinesList) {
@@ -418,5 +420,5 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/').replace(/
         console.log(`${n} machines, ${l} ms, GET READY ${readyDelay ?? 'default'}: ${r.starts.toFixed(0)} starts, ${r.corrections} corrections of the own field, ${r.frames} frames shown wrong`);
       }
     }
-  } else for (const n of machinesList) for (const l of lats) console.log(row(measure(n, l, { frames, jitter, loss, pads, predict, noView, readyDelay })));
+  } else for (const n of machinesList) for (const l of lats) console.log(row(measure(n, l, { frames, jitter, loss, pads, predict, noView, readyDelay, settleDelay })));
 }

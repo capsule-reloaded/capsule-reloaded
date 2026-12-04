@@ -5,12 +5,13 @@
 // The game state (CTheGame) owns one field per player, calls `update` and `draw` every frame, and reads the
 // state `update` returns.
 
-import { between } from '../../engine/between.ts';
+import { between, useBetween, type Between } from '../../engine/between.ts';
 import type { Joystick } from '../../engine/input.ts';
 import { cosf, f32, ftol, sinf, type Rect } from '../../engine/num.ts';
 import { Rng } from '../../engine/rng.ts';
 import type { Sprite } from '../../engine/sprite.ts';
 import { BLIT_KEY, Surface } from '../../engine/surface.ts';
+import { soundOwner } from '../../engine/sound.ts';
 import { SND, type CapsuleApp } from '../app.ts';
 import { DieselStars } from '../scenes/stars.ts';
 import { Bug, type BugField } from './bug.ts';
@@ -72,7 +73,7 @@ const TWO_PI = 6.2831854820251465; // float64 (the float32 value of 2 pi widened
  * only the frames every machine agrees on (another player's field, shown a moment late but never corrected).
  * Empty on the classic pages and in local games.
  */
-export const shownInstead = new WeakMap<Playground, Surface>();
+export const shownInstead = new WeakMap<Playground, { field: Playground; between: Between }>();
 
 /**
  * Own draws: in a network match (`MatchSetup.ownDraws`, src/game/modern.ts) of two players or more without same
@@ -124,6 +125,11 @@ export class Playground implements BugField {
   pendingSpecial = 0;
   /** teasing capsules still to come (written by the game state) */
   pendingTeasers = 0;
+  /**
+   * Network games (`MatchSetup.settleDelay`): teasing capsules on their way, the frames each still needs to arrive
+   * (`receiveTeasers`); empty elsewhere.
+   */
+  readonly teasersComing: number[] = [];
   /**
    * Correction `teasingOnce` only: the reward (1 Bomber, 2 Flasher) that was earned while teasing capsules were
    * waiting; it comes when they are through. Always 0 in the original's behaviour.
@@ -386,6 +392,7 @@ export class Playground implements BugField {
     this.hasGame = false;
     this.speedTimer = 0.0;
     this.pendingTeasers = 0;
+    this.teasersComing.length = 0;
     this.level = 0;
     this.state = PG_APPEARING;
   }
@@ -476,6 +483,7 @@ export class Playground implements BugField {
     this.speedTimer = f32(interval);
     this.pendingSpecial = 0;
     this.pendingTeasers = 0;
+    this.teasersComing.length = 0;
     this.keptReward = 0;
     this.needSpawn = 1;
     this.state = PG_APPEARING;
@@ -651,6 +659,26 @@ export class Playground implements BugField {
 
   /** Update: one frame of the field. Returns the state. */
   update(dt: number): number {
+    // the sounds of this frame are this field's player's (what is heard only: src/engine/sound.ts, soundOwner)
+    const was = soundOwner.field;
+    soundOwner.field = this.slot();
+    try {
+      return this.updateField(dt);
+    } finally {
+      soundOwner.field = was;
+    }
+  }
+
+  /** The player this field belongs to, left to right. */
+  slot(): number {
+    const g = this.game as (TheGame & { fields?: Playground[] }) | undefined;
+    if (!g) return -1;
+    if (g.fields && g.fields.length) return g.fields.indexOf(this);
+    return g.players === 2 ? (this === g.pg[1] ? 0 : 1) : 0;
+  }
+
+  /** Update: one frame of the field. */
+  private updateField(dt: number): number {
     const stars = this.stars;
     if (stars !== null) {
       // the pause animation: the vanishing point swings up and down, the speed swells and reverses
@@ -662,6 +690,7 @@ export class Playground implements BugField {
       stars.setDelta(dt);
     }
     if (this.state === PG_PAUSED) return PG_PAUSED;
+    this.teasersArrive();
     const g = this.grid;
 
     if (this.state === PG_APPEARING) {
@@ -804,6 +833,29 @@ export class Playground implements BugField {
     }
   }
 
+  /**
+   * `n` teasing capsules sent to this field. In a network game (`MatchSetup.settleDelay`) they arrive that many
+   * frames later: by then every machine knows of them, however late the sender's pads reached it, so none of them
+   * replaces a capsule this field's player already saw. Elsewhere they are there at once, as in the original.
+   */
+  receiveTeasers(n: number): void {
+    const delay = this.app.match?.settleDelay ?? 0;
+    if (delay <= 0) this.pendingTeasers += n;
+    else for (let k = 0; k < n; k++) this.teasersComing.push(delay);
+  }
+
+  /** A frame of this field: the teasing capsules on their way come nearer, and those that arrive are there. */
+  private teasersArrive(): void {
+    const c = this.teasersComing;
+    if (c.length === 0) return;
+    let n = 0;
+    for (let k = 0; k < c.length; k++) {
+      if (--c[k] <= 0) this.pendingTeasers += 1;
+      else c[n++] = c[k];
+    }
+    c.length = n;
+  }
+
   /** Draw: redraw the inside of the field's picture and copy the picture to (x, y) of `dst`. */
   draw(dst: Surface, x: number, y: number): void {
     const instead = this.stars === null ? shownInstead.get(this) : undefined;
@@ -811,8 +863,33 @@ export class Playground implements BugField {
       // a network match: this field's picture from the copy of the game that plays confirmed frames
       // (src/game/netView.ts); what drawing does to the field is done all the same
       this.drawUnseen(dst, x, y);
-      if (x + 336 <= dst.width && y + 480 <= dst.height) dst.blit(x, y, instead, null, 0);
-      else dst.stretchBlit({ left: x, top: y, right: x + 336, bottom: dst.height }, instead, null, 0);
+      const fits = x + 336 <= dst.width && y + 480 <= dst.height;
+      const f = instead.field;
+      if (f.stars === null && f.surface.exists) {
+        // drawn again as this picture is drawn: a frame, or a picture between two frames of the copy (its own
+        // places of the frames before), its falling capsule lifted as this field's own would be
+        const shown = between;
+        const own = instead.between;
+        const was = { drawing: own.drawing, alpha: own.alpha, lifting: own.lifting };
+        useBetween(own);
+        own.drawing = shown.drawing;
+        own.alpha = shown.alpha;
+        own.lifting = shown.lifting;
+        own.startPicture();
+        try {
+          f.paint();
+          own.placeLifts(x, y, fits);
+          for (const l of own.lifts) shown.lifts.push(l);
+        } finally {
+          own.drawing = was.drawing;
+          own.alpha = was.alpha;
+          own.lifting = was.lifting;
+          own.startPicture();
+          useBetween(shown);
+        }
+      }
+      if (fits) dst.blit(x, y, f.surface, null, 0);
+      else dst.stretchBlit({ left: x, top: y, right: x + 336, bottom: dst.height }, f.surface, null, 0);
       return;
     }
     this.paint();

@@ -24,6 +24,9 @@ export function fieldsOf(app: CapsuleApp): Playground[] {
   return s.players === 1 ? [s.pg[0]] : [s.pg[1], s.pg[0]];
 }
 
+/** The output's voices for the other players' sounds: the game's voice + this (the outputs have 8 per sound). */
+const VIEW_VOICE = 4;
+
 /** The second copy of each app, kept for the next match (making one loads the game's pictures and sounds again). */
 const copies = new WeakMap<CapsuleApp, { app: CapsuleApp; hooks: { menuRequested: ModernHooks['menuRequested'] } }>();
 
@@ -70,11 +73,48 @@ export class FieldView {
     if (this.over) return;
     this.app.stepPads(pads);
     this.tick++;
+    this.hear();
     const fields = fieldsOf(this.app);
     // (a field showing stars drew them in the frame: drawing them again would move them)
     for (const p of this.remote) {
       const f = fields[p];
       if (f && f.stars === null && f.surface.exists) f.paint();
+    }
+  }
+
+  /** what the output was told of each of this copy's voices: the start tick of what plays, and its end tick */
+  private heard: ({ start: number; end: number } | null)[][] = [];
+
+  /**
+   * The other players' sounds, when this copy plays what made them (the game's own follower leaves them unheard:
+   * `followRules.quiet`, src/engine/sound.ts): a voice of theirs that starts here starts on the output, a voice
+   * stopped before its end stops. On voices VIEW_VOICE + the game's, so that they never cut this machine's own.
+   * The game's volumes (this player's settings), nothing when the game's sound is off.
+   */
+  private hear(): void {
+    const main = this.main;
+    const out = main.host.sound;
+    const off = main.soundModelOnly || main.muted || !out;
+    const now = this.app.ticks;
+    const perSecond = this.app.options.frequency;
+    for (const w of this.app.sound) {
+      const seen = (this.heard[w.index] ??= []);
+      for (let i = 0; i < w.voiceCount && i + VIEW_VOICE < 8; i++) {
+        const v = w.voiceState(i)!;
+        const was = seen[i] ?? null;
+        const theirs = v.playing && !v.loop && this.remote.includes(v.owner);
+        if (was && (!theirs || was.start !== v.startTick)) {
+          // it ended, or was stopped (or started again) before its end: stopped there too
+          if (now < was.end && !off) out.stop(w.index, i + VIEW_VOICE);
+          seen[i] = null;
+        }
+        if (theirs && !seen[i]) {
+          const bytes = Math.max(0, w.size - v.startPos);
+          seen[i] = { start: v.startTick, end: v.startTick + Math.floor((bytes * perSecond) / (v.frequency * 2)) };
+          const mine = main.sound[w.index]?.voiceState(i);
+          if (!off) out.play(w.index, i + VIEW_VOICE, false, v.startPos, mine ? mine.volume : v.volume, v.frequency);
+        }
+      }
     }
   }
 
@@ -92,7 +132,7 @@ export class FieldView {
       const f = mine[p];
       const v = theirs[p];
       if (!f || !v || !v.surface.exists || v.surface.width !== 336 || v.surface.height !== 480) continue;
-      shownInstead.set(f, v.surface);
+      shownInstead.set(f, { field: v, between: this.app.between });
       now.add(f);
     }
     for (const f of this.shown) if (!now.has(f)) shownInstead.delete(f);

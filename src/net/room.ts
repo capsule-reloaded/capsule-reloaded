@@ -12,8 +12,11 @@
 import type { Relay } from './relay.ts';
 import { buildId } from '../engine/build.ts';
 
-/** 2: the rules of network games changed (own random numbers per field, GET READY waits for everybody) */
-export const ROOM_PROTOCOL = 2;
+/**
+ * 2: the rules of network games changed (own random numbers per field, GET READY waits for everybody); 3: teasing
+ * capsules and the end of a round a moment later, round panels closing a moment after the first press
+ */
+export const ROOM_PROTOCOL = 3;
 /** Room code symbols: letters and digits without the ones that look alike (0 O, 1 I L). */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 6;

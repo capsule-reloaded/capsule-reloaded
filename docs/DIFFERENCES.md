@@ -173,7 +173,10 @@ What the modern menus do that the original's menus do not:
   GET READY closes only once every player has pressed Enter (`MatchSetup.readyDelay`; the computer's players are
   ready at once), a third of a second after the last press, and its second line names the players it waits for. In the
   original, the first Enter closes it; online, the other devices would learn of that press late and see their own
-  capsule start with a jump.
+  capsule start with a jump. For the same reason, online: the panel after a round closes a third of a second after
+  the first Enter; teasing capsules reach the field they are sent to a third of a second later
+  (`MatchSetup.settleDelay`); and when a round is decided (with the six frames of `drawnRounds`), the fields still
+  playing play on for a third of a second before they stop and the panel opens, the result unchanged.
 - The keys are not the two key sets of Settings.dat: the modern menus keep their own sets in the browser's
   storage (`capsule.modern.controls`), so the original menus' CONTROLS screen and its bytes are not affected. A
   set has a sixth key, Up, used by the game's dialogs.

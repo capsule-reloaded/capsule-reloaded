@@ -81,6 +81,14 @@ export const MAX_PLAYERS = 4;
 export const PARTY_W = 1440;
 export const PARTY_H = 810;
 
+/**
+ * Network games: `MatchSetup.settleDelay` when the setup does not give it (frames, a third of a second). With it
+ * (and the round panels closing as long after the first press, TheGame.netPanel), no frame of a player's own field
+ * was shown other than it really was, up to 600 ms one way with jitter and 4 machines (tools/dev/net-latency.ts;
+ * without: 1.4 % of the frames, 4.3 corrections a minute).
+ */
+export const SETTLE_DELAY = 20;
+
 /** Id of the state the app idles in while the modern menus are shown. */
 export const STATE_MODERN = 7;
 
@@ -116,6 +124,14 @@ export interface MatchSetup {
   readyDelay?: number;
   /** with `readyDelay`: the players ready at once (bits, left to right): the computer's players */
   readyAuto?: number;
+  /**
+   * Network games, 2 to 4 players: teasing capsules arrive at the field they are sent to this many frames later
+   * (Playground.receiveTeasers), and a decided round stops the fields this many frames after it is decided (its
+   * result does not change meanwhile). So every machine knows of them before they show, however late the pads
+   * that caused them arrive. Absent: SETTLE_DELAY when `readyDelay` is there (a network game), else 0, as the
+   * original.
+   */
+  settleDelay?: number;
 }
 
 export interface MatchResult {
@@ -291,6 +307,8 @@ export function checkedSetup(setup: MatchSetup): MatchSetup {
   if (players >= 2 && typeof setup.readyDelay === 'number' && Number.isFinite(setup.readyDelay)) {
     out.readyDelay = Math.max(0, Math.min(600, Math.trunc(setup.readyDelay)));
     out.readyAuto = (setup.readyAuto ?? 0) & ((1 << players) - 1);
+    const settle = typeof setup.settleDelay === 'number' && Number.isFinite(setup.settleDelay) ? setup.settleDelay : SETTLE_DELAY;
+    out.settleDelay = Math.max(0, Math.min(600, Math.trunc(settle)));
   }
   return out;
 }
@@ -352,14 +370,19 @@ export function applyPads(app: CapsuleApp, pads: Uint8Array): void {
   // network games: GET READY waits for every player (TheGame.netReady); no dialog key reaches it meanwhile
   const m = app.match;
   const s = app.state;
-  const ready = m && m.readyDelay !== undefined && s instanceof TheGame && s.dlgReady !== null && s.readyIn !== -2 ? s : null;
+  const net = m && m.readyDelay !== undefined && s instanceof TheGame ? s : null;
+  const ready = net && net.dlgReady !== null && net.readyIn !== -2 ? net : null;
+  // network games: a round's or the match's panel closes a moment after the first press (TheGame.netPanel)
+  const ending = net && !ready && !net.dlgReady && !net.dlgPause && (net.dlgDone || net.dlgOver) ? net : null;
+  if (net && !ending && !net.dlgDone && !net.dlgOver) net.panelIn = -1;
+  const panel = ending && ending.panelIn !== -2 ? ending : null;
   let confirmed = 0;
   for (let p = 0; p < MAX_PLAYERS; p++) {
     const b = p < pads.length ? pads[p] & 0xff : 0;
     const pressed = b & ~before[p];
     before[p] = b;
     if (pressed === 0) continue;
-    if (ready) {
+    if (ready || panel) {
       if (pressed & PAD.CONFIRM) confirmed |= 1 << p;
       continue;
     }
@@ -373,6 +396,7 @@ export function applyPads(app: CapsuleApp, pads: Uint8Array): void {
     if (pressed & PAD.BACK) app.onKeyDown(VK.ESCAPE);
   }
   if (ready) ready.netReady(confirmed, m!.readyDelay!, m!.readyAuto ?? 0);
+  if (panel) panel.netPanel(confirmed !== 0, m!.readyDelay!);
 }
 
 // ============================================================================================== snapshots
@@ -598,6 +622,8 @@ function hashField(h: Hash, f: Playground): void {
   h.int(f.settle);
   h.int(f.pendingSpecial);
   h.int(f.pendingTeasers);
+  // (network games: the teasing capsules on their way; nothing is added to the hash without them)
+  for (const c of f.teasersComing) h.int(c);
   h.int(f.keptReward);
   h.int(f.nextColorA);
   h.int(f.nextColorB);
@@ -678,6 +704,12 @@ export function gameChecksum(app: CapsuleApp): number {
     h.bool(s.roundDecided);
     h.bool(s.roundDrawn);
     h.int(s.graceFrames);
+    if (s.panelIn !== -1) h.int(s.panelIn);
+    if (s.settleWinner !== -3) {
+      // (network games: a result waiting to show; nothing is added to the hash without it)
+      h.int(s.settleWinner);
+      h.int(s.settleIn);
+    }
     hashDialog(h, s.dlgPause);
     hashDialog(h, s.dlgOver);
     hashDialog(h, s.dlgDone);

@@ -279,7 +279,11 @@ pressed a key. Each field draws its capsules from random numbers of its own, so 
 never changes yours. The game does not wait for a slow device: with up to 300 ms between two devices nothing
 shows, and at 600 ms it still plays without stopping. GET READY waits until every player has pressed
 OK (it shows who it still waits for; computer players are ready at once), and the round starts a third of a
-second after the last press, at the same moment everywhere. The pause panel opens for everybody; "Exit to main menu"
+second after the last press, at the same moment everywhere. In the same way the panel after a round closes a
+third of a second after the first press, teasing capsules reach their field a third of a second after they are
+sent, and a round that a player has won stops the other fields a third of a second later: by then every device
+knows, so nobody's own field is ever corrected. The other players' sounds are heard when their fields show what
+made them, and on a screen faster than 60 Hz their fields move as smoothly as your own. The pause panel opens for everybody; "Exit to main menu"
 in it ends the game for everybody and brings them back to the lobby.
 
 **Without internet** (a LAN party): start the game with `npm start` (or `Launch.bat`) on one computer
