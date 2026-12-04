@@ -67,6 +67,9 @@ Still to do:
 
 ## Later
 
+* **A new host when the host leaves.** Today an online match ends when the host's device leaves (Boom Buds does
+  the same). Another device could take over as host: its bots, the players the host played for, and the room,
+  with the match going on from the last state every device agrees on.
 * **Play with anyone online.** One button that joins a public queue and starts a match as soon as someone else
   waits, with quick emoji reactions during the match. It works without a server (the same public relays as the
   rooms), but it only makes sense once enough people play at the same time; until then a queue would leave
