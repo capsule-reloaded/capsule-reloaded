@@ -104,8 +104,8 @@ today** in its top right corner.
   millisecond on a laptop.
 
 <p align="center">
-  <img src="docs/img/modern-home.webp" width="32%" alt="The home screen: Play, Online, How to play, Controls, Best scores and Options over falling capsules">
-  <img src="docs/img/modern-local.webp" width="32%" alt="Setting up a local game: two players have joined with their keyboard sets, two places are free">
+  <img src="docs/img/modern-home.webp" width="32%" alt="The home screen: Play, Online, Daily challenge, How to play, Controls, Best scores and Options over falling capsules">
+  <img src="docs/img/modern-local.webp" width="32%" alt="Setting up a local game: one player and two bots have joined, one place is free">
   <img src="docs/img/four-players.webp" width="32%" alt="Four players side by side; the fourth field is out of the round">
 </p>
 

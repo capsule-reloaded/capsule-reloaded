@@ -54,7 +54,7 @@ Capsule Reloaded is a fan project, not affiliated with Jani Immonen. It is made 
 | App icon | `store-assets/icon-512.png` | 512 x 512 |
 | Feature graphic | `store-assets/feature-graphic-1024x500.png` | 1024 x 500 |
 | Android TV banner | `store-assets/tv-banner-1280x720.png` | 1280 x 720 |
-| Android TV screenshots | `screenshots/1-menu.png` ... `4-two-players.png` | 1920 x 1080 |
+| Android TV screenshots | `screenshots/1-home.png` ... `4-daily-challenge.png` | 1920 x 1080 |
 
 The icon, banner and feature graphic are drawn from `tools/brand` (`app-icon.svg`, `tv-banner.svg`), the same
 artwork as the launcher icon and banner (`tools/make-app-icons.ts`): `node android/tools/generate-store-graphics.ts`.

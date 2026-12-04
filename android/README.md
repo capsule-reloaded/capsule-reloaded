@@ -245,7 +245,7 @@ sideload keys, their passwords, the version-code counter). The listing texts are
 
 Store graphics: `node android/tools/generate-store-graphics.ts` draws the icon, the feature graphic and the TV
 banner from `tools/brand` into `publishing/store-assets/`. The four TV screenshots in `publishing/screenshots/`
-(1920 x 1080: the main menu, level 9 before the start, level 9 in play, two players) were taken of the web build
+(1920 x 1080: the home screen, a local game with two bots, four players in play, the daily challenge) were taken of the web build
 in Chrome at that size, which shows the picture as the TV app does (no Android TV emulator was used).
 
 For each release: raise `versionName` in `version.properties`, write
