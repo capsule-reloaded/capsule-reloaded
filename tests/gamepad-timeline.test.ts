@@ -148,6 +148,15 @@ describe('a gamepad moves the capsule exactly as a key does', () => {
     });
   }
 
+  it('a held stick that wobbles across half way and is let go between two pictures is not held a picture longer', () => {
+    // held 5 frames (one column, as in the original; 6 would be two), with a dip to 0.4 and back to 0.6 (a crossing of
+    // half way while held) just before it is let go, all between two pictures
+    const wobble: Timeline = [[100, 0.6], [170, 0.4], [175, 0.6], [180, 0.05]];
+    const key = play('key', [[100, 1], [180, 0]], 900, 60);
+    expect(moves(key)).toBe(1);
+    expect(play('stick', wobble, 900, 60)).toEqual(key);
+  });
+
   it('a stick wobbling around half way, or resting there, is one press held (hysteresis)', () => {
     // a quick push to 0.55 that wobbles down to 0.36 and back before it is let go: one tap of 60 ms, one column;
     // then a thumb resting near half way for 600 ms, wobbling: the same as a key held that long

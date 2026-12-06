@@ -98,7 +98,7 @@
       p = {
         key, index, id: key === REMOTE ? 'TV remote' : (device && device.name) || 'Gamepad',
         held: new Array(17).fill(false), tap: new Array(17).fill(false), analog: new Array(17).fill(0), released: new Array(17).fill(-1e9), bounced: new Array(17).fill(false),
-        axes: [0, 0, 0, 0], flick: [0, 0, 0, 0], hat: [0, 0], timestamp: this.now(),
+        axes: [0, 0, 0, 0], flick: [0, 0, 0, 0], rest: [0, 0, 0, 0], hat: [0, 0], timestamp: this.now(),
       };
       this.pads[index] = p;
       this.byKey.set(key, p);
@@ -117,7 +117,7 @@
 
     /** Let go of everything (the app went to the background). */
     release() {
-      for (const p of this.pads) if (p) { p.held.fill(false); p.tap.fill(false); p.analog.fill(0); p.released.fill(-1e9); p.bounced.fill(false); p.axes = [0, 0, 0, 0]; p.flick = [0, 0, 0, 0]; p.hat = [0, 0]; }
+      for (const p of this.pads) if (p) { p.held.fill(false); p.tap.fill(false); p.analog.fill(0); p.released.fill(-1e9); p.bounced.fill(false); p.axes = [0, 0, 0, 0]; p.flick = [0, 0, 0, 0]; p.rest = [0, 0, 0, 0]; p.hat = [0, 0]; }
     }
 
     /** One forwarded event; returns the button pressed, if any. */
@@ -179,9 +179,13 @@
         const zx = 'z' in a && !p.zTriggers, zy = 'rz' in a && !p.zTriggers;
         const was = p.axes;
         p.axes = [a.x || 0, a.y || 0, (zx ? a.z : a.rx) || 0, (zy ? a.rz : a.ry) || 0];
-        // a stick pushed past half way is seen by the next picture's readings even if it is already back (a flick
-        // between two pictures), as a key's tap is: the farthest it went since the last picture
-        for (let i = 0; i < 4; i++) if (Math.abs(p.axes[i]) > 0.5 && Math.abs(p.axes[i]) > Math.abs(p.flick[i])) p.flick[i] = p.axes[i];
+        // a stick pushed past half way from rest is seen by the next picture's readings even if it is already back (a
+        // flick between two pictures), as a key's tap is: the farthest it went since the last picture. (From rest:
+        // under 0.3 at the last picture, where the game lets go of a stick; a held stick that wobbles across half way
+        // is no new push, and must not be read as held one picture longer when it is let go.)
+        for (let i = 0; i < 4; i++) {
+          if (Math.abs(p.axes[i]) > 0.5 && (p.flick[i] || Math.abs(p.rest[i]) < 0.3) && Math.abs(p.axes[i]) > Math.abs(p.flick[i])) p.flick[i] = p.axes[i];
+        }
         // a d-pad on the hat axes: a direction pressed is kept for a tap, as a key is (press and release can both
         // come between two display frames)
         const hat = [a.hatX || 0, a.hatY || 0];
@@ -252,7 +256,8 @@
       // frames), then it is what the button is: a tap is held as long as a key's, by one reading. (Until 5 December
       // 2026 a tap read as pressed for 60 ms and two display frames: on a box that makes two or three game frames
       // per picture, six game frames, and the original's sideways rule moves a capsule two columns for six.)
-      for (const p of this.pads) if (p) { p.tap.fill(false); p.flick = [0, 0, 0, 0]; }
+      // (`rest`: where each stick axis was at this picture, for the next flick)
+      for (const p of this.pads) if (p) { p.tap.fill(false); p.flick = [0, 0, 0, 0]; p.rest = p.axes.slice(); }
       return this.cache;
     }
   }

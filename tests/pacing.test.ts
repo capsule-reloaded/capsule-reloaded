@@ -117,6 +117,21 @@ describe('pacing', () => {
     }
   });
 
+  test('timestamps that wobble by up to 1 ms: a 60 Hz screen still gets exactly one frame at every refresh', () => {
+    for (const jitter of [0.3, 0.6, 1]) {
+      const pacer = new Pacer();
+      let x = 12345;
+      const rnd = () => (x = (x * 1103515245 + 12345) >>> 0) / 0x100000000;
+      const steps: number[] = [];
+      for (let k = 1; k <= 1200; k++) {
+        const n = pacer.refresh(5000 + (k * 1000) / 60 + (rnd() - 0.5) * 2 * jitter);
+        if (k > 40) steps.push(n);
+      }
+      expect(pacer.locked).toBe(true);
+      expect(new Set(steps)).toEqual(new Set([1]));
+    }
+  });
+
   test('a screen that changes its rate (a TV box matching a video) is followed within a second', () => {
     const pacer = new Pacer();
     let t = 0;

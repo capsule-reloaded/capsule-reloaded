@@ -150,6 +150,26 @@ test('the d-pad on the hat axes: a tap reads for as long as it was, a bounce is 
   assert.ok(right());
 });
 
+test('a flick of a stick from rest is read once; a held stick that wobbles across half way is no flick', () => {
+  let now = 0;
+  const pads = new Pads(() => now);
+  pads.input({ type: 'device', action: 'connected', device: PAD });
+  const stick = (x) => pads.input({ type: 'motion', device: PAD, axes: { x, y: 0, hatX: 0, hatY: 0 }, time: 0 });
+  stick(0.9);
+  stick(0);
+  assert.equal(pads.snapshot()[0].axes[0], 0.9, 'a flick between two pictures is seen');
+  pads.frame++;
+  assert.equal(pads.snapshot()[0].axes[0], 0);
+  stick(0.6);
+  pads.frame++;
+  pads.snapshot();
+  stick(0.4);
+  stick(0.6);
+  stick(0.05);
+  pads.frame++;
+  assert.equal(pads.snapshot()[0].axes[0], 0.05, 'let go: read let go at once');
+});
+
 test('installed: the app is asked for its waiting events once a display frame, however often the game reads', () => {
   let asks = 0;
   const win = fakeWindow({ drainInput: () => (asks++, '') });

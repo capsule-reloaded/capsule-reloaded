@@ -45,14 +45,19 @@ export class Pacer {
     return this.frameTime === 0;
   }
 
-  /** The usual time between refreshes: the median of the last ones that were not missed (a missed one is longer). */
+  /**
+   * The usual time between refreshes: the median of the recent ones that were not missed (a missed refresh is about
+   * twice as long or more: only those up to 1.5 times the shortest count). Timestamps that wobble by a millisecond
+   * leave it where it is, and so do refreshes missed now and then. (Until 5 December 2026 the lower third of all of
+   * them: a millisecond of wobble pulled it under the 60 Hz pacing's tolerance.)
+   */
   private measure(since: number): void {
     if (!(since > 0) || since >= MAX_BEHIND_MS) return;
     this.recent.push(since);
     if (this.recent.length > HISTORY) this.recent.shift();
-    const s = this.recent.slice().sort((a, b) => a - b);
-    // (the lower half: refreshes missed are longer; up to half of them missed leave the period as it is)
-    this.period = s[Math.floor((s.length - 1) / 3)];
+    const shortest = Math.min(...this.recent);
+    const s = this.recent.filter((x) => x <= shortest * 1.5).sort((a, b) => a - b);
+    this.period = s[(s.length - 1) >> 1];
   }
 
   /** A refresh at `now` (requestAnimationFrame's time): the frames of the game to make before showing it. */

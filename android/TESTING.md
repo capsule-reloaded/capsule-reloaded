@@ -232,6 +232,11 @@ before and after, show the same logo, bugs, buttons and game picture, as sharp):
   had the page switch between its two ways of showing frames. Now a missed refresh is made up at the next one;
   `tests/pacing.test.ts` checks every picture against the time of its refresh at 30 to 165 Hz with up to 30 % of
   refreshes missed (the old way: 50 % off at 60 Hz with a tenth missed, 76 % at 59.94 Hz).
+  After 1.0.5 (the same day): the screen's period is the median of the recent refreshes that were not missed (up to
+  1.5 times the shortest), so timestamps that wobble by up to 1 ms still lock at 60 Hz (the lower third of them did
+  not); and a stick's flick is read only from rest (under 0.3), so a held stick that wobbles across half way is not
+  read one picture longer when it is let go. Tests: `tests/pacing.test.ts`, `tests/gamepad-timeline.test.ts`,
+  `android/tests/tv-adapter.cjs`.
 - **The box's own input devices**: the Streamer has `virtual-search` and two `virtual-remote` (remote keys and one
   gamepad button: Android counts them as gamepads; one carries the television's remote over HDMI-CEC or a phone's),
   besides its own remote ("Google TV Remote Keyboard"), `hdmipower`, `odm:gpio_keys` and `WOBLE_INPUT_DEVICE`
