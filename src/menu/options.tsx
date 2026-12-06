@@ -120,6 +120,7 @@ export function Options(): JSX.Element {
               ))}
             </div>
             <a class="mode2008 go2008" href={mode2008Page()}>
+              <span class="edge2008" aria-hidden="true" />
               <Icon name="retro" /> {t('mode2008Toggle')}
             </a>
             <p class="note-2008">{isTvApp() ? t('m2008RememberTv') : t('m2008Remember')}</p>

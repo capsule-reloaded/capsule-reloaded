@@ -6,7 +6,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useMenu, DIFFICULTY_NAMES, type MenuContext } from './ctx.ts';
-import { Hints, Panel, PixelText, Stepper, Title, Toggle, TopBar } from './ui.tsx';
+import { Hints, Panel, Stepper, Title, Toggle, TopBar } from './ui.tsx';
 import { PlayerBug, PlayerCard, ControlPicker, useDeviceChanges, useJoinListener } from './players.tsx';
 import { qrPicture } from './qr.ts';
 import { NetSession, type JoinOutcome } from '../net/netSession.ts';
@@ -460,158 +460,158 @@ function Lobby(props: { model: LobbyModel }): JSX.Element {
           )
         }
       />
-      <div class="lobby-top">
-        <div class="room panel framed frame-yellow">
-          <span class="muted">{t('room')}</span>
-          <span class="code-big">{net.code}</span>
-          <button class="btn small" onClick={() => void copy()}>
-            {t('copyLink')}
-          </button>
-        </div>
-        {qr && (
-          <div class="qr-box">
-            <img class="qr" src={qr} alt={link} />
-            <small>{t('scanToJoin')}</small>
+      {/* (the room scrolls under the top bar when it is taller than the screen; the hints stay below it) */}
+      <div class="lobby-scroll">
+        <div class="lobby-top">
+          <div class="room panel framed frame-yellow">
+            <span class="muted">{t('room')}</span>
+            <span class="code-big">{net.code}</span>
+            <button class="btn small" onClick={() => void copy()}>
+              {t('copyLink')}
+            </button>
           </div>
-        )}
-        <div class="machines">
-          {view.machines.map((m) => (
-            <span class="mchip">
-              <span class={`dot ${m.ready ? '' : 'wait'}`} />
-              {m.name}
-              {m.id === net.myId ? ` (${t('you')})` : ''}
-              {m.host ? ` · ${t('host')}` : ''}
-              {m.id !== net.myId ? ` · ${Math.round(net.rtt(m.id))} ms` : ''}
-            </span>
-          ))}
+          {qr && (
+            <div class="qr-box">
+              <img class="qr" src={qr} alt={link} />
+              <small>{t('scanToJoin')}</small>
+            </div>
+          )}
+          <div class="machines">
+            {view.machines.map((m) => (
+              <span class="mchip">
+                <span class={`dot ${m.ready ? '' : 'wait'}`} />
+                {m.name}
+                {m.id === net.myId ? ` (${t('you')})` : ''}
+                {m.host ? ` · ${t('host')}` : ''}
+                {m.id !== net.myId ? ` · ${Math.round(net.rtt(m.id))} ms` : ''}
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
-      <div class="cards">
-        {Array.from({ length: MAX_PLAYERS }, (_, i) => {
-          const p = view.players[i];
-          if (!p) {
-            return i === view.players.length && canAdd ? (
-              <div class="pcard empty join" key={`j${i}`}>
-                <PlayerBug i={i} size={2.4} mood="laugh" />
-                <Title text={t('joinTitle')} tone="dim" size={1.25} />
-                <button class="btn small" onClick={() => setPicker('add')}>
-                  ＋ {t('addHere')}
-                </button>
-                {/* bots are the host's: it plays them for everybody */}
-                {model.isHost && (
-                  <button class="btn small ghost add-bot" onClick={addBot}>
-                    <Icon name="bot" /> {t('addBot')}
+        <div class="cards">
+          {Array.from({ length: MAX_PLAYERS }, (_, i) => {
+            const p = view.players[i];
+            if (!p) {
+              return i === view.players.length && canAdd ? (
+                <div class="pcard empty join" key={`j${i}`}>
+                  <PlayerBug i={i} size={2.4} mood="laugh" />
+                  <Title text={t('joinTitle')} tone="dim" size={1.25} />
+                  <button class="btn small" onClick={() => setPicker('add')}>
+                    ＋ {t('addHere')}
                   </button>
-                )}
-              </div>
-            ) : (
-              <div class="pcard empty" key={`e${i}`} aria-hidden="true">
-                <PlayerBug i={i} size={2} />
-              </div>
-            );
-          }
-          const own = p.owner === net.myId;
-          const bot = cpuSet(p.ctl);
-          return (
-            <PlayerCard
-              index={i}
-              set={bot ?? (own ? ctx.prefs.find(p.ctl) : null)}
-              name={p.name}
-              note={bot ? undefined : own ? undefined : p.label}
-              local={own}
-              onPick={own && !bot ? () => setPicker(p.ctl) : undefined}
-              onRemove={own && (bot || mine.length > 1) ? () => setMine(mine.filter((x) => x.ctl !== p.ctl)) : undefined}
-            >
-              {own && bot && (
-                <Stepper
-                  label={t('difficulty')}
-                  value={bot.cpu ?? 1}
-                  options={DIFFICULTY_NAMES.map((k, d) => ({ value: d, label: t(k) }))}
-                  onChange={(d) => setMine(mine.map((x) => (x.ctl === p.ctl ? entry(cpuId(cpuNumber(p.ctl), d), x.level) : x)))}
-                />
-              )}
-              {view.rules.sameLevel ? (
-                <div class="setting level-fixed">
-                  <label>{game(39)}</label>
-                  <PixelText text={String(p.level)} tone="gold" size={1.25} />
-                </div>
-              ) : own || model.isHost ? (
-                <div class="own-level">
-                  <Stepper
-                    label={game(39)}
-                    value={p.level}
-                    pixel
-                    options={Array.from({ length: LEVEL_MAX }, (_, k) => ({ value: k + 1, label: String(k + 1) }))}
-                    onChange={(v) => (own ? model.setMyLevel(p.ctl, v) : model.setLevel(i, v))}
-                  />
-                  {p.level === shared ? (
-                    <span class="level-note">{t('levelShared')}</span>
-                  ) : (
-                    <button class="btn small ghost level-reset" onClick={() => (own ? model.setMyLevel(p.ctl, shared) : model.setLevel(i, shared))}>
-                      ↺ {t('levelReset')}
+                  {/* bots are the host's: it plays them for everybody */}
+                  {model.isHost && (
+                    <button class="btn small ghost add-bot" onClick={addBot}>
+                      <Icon name="bot" /> {t('addBot')}
                     </button>
                   )}
                 </div>
               ) : (
-                <div class="setting">
-                  <label>{game(39)}</label>
-                  <PixelText text={String(p.level)} tone="gold" size={1.25} />
+                <div class="pcard empty" key={`e${i}`} aria-hidden="true">
+                  <PlayerBug i={i} size={2} />
                 </div>
-              )}
-            </PlayerCard>
-          );
-        })}
-      </div>
-      {!mine.length && <div class="note">{t('watching')}</div>}
-      <div class="body cols-2 lobby-bottom">
-        <Panel title={view.players.length === 1 ? game(29) : `${view.players.length} ${game(30).replace(/^\d+\s*/, '')}`} class="rules-panel">
-          <div class="rules-col two">
-            <div class="rules-sub">
-              <Stepper
-                label={game(36)}
-                help={model.isHost ? t('roundsHelp') : t('hostDecides', { name: hostName })}
-                value={view.rules.roundsToWin}
-                pixel
-                options={Array.from({ length: ROUNDS_MAX }, (_, k) => ({ value: k + 1, label: String(k + 1) }))}
-                onChange={(v) => (model.isHost ? setRules({ roundsToWin: v }) : model.ask({ rules: { roundsToWin: v } }))}
-              />
-              <Stepper
-                label={game(33)}
-                value={shared}
-                pixel
-                options={Array.from({ length: LEVEL_MAX }, (_, k) => ({ value: k + 1, label: String(k + 1) }))}
-                onChange={(v) => (model.isHost ? setRules({ level: v }) : model.ask({ rules: { level: v } }))}
-              />
+              );
+            }
+            const own = p.owner === net.myId;
+            const bot = cpuSet(p.ctl);
+            return (
+              <PlayerCard
+                index={i}
+                set={bot ?? (own ? ctx.prefs.find(p.ctl) : null)}
+                name={p.name}
+                note={bot ? undefined : own ? undefined : p.label}
+                local={own}
+                onPick={own && !bot ? () => setPicker(p.ctl) : undefined}
+                onRemove={own && (bot || mine.length > 1) ? () => setMine(mine.filter((x) => x.ctl !== p.ctl)) : undefined}
+              >
+                {own && bot && (
+                  <Stepper
+                    label={t('difficulty')}
+                    value={bot.cpu ?? 1}
+                    options={DIFFICULTY_NAMES.map((k, d) => ({ value: d, label: t(k) }))}
+                    onChange={(d) => setMine(mine.map((x) => (x.ctl === p.ctl ? entry(cpuId(cpuNumber(p.ctl), d), x.level) : x)))}
+                  />
+                )}
+                {view.rules.sameLevel ? (
+                  <div class="setting level-fixed">
+                    <label>{game(39)}</label>
+                    <Title text={String(p.level)} size={1.25} />
+                  </div>
+                ) : own || model.isHost ? (
+                  <div class="own-level">
+                    <Stepper
+                      label={game(39)}
+                      value={p.level}
+                      options={Array.from({ length: LEVEL_MAX }, (_, k) => ({ value: k + 1, label: String(k + 1) }))}
+                      onChange={(v) => (own ? model.setMyLevel(p.ctl, v) : model.setLevel(i, v))}
+                    />
+                    {p.level === shared ? (
+                      <span class="level-note">{t('levelShared')}</span>
+                    ) : (
+                      <button class="btn small ghost level-reset" onClick={() => (own ? model.setMyLevel(p.ctl, shared) : model.setLevel(i, shared))}>
+                        ↺ {t('levelReset')}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div class="setting">
+                    <label>{game(39)}</label>
+                    <Title text={String(p.level)} size={1.25} />
+                  </div>
+                )}
+              </PlayerCard>
+            );
+          })}
+        </div>
+        {!mine.length && <div class="note">{t('watching')}</div>}
+        <div class="body cols-2 lobby-bottom">
+          <Panel title={view.players.length === 1 ? game(29) : `${view.players.length} ${game(30).replace(/^\d+\s*/, '')}`} class="rules-panel">
+            <div class="rules-col two">
+              <div class="rules-sub">
+                <Stepper
+                  label={game(36)}
+                  help={model.isHost ? t('roundsHelp') : t('hostDecides', { name: hostName })}
+                  value={view.rules.roundsToWin}
+                  options={Array.from({ length: ROUNDS_MAX }, (_, k) => ({ value: k + 1, label: String(k + 1) }))}
+                  onChange={(v) => (model.isHost ? setRules({ roundsToWin: v }) : model.ask({ rules: { roundsToWin: v } }))}
+                />
+                <Stepper
+                  label={game(33)}
+                  value={shared}
+                  options={Array.from({ length: LEVEL_MAX }, (_, k) => ({ value: k + 1, label: String(k + 1) }))}
+                  onChange={(v) => (model.isHost ? setRules({ level: v }) : model.ask({ rules: { level: v } }))}
+                />
+              </div>
+              <div class="rules-sub">
+                <Toggle
+                  class="same-level"
+                  label={t('sameLevel')}
+                  help={model.isHost ? `${t('sameLevelHelp')} ${t('handicap')}` : undefined}
+                  value={view.rules.sameLevel !== false}
+                  onChange={(on) => {
+                    if (!model.isHost) return model.ask({ rules: { sameLevel: on } });
+                    // (turned off: every player starts from the shared level, then changes their own)
+                    if (!on) view.players.forEach((_, i) => model.setLevel(i, shared));
+                    setRules({ sameLevel: on });
+                  }}
+                />
+                <Toggle
+                  class="same-draw"
+                  label={t('sameDraw')}
+                  help={model.isHost ? t('sameDrawHelp') : undefined}
+                  value={view.rules.sameDraw}
+                  onChange={(on) => {
+                    if (!model.isHost) return model.ask({ rules: { sameDraw: on } });
+                    setRules({ sameDraw: on });
+                  }}
+                />
+                {!model.isHost && <div class="small muted">{t('hostDecides', { name: hostName })}</div>}
+                {!model.isHost && <div class="small muted">{t('waitingHost', { name: hostName })}</div>}
+              </div>
             </div>
-            <div class="rules-sub">
-              <Toggle
-                class="same-level"
-                label={t('sameLevel')}
-                help={model.isHost ? `${t('sameLevelHelp')} ${t('handicap')}` : undefined}
-                value={view.rules.sameLevel !== false}
-                onChange={(on) => {
-                  if (!model.isHost) return model.ask({ rules: { sameLevel: on } });
-                  // (turned off: every player starts from the shared level, then changes their own)
-                  if (!on) view.players.forEach((_, i) => model.setLevel(i, shared));
-                  setRules({ sameLevel: on });
-                }}
-              />
-              <Toggle
-                class="same-draw"
-                label={t('sameDraw')}
-                help={model.isHost ? t('sameDrawHelp') : undefined}
-                value={view.rules.sameDraw}
-                onChange={(on) => {
-                  if (!model.isHost) return model.ask({ rules: { sameDraw: on } });
-                  setRules({ sameDraw: on });
-                }}
-              />
-              {!model.isHost && <div class="small muted">{t('hostDecides', { name: hostName })}</div>}
-              {!model.isHost && <div class="small muted">{t('waitingHost', { name: hostName })}</div>}
-            </div>
-          </div>
-        </Panel>
-        <ChatBox model={model} />
+          </Panel>
+          <ChatBox model={model} />
+        </div>
       </div>
       <Hints />
       {picker !== null && (

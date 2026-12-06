@@ -6,7 +6,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useMenu, PLAYER_COLOURS, type ShownResult } from './ctx.ts';
-import { Bug, Hints, Panel, PixelText, Title } from './ui.tsx';
+import { Bug, Hints, Panel, Title } from './ui.tsx';
 import { PlayerBug } from './players.tsx';
 import { quickStart } from './local.tsx';
 import { Icon } from './icons.tsx';
@@ -49,8 +49,8 @@ function NameEntry(props: { result: ShownResult; onDone: (rank: number) => void 
   };
   return (
     <div class="name-entry">
-      <PixelText text={game(45)} tone="gold" size={1.6} />
-      <PixelText text={game(46)} tone="white" size={1.2} />
+      <Title text={game(45)} size={2} wrap />
+      <span class="entry-ask">{game(46)}</span>
       <input
         ref={input}
         value={name}
@@ -67,20 +67,27 @@ function NameEntry(props: { result: ShownResult; onDone: (rank: number) => void 
           }
         }}
       />
-      <div class="letters" role="group">
-        {LETTERS.map((c) => (
-          <button onClick={() => add(c)}>{c}</button>
-        ))}
-        <button class="wide" onClick={() => add(' ')} aria-label="space">
-          ␣
-        </button>
-        <button class="wide" onClick={() => setName((n) => n.slice(0, -1))} aria-label="delete">
-          ⌫
-        </button>
-        <button class="wide ok" data-autofocus={ctx.device === 'keys' ? undefined : ''} onClick={() => done(name)}>
+      {/* (a touch screen types with its own keyboard: the letters on screen are for remotes and gamepads) */}
+      {ctx.device === 'touch' ? (
+        <button class="btn primary big" onClick={() => done(name)}>
           OK
         </button>
-      </div>
+      ) : (
+        <div class="letters" role="group">
+          {LETTERS.map((c) => (
+            <button onClick={() => add(c)}>{c}</button>
+          ))}
+          <button class="wide" onClick={() => add(' ')} aria-label="space">
+            ␣
+          </button>
+          <button class="wide" onClick={() => setName((n) => n.slice(0, -1))} aria-label="delete">
+            ⌫
+          </button>
+          <button class="wide ok" data-autofocus={ctx.device === 'keys' ? undefined : ''} onClick={() => done(name)}>
+            OK
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -118,7 +125,7 @@ export function Result(): JSX.Element {
             <>
               <div class="result-head">
                 {r && r.winner >= 0 && <PlayerBug i={r.winner} size={4} mood="laugh" />}
-                <Title text={headline} size={3} />
+                <Title text={headline} size={3} wrap />
                 {rank >= 0 && <span class="badge">{`${game(timeMode ? 42 : 41)} · ${rank + 1}`}</span>}
               </div>
               {r && (
@@ -126,22 +133,22 @@ export function Result(): JSX.Element {
                   {Array.from({ length: r.players }, (_, i) => (
                     <div class={`result-row ${i === r.winner ? 'win' : ''}`} style={{ ['--pc' as string]: PLAYER_COLOURS[i] }}>
                       <PlayerBug i={i} size={2.2} mood={i === r.winner ? 'laugh' : 'idle'} />
-                      <PixelText text={(r.names[i] ?? t('player', { n: i + 1 })).toUpperCase()} tone="white" size={1.3} />
+                      <Title text={r.names[i] ?? t('player', { n: i + 1 })} tone="white" size={1.3} wrap class="result-name" />
                       <span class="grow" />
                       {r.players > 1 ? (
                         <span class="result-num">
-                          <PixelText text={String(r.rounds[i] ?? 0)} tone="gold" size={1.8} /> <small>{t('roundsWon')}</small>
+                          <Title text={String(r.rounds[i] ?? 0)} size={1.7} /> <small>{t('roundsWon')}</small>
                         </span>
                       ) : (
                         <span class="result-num">
                           {r.scores[0] > 0 && (
                             <>
                               <small>{game(timeMode ? 40 : 38)}</small>
-                              <PixelText text={timeMode ? time(r.scores[0]) : String(r.scores[0])} tone="gold" size={1.8} />
+                              <Title text={timeMode ? time(r.scores[0]) : String(r.scores[0])} size={1.7} />
                             </>
                           )}
                           <small>{game(39)}</small>
-                          <PixelText text={String(r.level)} tone="white" size={1.4} />
+                          <Title text={String(r.level)} tone="white" size={1.4} />
                         </span>
                       )}
                     </div>
@@ -192,7 +199,7 @@ function DailyResult(): JSX.Element {
               <Icon name="calendar" /> {t('daily')} · {dayLabel(d, langTag(ctx))}
             </span>
             {o.ms > 0 && <Bug colour={2} size={3.4} mood="laugh" />}
-            <Title text={o.ms > 0 ? t('dailyCleared', { time: clock(o.ms) }) : t('dailyNotCleared')} size={2.6} />
+            <Title text={o.ms > 0 ? t('dailyCleared', { time: clock(o.ms) }) : t('dailyNotCleared')} size={2.6} wrap />
             {o.newBest && <span class="badge">{t('dailyNewBest')}</span>}
           </div>
           <DailyStats record={o.record} />

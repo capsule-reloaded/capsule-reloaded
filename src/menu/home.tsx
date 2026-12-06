@@ -46,9 +46,9 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
           <button class="tile big play" data-autofocus="" onClick={() => go('local')}>
             {/* the game's three bugs, waiting for the players (the logo above already has the capsule) */}
             <span class="tile-art play-bugs">
-              <Bug colour={1} size={2.5} />
-              <Bug colour={0} size={3.1} />
-              <Bug colour={2} size={2.5} />
+              <Bug colour={1} size={2.5} shadow="warm" />
+              <Bug colour={0} size={3.1} shadow="warm" />
+              <Bug colour={2} size={2.5} shadow="warm" />
             </span>
             <span class="tile-text">
               <span class="play-word">{t('play')}</span>
@@ -127,6 +127,7 @@ export function Home(props: { askLeave: boolean; onLeaveAnswer: (yes: boolean) =
             fixes, or the pure original), GitHub, and on the TV app the way out */}
         <div class="home-foot">
           <a class="mode2008" href={mode2008Page()}>
+            <span class="edge2008" aria-hidden="true" />
             <Icon name="retro" />
             <span>{t('mode2008')}</span>
           </a>

@@ -111,6 +111,14 @@ export class ModernPage implements ModernHooks {
     return this.phase !== 'menus';
   }
 
+  /**
+   * The menus made now, hidden until opened (src/main.ts: before the intro's first frame, while the page still says
+   * it is loading). Made when the intro ended, they held a TV box's page for a quarter of a second in that frame.
+   */
+  prepare(): void {
+    this.ensureMenus();
+  }
+
   private ensureMenus(): Menus {
     if (!this.menus) {
       this.menus = new Menus(this.app, this.prefs, this.reader, {
@@ -467,6 +475,24 @@ export class ModernPage implements ModernHooks {
     this.makeBots();
     this.app.startMatch(this.setup);
     this.shell.showGame(true, this.playing.includes('touch'));
+    this.turnHint(n);
+  }
+
+  /**
+   * A phone held upright: the wide picture of three or four players is a strip across it, its texts too small to
+   * read; a note says so for a few seconds (one or two players fit across the screen, with the buttons below).
+   */
+  private turnHint(players: number): void {
+    const upright = matchMedia('(orientation: portrait)').matches && matchMedia('(pointer: coarse)').matches;
+    if (players < 3 || !upright) return;
+    const msg = text(this.lang, 'turnPhone');
+    this.showNote(msg);
+    const off = () => {
+      window.removeEventListener('resize', off);
+      if (this.note?.textContent === msg) this.showNote('');
+    };
+    window.addEventListener('resize', off);
+    setTimeout(off, 5000);
   }
 
   /** A network match: every machine runs the same game from everybody's pads (src/net/netMatch.ts). */

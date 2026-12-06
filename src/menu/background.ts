@@ -2,7 +2,10 @@
 // tinted the dark blue of the original's menus and slowly travelling (the next one fades in now and then), the
 // game's capsules falling and turning as they do in a field, now and then popping as a line does, and a row of
 // bugs watching from the bottom. Never a screenshot: everything moves, at the screen's refresh rate, and costs
-// little (an internal picture of at most 1280 x 720, scaled by the browser).
+// little (an internal picture of at most 1280 x 720, scaled by the browser). The picture and its veil, which move a
+// few pixels a second, are drawn 15 times a second into a picture of their own, laid under the rest at every
+// frame (drawing them at every frame was too much for a TV box's graphics; a fifteenth of a second of their slow
+// travel is a fifth of a pixel).
 
 import type { MenuArt } from './art.ts';
 import { BUG_IDLE, BUG_LAUGH } from './art.ts';
@@ -61,6 +64,10 @@ export class MenuBackground {
   private frameSince = 0;
   private w = 0;
   private h = 0;
+  /** the picture and its veil (`drawBack`), and how long ago they were drawn (seconds) */
+  private readonly back: HTMLCanvasElement;
+  private readonly backCtx: CanvasRenderingContext2D;
+  private backAge = Infinity;
   /** quiet: a screen with a lot to read (fewer capsules, darker) */
   quiet = false;
   private quietness = 0;
@@ -71,6 +78,8 @@ export class MenuBackground {
     this.canvas.className = 'menu-bg';
     this.canvas.setAttribute('aria-hidden', 'true');
     this.ctx = this.canvas.getContext('2d', { alpha: false })!;
+    this.back = document.createElement('canvas');
+    this.backCtx = this.back.getContext('2d', { alpha: false })!;
     this.tinted = art.frames.map((f) => {
       const c = document.createElement('canvas');
       c.width = f.width;
@@ -112,8 +121,9 @@ export class MenuBackground {
     const w = Math.max(320, Math.round(window.innerWidth * s));
     const h = Math.max(180, Math.round(window.innerHeight * s));
     if (w === this.w && h === this.h) return;
-    this.w = this.canvas.width = w;
-    this.h = this.canvas.height = h;
+    this.w = this.canvas.width = this.back.width = w;
+    this.h = this.canvas.height = this.back.height = h;
+    this.backAge = Infinity;
   }
 
   private spawn(top: boolean): void {
@@ -179,16 +189,17 @@ export class MenuBackground {
     }
     this.sparks = this.sparks.filter((s) => s.life > 0);
     this.frameSince += dt;
+    this.backAge += dt;
     for (const b of this.watchers) {
       b.phase += dt;
       if (b.laughUntil < this.time && Math.random() < dt / 9) b.laughUntil = this.time + 2.2;
     }
   }
 
-  private draw(): void {
-    const { ctx, w, h } = this;
+  /** The background picture, travelling (the next one fades in every 20 seconds), and the veil over it. */
+  private drawBack(): void {
+    const { backCtx: ctx, w, h } = this;
     ctx.imageSmoothingEnabled = true;
-    // the background picture, travelling; the next one fades in every 20 seconds
     const PERIOD = 20;
     const fadeIn = Math.min(1, Math.max(0, (this.frameSince - (PERIOD - 2.5)) / 2.5));
     this.drawFrame(this.frameIndex, this.frameSince, 1);
@@ -204,6 +215,17 @@ export class MenuBackground {
     ctx.globalAlpha = 1;
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+  }
+
+  private draw(): void {
+    const { ctx, w, h } = this;
+    // the picture and its veil: 15 times a second
+    if (this.backAge >= 1 / 15) {
+      this.backAge = 0;
+      this.drawBack();
+    }
+    ctx.globalAlpha = 1;
+    ctx.drawImage(this.back, 0, 0);
     // capsules
     ctx.imageSmoothingEnabled = false;
     const sheet = this.art.capsulesNext;
@@ -244,7 +266,7 @@ export class MenuBackground {
   }
 
   private drawFrame(index: number, t: number, alpha: number): void {
-    const { ctx, w, h } = this;
+    const { backCtx: ctx, w, h } = this;
     const pic = this.tinted[index];
     // cover the screen, zooming in slowly and drifting
     const base = Math.max(w / pic.width, h / pic.height);

@@ -9,7 +9,6 @@ import { useMenu } from './ctx.ts';
 import { Hints, Modal, Panel, Stepper, Title } from './ui.tsx';
 import { PlayerBug, SetKeys, setIcon } from './players.tsx';
 import { Icon } from './icons.tsx';
-import { PixelText } from './ui.tsx';
 
 const STEPS = Array.from({ length: 11 }, (_, i) => ({ value: i * 1000, label: `${i * 10} %` }));
 
@@ -63,7 +62,7 @@ export function Pause(): JSX.Element | null {
                 {players.map((s, i) => (
                   <div class="pp-row">
                     <PlayerBug i={i} size={1.8} />
-                    <PixelText text={t('player', { n: i + 1 }).toUpperCase()} tone="white" size={1} />
+                    <b class="pp-name">{t('player', { n: i + 1 })}</b>
                     <span class="pp-dev">
                       {setIcon(s)} {ctx.setName(s)}
                     </span>

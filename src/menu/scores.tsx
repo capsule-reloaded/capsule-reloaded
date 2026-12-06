@@ -4,7 +4,7 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { useMenu } from './ctx.ts';
-import { Hints, Panel, PixelText, Stepper, TopBar } from './ui.tsx';
+import { Hints, Panel, Stepper, TopBar } from './ui.tsx';
 import { NAME_SIZE } from '../game/settings.ts';
 import { LEVEL_MAX } from '../input/lineup.ts';
 
@@ -40,7 +40,7 @@ export function Scores(): JSX.Element {
               {Array.from({ length: 10 }, (_, r) => (
                 <tr class={r < 3 ? `top${r}` : ''}>
                   <td class="rank">
-                    <PixelText text={`${r + 1}`} tone={r === 0 ? 'gold' : r < 3 ? 'white' : 'blue'} size={1.2} />
+                    <span class={`rank-num r${Math.min(r, 3)}`}>{r + 1}</span>
                   </td>
                   <td>{name(st.scoreNameOffset(r))}</td>
                   <td class="num">{st.u32(st.scoreOffset(r)).toLocaleString()}</td>
@@ -56,14 +56,13 @@ export function Scores(): JSX.Element {
             value={level}
             options={Array.from({ length: LEVEL_MAX }, (_, i) => ({ value: i + 1, label: String(i + 1) }))}
             onChange={setLevel}
-            pixel
           />
           <table class="table">
             <tbody>
               {Array.from({ length: 10 }, (_, r) => (
                 <tr class={r < 3 ? `top${r}` : ''}>
                   <td class="rank">
-                    <PixelText text={`${r + 1}`} tone={r === 0 ? 'gold' : r < 3 ? 'white' : 'blue'} size={1.2} />
+                    <span class={`rank-num r${Math.min(r, 3)}`}>{r + 1}</span>
                   </td>
                   <td>{name(st.timeNameOffset(level, r))}</td>
                   <td class="num">{time(st.u32(st.timeOffset(level, r)))}</td>

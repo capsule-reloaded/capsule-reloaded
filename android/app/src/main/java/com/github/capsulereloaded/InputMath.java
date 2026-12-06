@@ -4,6 +4,20 @@ package com.github.capsulereloaded;
 final class InputMath {
     private InputMath() {}
 
+    /**
+     * Input devices a TV box makes for itself, never a player's gamepad: a Google TV Streamer's "virtual-search" and
+     * "virtual-remote" (remote keys and one gamepad button: Android counts them as gamepads), uinput helpers, the
+     * HDMI-CEC link to the television's remote, power and GPIO keys. Matched by name. (Their arrows and OK still
+     * work as the TV remote's: MainActivity.)
+     */
+    private static final java.util.regex.Pattern SYSTEM_DEVICE = java.util.regex.Pattern.compile(
+        "^(virtual[-_ ].*|virtual|uinput[-_].*)$|hdmi[-_ ]?cec|^cec[-_ ]|gpio[-_]keys|power ?button|sleep ?button|^qpnp|lid switch",
+        java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    static boolean systemDevice(String name) {
+        return name != null && SYSTEM_DEVICE.matcher(name.trim()).find();
+    }
+
     static float clamp(float value, float min, float max) {
         return Math.max(min, Math.min(max, value));
     }

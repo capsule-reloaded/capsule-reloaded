@@ -11,6 +11,7 @@ import { STATE_GAME } from '../game/state.ts';
 import type { WebSound } from './audio.ts';
 import { pageSound } from './androidSound.ts';
 import { Display } from './display.ts';
+import { Pacer } from './pacing.ts';
 import { anyPadButton, pollGamepads } from './gamepads.ts';
 import { charOf, codeOf, codeOfDik, dikOf, printsCharacter, vkOf } from './keys.ts';
 import { md5 } from './md5.ts';
@@ -48,10 +49,6 @@ export function modernPage(search = location.search): boolean {
   return !q.has('classic') && !q.has('2008') && !q.has('fixes');
 }
 
-/** A frame of the game: a sixtieth of a second, on every screen (milliseconds). */
-const STEP_MS = 1000 / 60;
-/** Further behind than this (the page was held up), the lost time is dropped: the game does not race to catch up. */
-const MAX_BEHIND_MS = 100;
 const STORE = 'capsule.file.';
 /** what the keys of the player's keyboard print, as learnt from the keys pressed (`keyboardNames`) */
 const LABELS = 'capsule.keyLabels';
@@ -118,8 +115,14 @@ export async function loadAssets(base: string, urlOf: (path: string) => string =
   const pictures: Record<string, PictureData> = {};
   const sounds: Record<string, Uint8Array> = {};
   const files: Record<string, Uint8Array> = {};
+  // (each picture decoded in a task of its own: all of them in one go held a TV box's page for a quarter of a second)
+  const turn = () => new Promise<void>((r) => setTimeout(r, 0));
   await Promise.all([
-    ...Object.entries(index.pictures).map(async ([name, path]) => void (pictures[name] = tick(await decodePng(await get(path))))),
+    ...Object.entries(index.pictures).map(async ([name, path]) => {
+      const file = await get(path);
+      await turn();
+      pictures[name] = tick(await decodePng(file));
+    }),
     ...Object.entries(index.sounds).map(async ([name, path]) => void (sounds[name] = tick(await get(path)))),
     ...Object.entries(index.files).map(async ([name, path]) => void (files[name] = tick(await get(path)))),
   ]);
@@ -350,7 +353,7 @@ export class Shell {
     this.touch.show(on && touch);
     this.layout();
     this.last = 0;
-    this.frameTime = 0;
+    this.pacer.restart();
   }
 
   toggleFullscreen(): void {
@@ -379,7 +382,7 @@ export class Shell {
   private show(): void {
     if (!this.app.quitRequested && !this.driver?.networked) this.app.onActivate(3);
     this.last = 0;
-    this.frameTime = 0;
+    this.pacer.restart();
     const s = this.app.sound;
     this.sound.resume({
       voiceCount: (w) => s[w].voiceCount,
@@ -424,12 +427,8 @@ export class Shell {
   private fpsSince = 0;
   private padHeld = false;
 
-  /** the screen's time between two refreshes, averaged (milliseconds; 0 until measured) */
-  private refreshMs = 0;
-  /** a screen of about 60 Hz: one frame of the game per refresh, shown as it is */
-  private direct = false;
-  /** the time the last frame of the game stands for, on the clock of the refreshes (0: start again) */
-  private frameTime = 0;
+  /** when the game's frames are made, for the screen's refresh rate (src/platform/pacing.ts) */
+  readonly pacer = new Pacer();
   /** the falling capsule may be shown apart, at its exact place (`?whole` in the address: never, for comparing) */
   lifting = !new URLSearchParams(location.search).has('whole');
 
@@ -437,12 +436,12 @@ export class Shell {
    * The game runs sixty frames a second on every screen, each advancing by exactly 1/60 s, as the original on a
    * 60 Hz screen: it behaves the same everywhere (speeds, timings, random numbers, frame for frame; Erwin, 25
    * November 2026). On a screen of about 60 Hz (a TV, most monitors) each refresh gets the next frame, shown as it
-   * is, as the original showed it. On any other screen (the laptop's 165 Hz, a 50 Hz TV) the frames come at their
-   * own times, and every refresh shows the game at its own time: the moving things between their places in the
-   * last two frames (CapsuleApp.pictureBetween, src/engine/between.ts), so that they move as evenly as the screen
-   * allows. A frame is made as soon as the screen's time has passed the one before, so a key acts as soon as in the
-   * original. (Until 25 November 2026 the page showed the frames on the refreshes where one was due, which on a
-   * 165 Hz screen held a picture for three refreshes, then two: the slide jerked.)
+   * is, as the original showed it (and a refresh missed is made up at the next). On any other screen (the laptop's
+   * 165 Hz, a 50 Hz TV) the frames come at their own times, and every refresh shows the game at its own time: the
+   * moving things between their places in the last two frames (CapsuleApp.pictureBetween, src/engine/between.ts),
+   * so that they move as evenly as the screen allows. See src/platform/pacing.ts. (Until 25 November 2026 the page
+   * showed the frames on the refreshes where one was due, which on a 165 Hz screen held a picture for three
+   * refreshes, then two: the slide jerked.)
    */
   private tick(now: number): void {
     if (this.ended) return;
@@ -456,30 +455,26 @@ export class Shell {
       this.fpsFrames = 0;
       this.fpsSince = now;
     }
-    if (since > 0 && since < MAX_BEHIND_MS) this.refreshMs = this.refreshMs ? this.refreshMs + (since - this.refreshMs) * 0.05 : since;
     const overlay = this.mouse ? this.mouse.overlay() : null;
-    const direct = this.refreshMs > 0 && Math.abs(this.refreshMs - STEP_MS) < (this.direct ? 0.8 : 0.4);
-    if (direct !== this.direct) {
-      this.direct = direct;
-      this.frameTime = 0;
-    }
     // the falling capsule shown apart, at its exact place, where the screen can (src/engine/between.ts)
     const between = this.app.between;
     between.lifting = this.lifting && this.display.canLift();
     if (this.driver) this.driver.displayFrame(since / 1000);
     const shown = !this.driver || this.driver.drawsCanvas;
-    if (direct) {
+    const pacer = this.pacer;
+    const n = pacer.refresh(now);
+    for (let i = 0; i < n; i++) {
       this.step();
-      if (shown) this.display.present(this.app.backBuffer, overlay, between.lifting ? between.lifts : null);
-      return;
-    }
-    if (!this.frameTime || now - this.frameTime > MAX_BEHIND_MS) this.frameTime = now - STEP_MS;
-    while (this.frameTime < now) {
-      this.step();
-      this.frameTime += STEP_MS;
+      // the step started the clock again (showGame: a match began or ended, the intro gave way to the menus): the
+      // game is on time now. (Until 5 December 2026 the frames went on from the page's start: every frame since it
+      // opened was made at once, seconds at the end of the intro, a minute at the end of a match on a TV box.)
+      if (pacer.restarted) {
+        pacer.cut(now);
+        break;
+      }
     }
     if (!shown) return;
-    const picture = this.app.pictureBetween(1 - (this.frameTime - now) / STEP_MS);
+    const picture = pacer.alpha < 1 ? this.app.pictureBetween(pacer.alpha) : this.app.backBuffer;
     this.display.present(picture, overlay, between.lifting ? between.lifts : null);
   }
 

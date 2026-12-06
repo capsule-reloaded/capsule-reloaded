@@ -5,7 +5,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useMenu, PLAYER_BUGS, PLAYER_COLOURS, type MenuContext } from './ctx.ts';
-import { Bug, Modal, PixelText } from './ui.tsx';
+import { Bug, Modal, Title } from './ui.tsx';
 import { Icon } from './icons.tsx';
 import { JOIN_HOLD_MS, type PadJoin } from './nav.ts';
 import { ACTIONS, availableSets, keyLabel, setsClash, type ControlSet } from '../input/sets.ts';
@@ -144,7 +144,7 @@ export function PlayerCard(props: {
       <div class="pc-head">
         <PlayerBug i={props.index} size={2.6} />
         <div class="pc-name">
-          <PixelText text={name.toUpperCase()} tone="white" size={1.3} />
+          <Title text={name} tone="white" size={1.3} wrap class="pc-title" />
           <span class="pc-dev">
             {setIcon(props.set)}
             {props.note ?? ctx.setName(props.set)}
@@ -163,13 +163,14 @@ export function PlayerCard(props: {
       ) : (
         props.set && <SetKeys set={props.set} />
       )}
+      {/* (what is the player's own first, the start level last: level with the other cards' levels) */}
       <div class="pc-body">
-        {props.children}
         {props.onPick && (
           <button class="btn small ghost pc-pick" onClick={props.onPick}>
             {setIcon(props.set)} {t('chooseControls')}
           </button>
         )}
+        {props.children}
       </div>
     </div>
   );

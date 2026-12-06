@@ -4,7 +4,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { useMenu, type MenuContext } from './ctx.ts';
-import { Hints, Panel, PixelText, Title, TopBar } from './ui.tsx';
+import { Hints, Panel, Title, TopBar } from './ui.tsx';
 import { ControlPicker, setIcon } from './players.tsx';
 import { Icon } from './icons.tsx';
 import { clock, dailyOf, dailyView, dayLabel, loadDaily, msToNext, setDailyControls, SITE, type Daily, type DailyRecord } from './daily.ts';
@@ -73,11 +73,11 @@ export function DailyStats(props: { record: DailyRecord }): JSX.Element {
     <div class="daily-stats">
       <div class="stat">
         <small>{t('dailyBest')}</small>
-        <PixelText text={r.best > 0 ? clock(r.best) : '-:--.--'} tone={r.best > 0 ? 'gold' : 'dim'} size={1.6} />
+        <Title text={r.best > 0 ? clock(r.best) : '-:--.--'} tone={r.best > 0 ? 'gold' : 'dim'} size={1.5} />
       </div>
       <div class="stat">
         <small>{t('dailyAttempts')}</small>
-        <PixelText text={String(r.attempts)} tone="white" size={1.6} />
+        <Title text={String(r.attempts)} tone="white" size={1.5} />
       </div>
       <div class="stat">
         <small>{t('dailyStreak')}</small>
@@ -85,7 +85,7 @@ export function DailyStats(props: { record: DailyRecord }): JSX.Element {
           <span class="flame" aria-hidden="true">
             🔥
           </span>
-          <PixelText text={String(r.streak)} tone={r.streak > 0 ? 'gold' : 'dim'} size={1.6} />
+          <Title text={String(r.streak)} tone={r.streak > 0 ? 'gold' : 'dim'} size={1.5} />
         </span>
       </div>
     </div>
@@ -123,8 +123,8 @@ export function DailyScreen(): JSX.Element {
             <Title text={dayLabel(d, langTag(ctx), true)} tone="white" size={1.5} />
           </div>
           <div class="daily-level">
-            <PixelText text={`${game(39)} ${d.level}`} tone="gold" size={2.6} />
-            <PixelText text={game(32)} tone="blue" size={1.2} />
+            <span class="daily-mode">{game(32)}</span>
+            <Title text={`${game(39)} ${d.level}`} size={2.6} />
           </div>
           <p class="daily-rule">{t('dailyRule')}</p>
           <DailyStats record={record} />

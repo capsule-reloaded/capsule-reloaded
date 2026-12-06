@@ -1,22 +1,14 @@
 // The game's own pictures for the modern menus: the sprites with their colour key made transparent, the
-// Reloaded title, the frames of the original's panels as a CSS border image, and texts written with the game's
-// font. Made once from the files the page loaded (no other picture is downloaded).
+// Reloaded title, the frames of the original's panels as a CSS border image, and the game's font (to know which
+// letters a name for its tables can have). Made once from the files the page loaded (no other picture is downloaded).
 
 import { Surface } from '../engine/surface.ts';
 import { Writer } from '../engine/writer.ts';
 import type { Assets, PictureData } from '../game/app.ts';
 import { reloadedTitle } from '../game/scenes/reloadedTitle.ts';
 
+/** The colours of the menus' titles (src/menu/ui.tsx, Title). */
 export type Tone = 'blue' | 'gold' | 'white' | 'red' | 'dim';
-
-/** dark and light end of each tone (the font's glyphs are blue, darker at their bottom) */
-const TONES: Record<Tone, [[number, number, number], [number, number, number]]> = {
-  blue: [[18, 92, 230], [120, 205, 255]],
-  gold: [[235, 150, 10], [255, 246, 150]],
-  white: [[150, 190, 235], [255, 255, 255]],
-  red: [[200, 20, 30], [255, 140, 120]],
-  dim: [[60, 90, 140], [130, 160, 210]],
-};
 
 function canvasOf(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -63,7 +55,6 @@ export class MenuArt {
   readonly borders: string[];
   readonly bomb: HTMLCanvasElement;
   private readonly writer = new Writer();
-  private readonly texts = new Map<string, { url: string; w: number; h: number }>();
   private readonly urls = new Map<string, string>();
 
   constructor(assets: Assets) {
@@ -116,7 +107,7 @@ export class MenuArt {
     this.writer.spaceWidth = font.width >> 4;
   }
 
-  /** Whether the game's font can write every character of `s` (else the menus use their own font). */
+  /** Whether the game's font can write every character of `s` (a name in its tables is written with it). */
   canWrite(s: string): boolean {
     for (const ch of s) {
       const c = ch.charCodeAt(0);
@@ -124,39 +115,6 @@ export class MenuArt {
       if (c > 255 || !this.writer.hasGlyph(c)) return false;
     }
     return true;
-  }
-
-  /** `text` written with the game's font in `tone`, as a picture (width and height in font pixels). */
-  text(text: string, tone: Tone): { url: string; w: number; h: number } {
-    const id = `${tone}\u0000${text}`;
-    const kept = this.texts.get(id);
-    if (kept) return kept;
-    const w = this.writer;
-    const lines = text.split('\n');
-    const width = Math.max(1, ...lines.map((l) => (l ? w.seenSpan(l)[1] + 2 : 1)));
-    const lineH = w.cellH;
-    const height = lineH * lines.length;
-    const KEY = 0xff00ff;
-    const s = new Surface(width, height);
-    s.fill(KEY);
-    lines.forEach((l, i) => w.drawText(0, i * lineH, s, l, 1));
-    const c = canvasOf(width, height);
-    const ctx = c.getContext('2d')!;
-    const img = ctx.createImageData(width, height);
-    const [lo, hi] = TONES[tone];
-    for (let i = 0, j = 0; i < s.pixels.length; i++, j += 4) {
-      const v = s.pixels[i];
-      if (v === KEY) continue;
-      const k = Math.min(1, Math.max((v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff) / 255);
-      img.data[j] = lo[0] + (hi[0] - lo[0]) * k;
-      img.data[j + 1] = lo[1] + (hi[1] - lo[1]) * k;
-      img.data[j + 2] = lo[2] + (hi[2] - lo[2]) * k;
-      img.data[j + 3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-    const out = { url: c.toDataURL(), w: width, h: height };
-    this.texts.set(id, out);
-    return out;
   }
 
   /** One frame of a sheet as a picture (bugs: `sheet` 0 red, 1 yellow, 2 blue). */
@@ -186,6 +144,73 @@ export class MenuArt {
     return url;
   }
 
+  /**
+   * The same strip with each frame's shadow drawn in, as CSS's drop-shadow draws it: the frame's own shape, `dy`
+   * frame pixels lower, blurred by `blur` (its standard deviation, frame pixels), in `colour`. Each frame is a cell of
+   * `fw + 2 * SHADOW_MARGIN` by `fh + 2 * SHADOW_MARGIN` with the frame in its middle (room for the shadow), drawn
+   * SHADOW_SCALE times larger: the frame's pixels as squares (sharp), the shadow smooth. A shadow on the screen's
+   * side (a CSS filter) was worked out again at every frame of the animation by the graphics: on a TV box, a third
+   * of the main menu's drawing time for three bugs (5 December 2026). The strips are made once, in idle time, and
+   * encoded away from the page's thread (`prepareBugStrips`): made when a screen opens, each cost a TV box 50 to
+   * 90 ms of that screen's first frame.
+   */
+  shadowStrip(src: HTMLCanvasElement, fw: number, fh: number, frames: number[], dy: number, blur: number, colour: string): string {
+    const id = this.shadowId(src, fw, frames, dy, blur, colour);
+    const kept = this.urls.get(id);
+    if (kept) return kept;
+    const url = this.shadowCanvas(src, fw, fh, frames, dy, blur, colour).toDataURL();
+    this.urls.set(id, url);
+    return url;
+  }
+
+  private shadowId(src: HTMLCanvasElement, fw: number, frames: number[], dy: number, blur: number, colour: string): string {
+    return `shadow:${this.indexOf(src)}:${fw}:${frames.join(',')}:${dy.toFixed(2)}:${blur.toFixed(2)}:${colour}`;
+  }
+
+  private shadowCanvas(src: HTMLCanvasElement, fw: number, fh: number, frames: number[], dy: number, blur: number, colour: string): HTMLCanvasElement {
+    const k = SHADOW_SCALE;
+    const m = SHADOW_MARGIN;
+    const cols = Math.floor(src.width / fw);
+    const cw = fw + 2 * m;
+    const ch = fh + 2 * m;
+    const c = canvasOf(cw * frames.length * k, ch * k);
+    const ctx = c.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.shadowColor = colour;
+    // (a canvas's shadowBlur is twice the standard deviation; it is not scaled with the drawing, the offset neither)
+    ctx.shadowBlur = 2 * blur * k;
+    ctx.shadowOffsetY = dy * k;
+    frames.forEach((n, i) => ctx.drawImage(src, (n % cols) * fw, Math.floor(n / cols) * fh, fw, fh, (i * cw + m) * k, m * k, fw * k, fh * k));
+    return c;
+  }
+
+  /** A bug of the menus with its shadow (ui.tsx Bug): `kind` the shadow, BUG_SHADOWS. */
+  bugStrip(colour: number, laugh: boolean, kind: keyof typeof BUG_SHADOWS): string {
+    const [dy, blur, shade] = BUG_SHADOWS[kind];
+    return this.shadowStrip(this.bugs[colour], 40, 40, bugFrames(laugh), dy, blur, shade);
+  }
+
+  /** Every bug strip of the menus made ahead, one at a time in idle time, encoded away from the page's thread. */
+  prepareBugStrips(): void {
+    const todo: [number, boolean, keyof typeof BUG_SHADOWS][] = [];
+    for (const kind of Object.keys(BUG_SHADOWS) as (keyof typeof BUG_SHADOWS)[]) for (const laugh of kind === 'cursor' ? [false] : [false, true]) for (let colour = 0; colour < (kind === 'cursor' ? 1 : 3); colour++) todo.push([colour, laugh, kind]);
+    const idle = (cb: () => void) => ((window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 50)))(cb);
+    const next = () => {
+      const item = todo.shift();
+      if (!item) return;
+      const [colour, laugh, kind] = item;
+      const [dy, blur, shade] = BUG_SHADOWS[kind];
+      const frames = bugFrames(laugh);
+      const id = this.shadowId(this.bugs[colour], 40, frames, dy, blur, shade);
+      if (this.urls.has(id)) return idle(next);
+      this.shadowCanvas(this.bugs[colour], 40, 40, frames, dy, blur, shade).toBlob((blob) => {
+        if (blob && !this.urls.has(id)) this.urls.set(id, URL.createObjectURL(blob));
+        idle(next);
+      });
+    };
+    idle(next);
+  }
+
   private indexOf(src: HTMLCanvasElement): number {
     const all = [...this.bugs, this.capsules, this.capsulesNext, this.bomb];
     return all.indexOf(src);
@@ -201,6 +226,26 @@ export class MenuArt {
     return this.frame(this.capsulesNext, 60, 32, n);
   }
 }
+
+/**
+ * The menus' bug shadows in pixels of the 40-pixel frame, [lower by, blur, colour]: CSS's drop-shadow of 0.12 em and
+ * 0.1 em on a bug of 2.5 em (`plain`), the Play button's brown one of 0.12 em (`warm`), the cursor's 0.1 em on a bug
+ * of 2.1 em. (One size for every bug: the shadow of a bug of another size differs by a pixel at most.)
+ */
+export const BUG_SHADOWS = {
+  plain: [1.92, 1.6, 'rgba(0,0,0,0.6)'],
+  warm: [1.92, 1.92, 'rgba(90,45,0,0.5)'],
+  cursor: [1.9, 1.9, 'rgba(0,0,0,0.7)'],
+} as const;
+
+/** The frames of a bug of the menus: idle (there and back) or laughing. */
+export function bugFrames(laugh: boolean): number[] {
+  return laugh ? BUG_LAUGH : [...BUG_IDLE, ...BUG_IDLE.slice(1, -1).reverse()];
+}
+
+/** `shadowStrip`: the room around each frame for its shadow (frame pixels), and how much larger it is drawn. */
+export const SHADOW_MARGIN = 7;
+export const SHADOW_SCALE = 3;
 
 /** Frames of a bug's animations in its sheet (src/game/play/bug.ts). */
 export const BUG_IDLE = [18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28];

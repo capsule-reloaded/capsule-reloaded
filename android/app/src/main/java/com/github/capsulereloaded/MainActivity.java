@@ -135,6 +135,10 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         });
         webView.addJavascriptInterface(new HostBridge(), "AndroidHost");
         setContentView(webView);
+        // Sticks and a d-pad on the hat axes (an Xbox controller's) arrive as motion events, which Android holds for
+        // the window's next frame by default, behind whatever that frame draws: a short press could reach the page
+        // with its release 150 ms late, held long enough to slide the capsule on (the keyboard's keys never wait).
+        if (Build.VERSION.SDK_INT >= 30) webView.requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK);
         webView.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> updateDisplayInfo());
         configureDisplay();
         webView.requestFocus();
@@ -290,12 +294,24 @@ public final class MainActivity extends Activity implements InputManager.InputDe
 
     /** Gamepads and joysticks, and the TV remote (a d-pad without letter keys), go to tv.js as gamepads. */
     private static boolean bridged(InputDevice input) {
-        if (input == null) return false;
+        if (input == null || input.isVirtual()) return false;
+        if (gamepad(input)) return true;
         int sources = input.getSources();
-        if ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
-            || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) return true;
         return (sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD
             && input.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC;
+    }
+
+    /**
+     * A player's gamepad or joystick. Not the devices a box makes for itself: a Google TV Streamer has
+     * "virtual-search" and two "virtual-remote" (remote keys with one gamepad button, so Android counts them as
+     * gamepads; one carries the television's remote over HDMI-CEC or a phone's): their arrows and OK are the TV
+     * remote's (bridged above, as a remote), and they are no player's gamepad.
+     */
+    private static boolean gamepad(InputDevice input) {
+        int sources = input.getSources();
+        return ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+            || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK)
+            && !InputMath.systemDevice(input.getName());
     }
 
     /** The keys tv.js gives a meaning (its BUTTONS); a gamepad's or remote's other keys keep their usual behavior. */
@@ -345,7 +361,8 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_BRAKE, MotionEvent.AXIS_GAS};
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
-        if (event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.isFromSource(InputDevice.SOURCE_GAMEPAD)) {
+        if ((event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.isFromSource(InputDevice.SOURCE_GAMEPAD))
+            && event.getDevice() != null && !event.getDevice().isVirtual() && gamepad(event.getDevice())) {
             JSONObject axes = new JSONObject();
             // only the axes the device has: tv.js tells the right stick (Z / RZ) from triggers reported on RX / RY
             InputDevice input = event.getDevice();
@@ -394,11 +411,10 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         InputDevice input = InputDevice.getDevice(id);
         if (input == null) return json("id", id, "name", "TV remote", "remote", true, "bridged", true);
         int sources = input.getSources();
-        boolean pad = (sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
-            || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+        boolean pad = gamepad(input);
         return json("id", id, "name", input.getName(), "descriptor", input.getDescriptor(),
             "vendorId", input.getVendorId(), "productId", input.getProductId(), "sources", sources,
-            "remote", !pad, "bridged", bridged(input), "virtual", input.isVirtual());
+            "remote", !pad, "bridged", bridged(input), "virtual", input.isVirtual(), "system", InputMath.systemDevice(input.getName()));
     }
 
     @Override public void onInputDeviceAdded(int id) {

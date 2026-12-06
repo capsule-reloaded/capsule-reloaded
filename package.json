@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
     "e2e": "playwright test",
+    "visual": "node tools/dev/visual.ts",
     "replay": "node tools/dev/replay.ts"
   },
   "devDependencies": {

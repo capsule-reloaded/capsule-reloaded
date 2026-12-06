@@ -7,7 +7,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { useMenu, DIFFICULTY_NAMES, PLAYER_COLOURS, type LocalStart, type MenuContext } from './ctx.ts';
-import { Hints, Panel, PixelText, Stepper, Title, Toggle, TopBar } from './ui.tsx';
+import { Hints, Panel, Stepper, Title, Toggle, TopBar } from './ui.tsx';
 import { ControlPicker, PlayerBug, PlayerCard, useDeviceChanges, useJoinListener } from './players.tsx';
 import { Icon } from './icons.tsx';
 import { levelOf, loadLineup, saveLineup, LEVEL_MAX, ROUNDS_MAX, type Lineup } from '../input/lineup.ts';
@@ -187,7 +187,6 @@ export function LocalGame(): JSX.Element {
                         label={game(39)}
                         value={levelOf(lineup, id, n)}
                         options={levelOptions}
-                        pixel
                         onChange={(v) => update((l) => ({ ...l, levels: { ...l.levels, [id]: v } }))}
                       />
                       {own === undefined ? (
@@ -247,12 +246,12 @@ export function LocalGame(): JSX.Element {
                   <div class="mode-row">
                     {[0, 1].map((m) => (
                       <button class={`mode ${lineup.mode === m ? 'on' : ''}`} aria-pressed={lineup.mode === m} onClick={() => update((l) => ({ ...l, mode: m }))}>
-                        <PixelText text={game(31 + m)} tone={lineup.mode === m ? 'gold' : 'blue'} size={1.4} />
+                        <Title text={game(31 + m)} tone={lineup.mode === m ? 'gold' : 'white'} size={1.2} wrap />
                         <small>{m === 0 ? t('modeNormalHelp') : t('modeTimeHelp')}</small>
                       </button>
                     ))}
                   </div>
-                  <Stepper label={game(33)} value={lineup.level} options={levelOptions} pixel onChange={(v) => update((l) => ({ ...l, level: v }))} />
+                  <Stepper label={game(33)} value={lineup.level} options={levelOptions} onChange={(v) => update((l) => ({ ...l, level: v }))} />
                 </div>
               ) : (
                 <div class="rules-col two">
@@ -262,10 +261,9 @@ export function LocalGame(): JSX.Element {
                       help={t('roundsHelp')}
                       value={lineup.rounds}
                       options={Array.from({ length: ROUNDS_MAX }, (_, i) => ({ value: i + 1, label: String(i + 1) }))}
-                      pixel
                       onChange={(v) => update((l) => ({ ...l, rounds: v }))}
                     />
-                    <Stepper label={game(33)} value={lineup.level} options={levelOptions} pixel onChange={(v) => update((l) => ({ ...l, level: v }))} />
+                    <Stepper label={game(33)} value={lineup.level} options={levelOptions} onChange={(v) => update((l) => ({ ...l, level: v }))} />
                   </div>
                   <div class="rules-sub">
                     <Toggle

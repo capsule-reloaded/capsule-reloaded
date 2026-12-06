@@ -68,7 +68,10 @@ const LINUX = {
   DPAD_UP: 103, DPAD_DOWN: 108, DPAD_LEFT: 105, DPAD_RIGHT: 106, DPAD_CENTER: 353, BACK: 158,
   KEY_ESC: 1, KEY_ENTER: 28, KEY_Q: 16, KEY_E: 18, KEY_A: 30, KEY_S: 31, KEY_D: 32, KEY_F: 33, KEY_COMMA: 51, KEY_DOT: 52,
   BUTTON_A: 304, BUTTON_B: 305, BUTTON_X: 307, BUTTON_Y: 308, BUTTON_L1: 310, BUTTON_R1: 311, BUTTON_START: 315,
+  BUTTON_SELECT: 314, BUTTON_MODE: 316, BUTTON_THUMBL: 317, BUTTON_THUMBR: 318,
 };
+/** Linux absolute axes (input-event-codes.h) */
+const ABS = { X: 0, Y: 1, Z: 2, RZ: 5, GAS: 9, BRAKE: 10, HAT0X: 16, HAT0Y: 17 };
 
 /**
  * Virtual input devices: a TV remote (d-pad, OK, Back), gamepads (buttons and d-pad) and a keyboard. They exist
@@ -93,6 +96,48 @@ function inputDevices() {
     /** a gamepad (its name is the gamepad's id in the page) */
     pad(id, name = `Capsule QA Pad ${id}`) {
       add(id, name, ['BUTTON_A', 'BUTTON_B', 'BUTTON_X', 'BUTTON_Y', 'BUTTON_L1', 'BUTTON_R1', 'BUTTON_START', 'DPAD_UP', 'DPAD_DOWN', 'DPAD_LEFT', 'DPAD_RIGHT']);
+    },
+    /**
+     * A gamepad as an Xbox Wireless Controller on Bluetooth shows up on Android (Microsoft's vendor and product
+     * numbers, so that Android applies its own key layout for it): face buttons, bumpers, Start, View, Xbox; the d-pad
+     * on the hat axes (not keys), two sticks (X / Y and Z / RZ) and two triggers (brake, gas).
+     */
+    xbox(id, name = 'Xbox Wireless Controller') {
+      const stick = { value: 0, minimum: -32768, maximum: 32767, fuzz: 16, flat: 128, resolution: 0 };
+      write({
+        id, command: 'register', name, vid: 0x045e, pid: 0x0b13, bus: 'bluetooth',
+        configuration: [
+          { type: 100, data: [1, 3] },
+          { type: 101, data: ['BUTTON_A', 'BUTTON_B', 'BUTTON_X', 'BUTTON_Y', 'BUTTON_L1', 'BUTTON_R1', 'BUTTON_START', 'BUTTON_SELECT', 'BUTTON_MODE', 'BUTTON_THUMBL', 'BUTTON_THUMBR'].map((k) => LINUX[k]) },
+          { type: 103, data: Object.values(ABS) },
+        ],
+        abs_info: [
+          ...['X', 'Y', 'Z', 'RZ'].map((a) => ({ code: ABS[a], info: stick })),
+          ...['GAS', 'BRAKE'].map((a) => ({ code: ABS[a], info: { value: 0, minimum: 0, maximum: 1023, fuzz: 0, flat: 0, resolution: 0 } })),
+          ...['HAT0X', 'HAT0Y'].map((a) => ({ code: ABS[a], info: { value: 0, minimum: -1, maximum: 1, fuzz: 0, flat: 0, resolution: 0 } })),
+        ],
+      });
+    },
+    /**
+     * A stand-in for the input devices Android TV boxes create for themselves (`virtual-search` on a Google TV
+     * Streamer): a uinput device of that name with a search key and a gamepad button, which Android counts as a
+     * gamepad. It is never a player's controller.
+     */
+    systemDevice(id, name = 'virtual-search') {
+      write({ id, command: 'register', name, vid: 0x18d1, pid: 0x0200 + id, bus: 'virtual', configuration: [{ type: 100, data: [1] }, { type: 101, data: [217, LINUX.BUTTON_A] }] });
+    },
+    /** an absolute axis of a device (`axis`: a key of ABS) to `value`, then a sync */
+    axis(id, axis, value) {
+      if (ABS[axis] == null) throw new Error('Unknown test axis ' + axis);
+      write({ id, command: 'inject', events: [3, ABS[axis], value, 0, 0, 0] });
+    },
+    /** a d-pad direction on the hat axes pressed for a moment ('up', 'down', 'left', 'right') */
+    async hat(id, dir, holdMs = 60) {
+      const [axis, v] = { up: ['HAT0Y', -1], down: ['HAT0Y', 1], left: ['HAT0X', -1], right: ['HAT0X', 1] }[dir];
+      this.axis(id, axis, v);
+      await sleep(holdMs);
+      this.axis(id, axis, 0);
+      await sleep(160);
     },
     /** press and let go */
     async key(id, code, holdMs = 40) {

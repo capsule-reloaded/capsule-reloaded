@@ -9,7 +9,7 @@ import './menu.css';
 import type { CapsuleApp } from '../game/app.ts';
 import { SND } from '../game/app.ts';
 import { Ctx, DIFFICULTY_NAMES, type DeviceKind, type LocalStart, type MenuContext, type PauseHost, type ScreenId, type ShownResult } from './ctx.ts';
-import { BUG_IDLE, MenuArt } from './art.ts';
+import { MenuArt } from './art.ts';
 import { MenuBackground } from './background.ts';
 import { focusables, Nav } from './nav.ts';
 import { text, type StringKey } from './strings.ts';
@@ -77,6 +77,8 @@ export class Menus {
     document.body.appendChild(this.root);
     this.nav = new Nav(this.root);
     this.nav.onKeyboardUse = () => this.root.classList.add('kbd');
+    // a TV has only the remote and gamepads: the focus ring shows from the start, not after the first press
+    if (isTvApp()) this.root.classList.add('kbd');
     this.nav.onDevice = (kind) => this.setDevice(kind);
     this.nav.onStartButton = () => this.startAction?.();
     this.root.addEventListener(
@@ -122,7 +124,9 @@ export class Menus {
     css.setProperty('--frame-yellow', `url(${this.art.borders[0]})`);
     css.setProperty('--frame-red', `url(${this.art.borders[1]})`);
     css.setProperty('--frame-blue', `url(${this.art.borders[2]})`);
-    css.setProperty('--bug-cursor', `url(${this.art.strip(this.art.bugs[0], 40, 40, [...BUG_IDLE, ...BUG_IDLE.slice(1, -1).reverse()])})`);
+    // the cursor bug (menu.css .kbd .tile:focus::before), its shadow drawn in; the other bugs' strips made ahead
+    css.setProperty('--bug-cursor', `url(${this.art.bugStrip(0, false, 'cursor')})`);
+    this.art.prepareBugStrips();
     render(<App menus={this} />, this.root);
   }
 

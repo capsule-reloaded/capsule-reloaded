@@ -1,10 +1,10 @@
-// Building blocks of the modern menus: texts in the game's font, the bugs, settings with steps, switches, dialogs,
+// Building blocks of the modern menus: titles in the display font, the bugs, settings with steps, switches, dialogs,
 // the hints at the bottom of the screen.
 
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { useMenu, type DeviceKind } from './ctx.ts';
-import { BUG_IDLE, BUG_LAUGH, type Tone } from './art.ts';
+import { bugFrames, type Tone } from './art.ts';
 
 /** A setting being changed: Enter (gamepad A) on it starts that, then Left / Right change it (src/menu/nav.ts). */
 export function changing(e: Event): boolean {
@@ -12,35 +12,15 @@ export function changing(e: Event): boolean {
 }
 
 /**
- * A text written with the game's own font (its letters, enlarged without blur), `size` em tall; in the menus'
- * own font when the game's font lacks a character of it (a name typed by a player, a word of another script).
- */
-export function PixelText(props: { text: string; tone?: Tone; size?: number; class?: string }): JSX.Element {
-  const { art } = useMenu();
-  const size = props.size ?? 1.6;
-  const tone = props.tone ?? 'blue';
-  // (typographic apostrophes: the font has the plain one)
-  const text = props.text.replace(/[‘’]/g, "'");
-  if (!art.canWrite(text)) {
-    return (
-      <span class={`ptext-alt tone-${tone} ${props.class ?? ''}`} style={{ fontSize: `${size * 0.82}em` }}>
-        {text}
-      </span>
-    );
-  }
-  const p = art.text(text, tone);
-  // the font's cells are 14 pixels tall: one em of `size` is that much
-  return <img class={`ptext ${props.class ?? ''}`} src={p.url} alt={props.text} draggable={false} style={{ height: `${(size * p.h) / 14}em` }} />;
-}
-
-/**
  * A title in the menus' display font (Lilita One, src/menu/fonts): a gradient of the tone, a dark outline and a soft
  * shadow. The outline is a copy behind the text (`aria-hidden`), so that the gradient stays clean on every browser.
+ * Also the names, numbers and levels the menus show big (the game's pixel font, enlarged, looked crude there: it
+ * stays on the game's own screens). `wrap`: a long text (a name, a headline) may go on two lines on a narrow screen.
  */
-export function Title(props: { text: string; tone?: Tone; size?: number; class?: string }): JSX.Element {
+export function Title(props: { text: string; tone?: Tone; size?: number; class?: string; wrap?: boolean }): JSX.Element {
   const tone = props.tone ?? 'gold';
   return (
-    <span class={`title-text tone-${tone} ${props.class ?? ''}`} style={{ fontSize: `${props.size ?? 1.6}em` }}>
+    <span class={`title-text tone-${tone} ${props.wrap ? 'wrap' : ''} ${props.class ?? ''}`} style={{ fontSize: `${props.size ?? 1.6}em` }}>
       <span class="tt-back" aria-hidden="true">
         {props.text}
       </span>
@@ -49,12 +29,19 @@ export function Title(props: { text: string; tone?: Tone; size?: number; class?:
   );
 }
 
-/** One of the game's bugs, alive: `colour` 0 red, 1 yellow, 2 blue; `mood` idle or laughing. */
-export function Bug(props: { colour: number; size?: number; mood?: 'idle' | 'laugh'; class?: string; tint?: string }): JSX.Element {
+/**
+ * One of the game's bugs, alive: `colour` 0 red, 1 yellow, 2 blue; `mood` idle or laughing. Its shadow below it (by
+ * default black; `warm`: the Play button's, brown), drawn into its frames once (art.ts bugStrip) and not by the
+ * screen at every frame.
+ */
+export function Bug(props: { colour: number; size?: number; mood?: 'idle' | 'laugh'; class?: string; tint?: string; shadow?: 'warm' }): JSX.Element {
   const { art } = useMenu();
-  const frames = props.mood === 'laugh' ? BUG_LAUGH : [...BUG_IDLE, ...BUG_IDLE.slice(1, -1).reverse()];
-  const url = art.strip(art.bugs[props.colour], 40, 40, frames);
+  const laugh = props.mood === 'laugh';
+  const frames = bugFrames(laugh);
   const size = props.size ?? 2.4;
+  const url = art.bugStrip(props.colour, laugh, props.shadow === 'warm' ? 'warm' : 'plain');
+  // (the frames side by side in a strip that slides behind the bug's window, moved by the graphics card: a moving
+  // background had the bug, its shadow and the card under it drawn again at every frame of the animation)
   return (
     <span
       class={`bug ${props.mood === 'laugh' ? 'laugh' : ''} ${props.class ?? ''}`}
@@ -62,12 +49,14 @@ export function Bug(props: { colour: number; size?: number; mood?: 'idle' | 'lau
       style={{
         width: `${size}em`,
         height: `${size}em`,
-        backgroundImage: `url(${url})`,
-        backgroundSize: `${frames.length * 100}% 100%`,
         ['--frames' as string]: frames.length,
         filter: props.tint,
       }}
-    />
+    >
+      <span class="bug-win">
+        <span class="bug-strip" style={{ backgroundImage: `url(${url})` }} />
+      </span>
+    </span>
   );
 }
 
@@ -79,7 +68,6 @@ export function Stepper<T>(props: {
   onChange?: (v: T) => void;
   wrap?: boolean;
   help?: string;
-  pixel?: boolean;
 }): JSX.Element {
   const { options, value, onChange } = props;
   const { sound } = useMenu();
@@ -122,7 +110,7 @@ export function Stepper<T>(props: {
             ◀
           </button>
         )}
-        <span class="val">{props.pixel ? <PixelText text={label} tone="gold" size={1.25} /> : label}</span>
+        <span class="val">{label}</span>
         {onChange && (
           <button tabIndex={-1} class="arrow" onClick={() => step(1)} aria-label="+">
             ▶
@@ -162,7 +150,7 @@ export function Panel(props: { colour?: 'blue' | 'yellow' | 'red'; title?: strin
   );
 }
 
-/** The bar at the top of a screen: Back, the title in the game's font, and the screen's main action. */
+/** The bar at the top of a screen: Back, the title, and the screen's main action. */
 export function TopBar(props: { title: string; right?: ComponentChildren; onBack?: () => void }): JSX.Element {
   const { back, t, setBackAction } = useMenu();
   // every way back (Escape, B, the remote's Back) does what this button does

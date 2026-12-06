@@ -7,7 +7,7 @@
 // button 0 = Enter, button 1 = Esc.
 // A modern gamepad (standard mapping) is presented that way:
 //
-//   d-pad or left stick   the axes (a stick counts once pushed half way)
+//   d-pad or left stick   the axes (a stick counts once pushed half way, until back under 0.3: stickDir)
 //   A, X, RB              button 0 (with `boomBudsControls`: A, X, LB)
 //   B, Y, LB              button 1 (with `boomBudsControls`: B, Y, RB)
 //   Start, Select         button 2
@@ -28,6 +28,43 @@ import type { Joystick } from '../engine/input.ts';
 const STICK = 0.5;
 export const REMOTE_ID = 'TV remote';
 
+/**
+ * Input devices a TV box or a computer makes for itself, which some show as gamepads: Google TV's "virtual-search",
+ * virtual keyboards, uinput helpers, the HDMI-CEC link to the television's remote. Never a player's controller:
+ * left out wherever gamepads are listed, counted or read. (The TV app does not send them; this is for any other.)
+ */
+export function systemPad(id: string): boolean {
+  const name = id.replace(/\s*\(.*\)\s*$/, '').trim();
+  return /^(virtual[-_ ].*|virtual|uinput[-_].*)$|hdmi[-_ ]?cec|^cec[-_ ]|gpio[-_]keys|power ?button|sleep ?button|^qpnp|lid switch/i.test(name);
+}
+
+/** A stick pushed past STICK counts as that direction until it comes back under STICK_OFF. */
+const STICK_OFF = 0.3;
+/** the direction each stick axis counts as now, by gamepad place and axis */
+const sticks = new Map<number, number>();
+
+/**
+ * The direction (-1, 0, 1) a stick's axis counts as, with hysteresis: pushed past half way it is pressed, and let go
+ * only back under 0.3. A thumb resting near half way, or a stick that wobbles there, is one press, not a press at
+ * every wobble (each would move the capsule a column: 5 December 2026, an Xbox controller on a TV).
+ */
+export function stickDir(gp: Gamepad, axis: number): number {
+  const v = gp.axes[axis] ?? 0;
+  const key = gp.index * 8 + axis;
+  const was = sticks.get(key) ?? 0;
+  const d = v > STICK || (was > 0 && v > STICK_OFF) ? 1 : v < -STICK || (was < 0 && v < -STICK_OFF) ? -1 : 0;
+  if (d !== was) sticks.set(key, d);
+  return d;
+}
+
+/** The gamepads that are players' controllers, in the browser's order. */
+export function playerPads(): Gamepad[] {
+  const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+  const out: Gamepad[] = [];
+  for (const gp of pads) if (gp && gp.connected && !systemPad(gp.id)) out.push(gp);
+  return out;
+}
+
 interface Reading {
   lX: number;
   lY: number;
@@ -40,14 +77,14 @@ interface Reading {
 function read(gp: Gamepad, leftBumper: number): Reading {
   const b = (n: number) => !!gp.buttons[n]?.pressed;
   const [lb, rb] = [b(4), b(5)];
-  const ax = gp.axes[0] ?? 0;
-  const ay = gp.axes[1] ?? 0;
+  const ax = stickDir(gp, 0);
+  const ay = stickDir(gp, 1);
   let lX = 0;
   let lY = 0;
-  if (b(14) || ax < -STICK) lX = -100;
-  else if (b(15) || ax > STICK) lX = 100;
-  if (b(12) || ay < -STICK) lY = -100;
-  else if (b(13) || ay > STICK) lY = 100;
+  if (b(14) || ax < 0) lX = -100;
+  else if (b(15) || ax > 0) lX = 100;
+  if (b(12) || ay < 0) lY = -100;
+  else if (b(13) || ay > 0) lY = 100;
   return { lX, lY, b0: b(0) || b(2) || (leftBumper === 0 ? lb : rb), b1: b(1) || b(3) || (leftBumper === 0 ? rb : lb), b2: b(9) || b(8) };
 }
 
@@ -58,8 +95,7 @@ function merge(a: Reading | null, c: Reading): Reading {
 
 /** True while any button of any gamepad is held (a press counts as a gesture that may start sound). */
 export function anyPadButton(): boolean {
-  const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
-  for (const gp of pads) if (gp && gp.connected && gp.buttons.some((x) => x.pressed)) return true;
+  for (const gp of playerPads()) if (gp.buttons.some((x) => x.pressed)) return true;
   return false;
 }
 
@@ -96,19 +132,23 @@ const latches: Latch[] = [0, 1].map(() => ({ lY: 0, b0: false, b1: false, b2: fa
  * turns anticlockwise there), 0 with `boomBudsControls` (button 0 turns anticlockwise).
  */
 export function pollGamepads(joystick: [Joystick, Joystick], nav?: { wanted: boolean; sampleTime: number[] }, twoPlayers = false, firstPadLeft = true, leftBumper = 1): void {
-  const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
   const slots: (Reading | null)[] = [null, null];
   let next = 0;
   let remote: Reading | null = null;
-  for (const gp of pads) {
-    if (!gp || !gp.connected) continue;
+  /** gamepads after the first two: the game has two joysticks */
+  let more: Reading | null = null;
+  for (const gp of playerPads()) {
     if (gp.id === REMOTE_ID) remote = merge(remote, read(gp, leftBumper));
     else if (next < 2) slots[next++] = read(gp, leftBumper);
+    else more = merge(more, read(gp, leftBumper));
   }
   if (remote) {
     const own = twoPlayers && next < 2 ? next : 0;
     slots[own] = merge(slots[own], remote);
   }
+  // in the menus and dialogs any controller moves and chooses, as joystick 1 (a third gamepad, or one that came
+  // after another device: in a game it plays nobody)
+  if (more && nav && nav.wanted) slots[0] = merge(slots[0], more);
   // the game's joystick 1 plays the right field: cross them when the first gamepad is to play the left one
   const cross = twoPlayers && firstPadLeft;
   if (cross) slots.reverse();

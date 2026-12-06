@@ -29,10 +29,13 @@ async function boot(): Promise<void> {
   const assets = await loadAssets(BASE, dataUrl, (done, total) => {
     if (note) note.textContent = done < total ? `Loading ${Math.round((done * 100) / total)} %` : '';
   });
-  note?.remove();
+  // (marks for tools/dev/tv-trace.ts: how long the start takes on a TV box)
+  performance.mark('capsule:assets');
   const shell = new Shell(canvas, assets);
   const page = modern ? new (await modern).ModernPage(shell) : null;
   if (page) shell.driver = page;
+  // the menus made before the intro starts (nothing moves yet): not in the middle of the intro, nor when it ends
+  page?.prepare();
   // the Android TV app, tests and debugging reach the game through this
   (window as unknown as { __capsule: unknown }).__capsule = {
     shell,
@@ -43,7 +46,10 @@ async function boot(): Promise<void> {
     // the modern page (tests, debugging): its menus, input and phase; null on the classic pages
     page,
   };
+  // (the loading note stays until the game and its menus are made)
+  note?.remove();
   shell.start();
+  performance.mark('capsule:started');
 }
 
 boot().catch((e) => {

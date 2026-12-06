@@ -13,9 +13,9 @@
 // elsewhere (window.__capsule.backMeans).
 
 import { PAD_BACK, PAD_CCW, PAD_CONFIRM, PAD_CW, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_UP } from './bits.ts';
+import { stickDir, systemPad } from '../platform/gamepads.ts';
 
 export const TV_REMOTE = 'TV remote';
-const STICK = 0.5;
 
 let cache: Gamepad[] = [];
 let cacheAt = -Infinity;
@@ -34,7 +34,8 @@ export function connectedPads(): Gamepad[] {
   const out: Gamepad[] = [];
   const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
   for (const p of pads) {
-    if (!p || !p.connected) continue;
+    // (the box's own devices, as Google TV's "virtual-search", are no controllers: src/platform/gamepads.ts)
+    if (!p || !p.connected || systemPad(p.id)) continue;
     out.push(p);
     seenAt[p.index] = p.id;
   }
@@ -89,13 +90,14 @@ const pressed = (gp: Gamepad, n: number) => !!gp.buttons[n]?.pressed;
 
 /** The directions of the d-pad and the left stick. */
 function dirBits(gp: Gamepad): number {
-  const ax = gp.axes[0] ?? 0;
-  const ay = gp.axes[1] ?? 0;
+  // (a stick with hysteresis: a thumb resting near half way is one press, src/platform/gamepads.ts stickDir)
+  const ax = stickDir(gp, 0);
+  const ay = stickDir(gp, 1);
   let bits = 0;
-  if (pressed(gp, 14) || ax < -STICK) bits |= PAD_LEFT;
-  if (pressed(gp, 15) || ax > STICK) bits |= PAD_RIGHT;
-  if (pressed(gp, 13) || ay > STICK) bits |= PAD_DOWN;
-  if (pressed(gp, 12) || ay < -STICK) bits |= PAD_UP;
+  if (pressed(gp, 14) || ax < 0) bits |= PAD_LEFT;
+  if (pressed(gp, 15) || ax > 0) bits |= PAD_RIGHT;
+  if (pressed(gp, 13) || ay > 0) bits |= PAD_DOWN;
+  if (pressed(gp, 12) || ay < 0) bits |= PAD_UP;
   return bits;
 }
 
@@ -124,12 +126,12 @@ export function padBits(gp: Gamepad, dialog: boolean): number {
 export function padMenuBits(gp: Gamepad): number {
   let bits = dirBits(gp);
   if (gp.mapping === 'standard') {
-    const x = gp.axes[2] ?? 0;
-    const y = gp.axes[3] ?? 0;
-    if (x < -STICK) bits |= PAD_LEFT;
-    if (x > STICK) bits |= PAD_RIGHT;
-    if (y < -STICK) bits |= PAD_UP;
-    if (y > STICK) bits |= PAD_DOWN;
+    const x = stickDir(gp, 2);
+    const y = stickDir(gp, 3);
+    if (x < 0) bits |= PAD_LEFT;
+    if (x > 0) bits |= PAD_RIGHT;
+    if (y < 0) bits |= PAD_UP;
+    if (y > 0) bits |= PAD_DOWN;
   }
   if (pressed(gp, 0)) bits |= PAD_CONFIRM;
   if (pressed(gp, 1)) bits |= PAD_BACK;

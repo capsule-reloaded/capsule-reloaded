@@ -302,8 +302,15 @@ npm run dev         # http://localhost:5173 with live reload
 npm run typecheck
 npm test            # unit tests, replays of the original's recordings, the corrections
 npm run e2e         # browser tests (Playwright with Chrome): the page, its inputs, a played game
+npm run visual      # every menu screen at 13 screen sizes in 4 languages, measured and photographed
 npm run build       # production build in dist/
 ```
+
+The menus are checked by eye and by measure at TV, laptop, tablet and phone sizes, phones held either way
+([`tests/e2e/visual-audit.spec.ts`](tests/e2e/visual-audit.spec.ts)): nothing may leave the screen, be cut,
+spill out of its button, cover another control, be too small to tap or to read from a sofa, be out of reach
+of a remote's arrows, or stand out of line with the cards beside it. `npm run e2e` runs it at five sizes, `npm run visual` at all of them (about 5 minutes);
+the pictures and what was found are in `tmp/visual/index.html`.
 
 ### How it is checked against the original
 

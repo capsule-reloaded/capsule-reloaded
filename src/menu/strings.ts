@@ -131,6 +131,7 @@ export const EN = {
   tryIt: 'Try it: your controls work here',
   demo: 'Watch',
   demoHint: 'Press any button to play',
+  turnPhone: 'Turn your phone sideways for a bigger picture',
   wellDone: 'Well done!',
   // best scores
   noTime: '--:--.--',

@@ -32,8 +32,18 @@
     MEDIA_PLAY_PAUSE: 9, BUTTON_THUMBL: 10, BUTTON_THUMBR: 11,
     DPAD_UP: 12, DPAD_DOWN: 13, DPAD_LEFT: 14, DPAD_RIGHT: 15, BUTTON_MODE: 16,
   };
-  /** a tap reads as pressed for at least this long (ms) and through the next display frame */
-  const TAP_MS = 60;
+  /**
+   * a direction of the d-pad pressed again this soon after it was let go (ms) is a bounce of the contact (as a worn
+   * d-pad can make), not a press: it is not seen, so that it never moves the capsule a second column. A release is
+   * seen at once (a tap must not read longer than it was: up to 5 frames moves one column, as with a key)
+   */
+  const BOUNCE_MS = 24;
+  /**
+   * the page asks the app for its waiting events only this long after the last one (ms): each ask waits for the app
+   * (1.9 ms a picture on a Google TV Streamer), and with nobody pressing anything there is nothing to gain; the
+   * first press after a pause comes by the app's own message, a picture later at most
+   */
+  const ACTIVE_MS = 1000;
   const REMOTE = 'remote';
   /** the d-pad's buttons on the hat axes: [button, axis (0 x, 1 y), direction] */
   const HAT_DIRS = [[12, 1, -1], [13, 1, 1], [14, 0, -1], [15, 0, 1]];
@@ -49,7 +59,7 @@
       this.pads = []; // index -> pad or null
       this.byKey = new Map(); // device key -> pad
       this.listeners = [];
-      /** display frames so far (install() counts them): a tap stays pressed until a whole frame has seen it */
+      /** display frames so far (install() counts them) */
       this.frame = 0;
       /** the last snapshot, for the rest of its display frame (the game reads the gamepads many times a frame) */
       this.cache = null;
@@ -58,6 +68,10 @@
       /** fetches the events still waiting in the app, called before a new snapshot is made (install sets it) */
       this.pull = null;
       this.pulling = false;
+      /** the display frame of the last fetch */
+      this.pulledFrame = -1;
+      /** fetches are made until then (a second after the last controller event, and at the start) */
+      this.activeUntil = now() + ACTIVE_MS;
       /** the last press, for the diagnostics overlay: {seq, time (the app's clock), recv (the page's)} */
       this.edge = { seq: 0, time: 0, recv: 0 };
     }
@@ -83,8 +97,8 @@
       if (index < 0) index = this.pads.length;
       p = {
         key, index, id: key === REMOTE ? 'TV remote' : (device && device.name) || 'Gamepad',
-        held: new Array(17).fill(false), until: new Array(17).fill(0), at: new Array(17).fill(-9), analog: new Array(17).fill(0),
-        axes: [0, 0, 0, 0], hat: [0, 0], timestamp: this.now(),
+        held: new Array(17).fill(false), tap: new Array(17).fill(false), analog: new Array(17).fill(0), released: new Array(17).fill(-1e9), bounced: new Array(17).fill(false),
+        axes: [0, 0, 0, 0], flick: [0, 0, 0, 0], hat: [0, 0], timestamp: this.now(),
       };
       this.pads[index] = p;
       this.byKey.set(key, p);
@@ -103,12 +117,13 @@
 
     /** Let go of everything (the app went to the background). */
     release() {
-      for (const p of this.pads) if (p) { p.held.fill(false); p.until.fill(0); p.at.fill(-9); p.analog.fill(0); p.axes = [0, 0, 0, 0]; p.hat = [0, 0]; }
+      for (const p of this.pads) if (p) { p.held.fill(false); p.tap.fill(false); p.analog.fill(0); p.released.fill(-1e9); p.bounced.fill(false); p.axes = [0, 0, 0, 0]; p.flick = [0, 0, 0, 0]; p.hat = [0, 0]; }
     }
 
     /** One forwarded event; returns the button pressed, if any. */
     input(e) {
       this.cache = null;
+      this.activeUntil = this.now() + ACTIVE_MS;
       const pressed = this.apply(e);
       // (a 'connected' listener may have read the gamepads before the event's button went down)
       this.cache = null;
@@ -117,6 +132,9 @@
 
     apply(e) {
       const now = this.now();
+      // the box's own input devices (a Google TV Streamer's "virtual-search", "virtual-remote"): never a gamepad
+      // of their own; MainActivity sends them as part of the TV remote (remote: true), as their keys are a remote's
+      if (e.device && e.device.system && !e.device.remote) return -1;
       if (e.type === 'device') {
         if (e.action === 'disconnected') this.remove(e.device);
         // (the remote is there from the start: the menus can offer it as the first player)
@@ -133,13 +151,21 @@
         const p = this.pad(e.device);
         p.timestamp = now;
         if (e.action === 'down') {
-          if (!p.held[b]) { p.until[b] = now + TAP_MS; p.at[b] = this.frame; this.pressed(e, now); }
+          if (!p.held[b]) {
+            // (a direction pressed again right after it was let go: a bounce, not seen, see BOUNCE_MS)
+            if (b >= 12 && now < p.released[b] + BOUNCE_MS) p.bounced[b] = true;
+            else { p.tap[b] = true; this.pressed(e, now); }
+          }
           p.held[b] = true;
           return e.repeat ? -1 : b;
         }
         // Back changes meaning with the screen: release whichever it pressed
         if (e.code === 'BACK') for (const k of [1, 9]) p.held[k] = false;
-        else p.held[b] = false;
+        else {
+          if (p.held[b] && b >= 12 && !p.bounced[b]) p.released[b] = now;
+          p.held[b] = false;
+          p.bounced[b] = false;
+        }
         return -1;
       }
       if (e.type === 'motion' && e.axes) {
@@ -153,11 +179,23 @@
         const zx = 'z' in a && !p.zTriggers, zy = 'rz' in a && !p.zTriggers;
         const was = p.axes;
         p.axes = [a.x || 0, a.y || 0, (zx ? a.z : a.rx) || 0, (zy ? a.rz : a.ry) || 0];
+        // a stick pushed past half way is seen by the next picture's readings even if it is already back (a flick
+        // between two pictures), as a key's tap is: the farthest it went since the last picture
+        for (let i = 0; i < 4; i++) if (Math.abs(p.axes[i]) > 0.5 && Math.abs(p.axes[i]) > Math.abs(p.flick[i])) p.flick[i] = p.axes[i];
         // a d-pad on the hat axes: a direction pressed is kept for a tap, as a key is (press and release can both
         // come between two display frames)
         const hat = [a.hatX || 0, a.hatY || 0];
         for (const [b, axis, sign] of HAT_DIRS) {
-          if (hat[axis] * sign > 0.5 && !(p.hat[axis] * sign > 0.5)) { p.until[b] = now + TAP_MS; p.at[b] = this.frame; this.pressed(e, now); }
+          const on = hat[axis] * sign > 0.5;
+          const was = p.hat[axis] * sign > 0.5;
+          if (on && !was) {
+            if (now < p.released[b] + BOUNCE_MS) p.bounced[b] = true;
+            else { p.tap[b] = true; this.pressed(e, now); }
+          }
+          if (!on && was) {
+            if (!p.bounced[b]) p.released[b] = now;
+            p.bounced[b] = false;
+          }
         }
         // a stick pushed past half way counts as a press too (the game reads it as a direction)
         const far = (v) => Math.abs(v || 0) > 0.5;
@@ -177,9 +215,12 @@
 
     /** navigator.getGamepads(), standard mapping (the same snapshot again within a display frame, until an event) */
     snapshot() {
-      // whatever the app has for us, now that the game is looking: a press is in the frame that follows it
-      if (this.pull && !this.pulling) {
+      // whatever the app has for us, now that the game is looking: a press is in the frame that follows it. Once a
+      // display frame: the game reads its gamepads many times a frame, and each fetch is a call into the app that
+      // waits for it (about 2 ms on the emulator; until 5 December 2026 every read made one, 4 ms of each frame).
+      if (this.pull && !this.pulling && this.pulledFrame !== this.frame && this.now() < this.activeUntil) {
         this.pulling = true;
+        this.pulledFrame = this.frame;
         try {
           this.pull();
         } finally {
@@ -193,16 +234,25 @@
       this.cache = this.pads.map((p) => {
         if (!p) return null;
         const buttons = p.held.map((h, i) => {
-          let value = h || now < p.until[i] || this.frame <= p.at[i] + 1 ? 1 : 0;
+          let value = (h && !p.bounced[i]) || p.tap[i] ? 1 : 0;
           if (i === 6 || i === 7) value = Math.max(value, p.analog[i]);
-          if (i === 12 && p.hat[1] < -0.5) value = 1;
-          if (i === 13 && p.hat[1] > 0.5) value = 1;
-          if (i === 14 && p.hat[0] < -0.5) value = 1;
-          if (i === 15 && p.hat[0] > 0.5) value = 1;
+          if (!p.bounced[i]) {
+            if (i === 12 && p.hat[1] < -0.5) value = 1;
+            if (i === 13 && p.hat[1] > 0.5) value = 1;
+            if (i === 14 && p.hat[0] < -0.5) value = 1;
+            if (i === 15 && p.hat[0] > 0.5) value = 1;
+          }
           return { pressed: value > 0.5, touched: value > 0, value };
         });
-        return { id: p.id, index: p.index, connected: true, mapping: 'standard', timestamp: p.timestamp, axes: p.axes.slice(), buttons, vibrationActuator: null };
+        // (a flick already back: its farthest point, once; a stick still pushed that way: where it is)
+        const axes = p.axes.map((v, i) => (p.flick[i] && !(v * p.flick[i] > 0 && Math.abs(v) > 0.5) ? p.flick[i] : v));
+        return { id: p.id, index: p.index, connected: true, mapping: 'standard', timestamp: p.timestamp, axes, buttons, vibrationActuator: null };
       });
+      // A press is seen by this picture's readings even if it was already let go (it is not lost between two
+      // frames), then it is what the button is: a tap is held as long as a key's, by one reading. (Until 5 December
+      // 2026 a tap read as pressed for 60 ms and two display frames: on a box that makes two or three game frames
+      // per picture, six game frames, and the original's sideways rule moves a capsule two columns for six.)
+      for (const p of this.pads) if (p) { p.tap.fill(false); p.flick = [0, 0, 0, 0]; }
       return this.cache;
     }
   }

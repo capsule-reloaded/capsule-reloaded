@@ -71,9 +71,9 @@ test('a gamepad keeps its name and its buttons; a tap is seen by the next frame 
   const [pad] = pads.snapshot();
   assert.equal(pad.id, 'Some gamepad');
   assert.deepEqual(pressed(pad), [BUTTONS.BUTTON_START]);
-  now += 200;
-  pads.frame += 3;
-  assert.deepEqual(pressed(pads.snapshot()[0]), []);
+  assert.deepEqual(pressed(pads.snapshot()[0]), [BUTTONS.BUTTON_START], 'the same picture: the same reading');
+  pads.frame += 1;
+  assert.deepEqual(pressed(pads.snapshot()[0]), [], 'seen once, then it is let go, as a key');
   pads.input({ type: 'motion', device: PAD, axes: { x: -1, y: 0.5, hatX: 0, hatY: 1 }, time: 0 });
   const moved = pads.snapshot()[0];
   assert.deepEqual(moved.axes, [-1, 0.5, 0, 0]);
@@ -122,6 +122,60 @@ test('installed: the events waiting in the app are taken when the game reads its
   const [pad] = win.navigator.getGamepads();
   assert.equal(pad.id, 'Some gamepad');
   assert.deepEqual(pressed(pad), [0]);
+});
+
+test('the d-pad on the hat axes: a tap reads for as long as it was, a bounce is not a second press', () => {
+  let now = 0;
+  const pads = new Pads(() => now);
+  pads.input({ type: 'device', action: 'connected', device: PAD });
+  const hat = (x) => pads.input({ type: 'motion', device: PAD, axes: { x: 0, y: 0, hatX: x, hatY: 0 }, time: 0 });
+  const right = () => pressed(pads.snapshot()[0]).includes(15);
+  hat(1);
+  assert.ok(right());
+  now += 70;
+  pads.frame += 5;
+  hat(0);
+  assert.ok(!right(), 'let go: seen at once, never longer than the press');
+  // the contact bounces: on again 10 ms later, off again: no second press
+  now += 10;
+  hat(1);
+  assert.ok(!right(), 'a bounce is not seen');
+  now += 5;
+  hat(0);
+  assert.ok(!right());
+  // a real second press, later: seen
+  now += 150;
+  pads.frame += 9;
+  hat(1);
+  assert.ok(right());
+});
+
+test('installed: the app is asked for its waiting events once a display frame, however often the game reads', () => {
+  let asks = 0;
+  const win = fakeWindow({ drainInput: () => (asks++, '') });
+  win.__capsule = {};
+  install(win);
+  for (let i = 0; i < 5; i++) win.navigator.getGamepads();
+  assert.equal(asks, 1);
+  win.frame();
+  for (let i = 0; i < 5; i++) win.navigator.getGamepads();
+  assert.equal(asks, 2);
+  // nobody presses anything for a while: no more asking (each ask waits for the app)
+  for (let i = 0; i < 80; i++) {
+    win.frame();
+    win.navigator.getGamepads();
+  }
+  const idle = asks;
+  for (let i = 0; i < 10; i++) {
+    win.frame();
+    win.navigator.getGamepads();
+  }
+  assert.equal(asks, idle, 'no asking while idle');
+  // an event pushed by the app: asking again, once a picture
+  win.CapsuleAndroid.onInput({ type: 'device', action: 'connected', device: PAD });
+  win.frame();
+  win.navigator.getGamepads();
+  assert.ok(asks > idle, 'asking again after an event');
 });
 
 test('installed: a page without the game (still loading, or failed) lets Back leave; the sound is unlocked once the game is there', () => {

@@ -2,6 +2,7 @@ package com.github.capsulereloaded;
 
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class InputMathTest {
@@ -30,5 +31,14 @@ public class InputMathTest {
         assertEquals(0, InputMath.trigger(1, 1, 1, 0), 0.0001f);
         assertEquals(1, InputMath.centered(2, -1, 1, 0), 0.0001f);
         assertEquals(0, InputMath.trigger(-2, -1, 1, 0), 0.0001f);
+    }
+
+    @Test public void tellsTheBoxsOwnDevicesFromControllers() {
+        for (String name : new String[] {"virtual-search", "virtual-remote", "odm:gpio_keys", "Virtual-Keyboard", "virtual", "uinput-fpc", "HDMI CEC User or Deck Control", "hdmi_cec_key", "cec_input", "gpio-keys", "Power Button", "qpnp_pon"}) {
+            assertTrue(name, InputMath.systemDevice(name));
+        }
+        for (String name : new String[] {"Xbox Wireless Controller", "DualSense Wireless Controller", "Pro Controller", "Capsule QA Pad 2", "Google TV Remote", "8BitDo Ultimate", "Virtua Fighter Stick", null}) {
+            assertFalse(String.valueOf(name), InputMath.systemDevice(name));
+        }
     }
 }

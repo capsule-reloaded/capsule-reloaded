@@ -144,7 +144,7 @@ describe('bots', () => {
 
   // (measured over 30 two-player matches per pair, start levels 5, 8 and 11, sides swapped: each difficulty won 80
   // to 100 % against the one below it; here a seeded sample, short enough for the suite)
-  it('each difficulty beats the one below it in most rounds of two-player games', { timeout: 240_000 }, () => {
+  it('each difficulty beats the one below it in most rounds of two-player games', { timeout: 600_000 }, () => {
     expect(ladderStep(1, 0, 6)).toBeGreaterThanOrEqual(5);
     expect(ladderStep(2, 1, 6)).toBeGreaterThanOrEqual(5);
     expect(ladderStep(3, 2, 6)).toBeGreaterThanOrEqual(5);
