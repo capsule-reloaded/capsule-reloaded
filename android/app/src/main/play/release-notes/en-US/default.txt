@@ -1,1 +1,1 @@
-The menus fit every screen, phones held upright included, in one clear font throughout. On TV the menus are smooth, there is no more freeze at launch or after a match, pieces fall at an even speed, Xbox controllers move pieces exactly like the keyboard and now work in the 2008 mode menus, and the TV's own virtual devices no longer show up as controllers.
+Controller sticks are steadier: a stick that wobbles as you let go no longer moves a piece one step too far. Smooth motion now holds on screens whose timing jitters slightly.
