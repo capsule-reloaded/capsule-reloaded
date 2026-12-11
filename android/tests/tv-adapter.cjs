@@ -215,3 +215,54 @@ test('installed: a page without the game (still loading, or failed) lets Back le
   win.CapsuleAndroid.onInput(key(REMOTE, 'BACK'));
   assert.equal(win.exits, 1, 'without the game, Back leaves the app');
 });
+
+// Two identical controllers (an Xbox pair): Android gives each a new device id at every reconnection, while its
+// descriptor stays. 10 December 2026, a Google TV Streamer: after the box slept the players' controllers came back
+// as new gamepads at new places (the menus took them, the game did not, and A held added "Xbox controller 3").
+const xbox = (id, descriptor) => ({ id, name: 'Xbox Wireless Controller', descriptor, remote: false, bridged: false });
+const places = (pads) => pads.snapshot().map((p) => (p ? `${p.index}:${p.id}` : null));
+
+test('a controller that comes back under a new device id is the same gamepad at the same place, even when its removal was lost', () => {
+  const pads = new Pads(() => 0);
+  pads.input(key(xbox(110, 'aaa'), 'BUTTON_A'));
+  pads.input(key(xbox(110, 'aaa'), 'BUTTON_A', 'up'));
+  pads.input(key(xbox(111, 'bbb'), 'BUTTON_A'));
+  pads.input(key(xbox(111, 'bbb'), 'BUTTON_A', 'up'));
+  assert.deepEqual(places(pads), ['0:Xbox Wireless Controller', '1:Xbox Wireless Controller']);
+  pads.frame += 1;
+  // the box slept: the removals never reached the page; the controllers come back, the second one first
+  pads.input(key(xbox(121, 'bbb'), 'BUTTON_B'));
+  pads.input(key(xbox(120, 'aaa'), 'BUTTON_X'));
+  assert.equal(pads.snapshot().length, 2, 'no third gamepad');
+  assert.deepEqual(pressed(pads.snapshot()[0]), [BUTTONS.BUTTON_X], 'the first controller is still gamepad 0');
+  assert.deepEqual(pressed(pads.snapshot()[1]), [BUTTONS.BUTTON_B], 'the second is still gamepad 1');
+  // a late removal of an old device id does not take the controller away again
+  pads.input({ type: 'device', action: 'disconnected', device: xbox(110, 'aaa') });
+  pads.input({ type: 'device', action: 'disconnected', device: { id: 111 } });
+  assert.deepEqual(places(pads), ['0:Xbox Wireless Controller', '1:Xbox Wireless Controller']);
+});
+
+test('controllers that went away get their own places back, whatever order they return in', () => {
+  const pads = new Pads(() => 0);
+  pads.input(key(xbox(110, 'aaa'), 'BUTTON_A'));
+  pads.input(key(xbox(111, 'bbb'), 'BUTTON_A'));
+  pads.input({ type: 'device', action: 'disconnected', device: xbox(110, 'aaa') });
+  pads.input({ type: 'device', action: 'disconnected', device: { id: 111 } }); // (Android may send the id alone)
+  assert.deepEqual(places(pads), [null, null]);
+  pads.input(key(xbox(131, 'bbb'), 'BUTTON_B'));
+  assert.deepEqual(pressed(pads.snapshot()[1]), [BUTTONS.BUTTON_B], 'the second controller, back first, at its own place');
+  pads.input(key(xbox(130, 'aaa'), 'BUTTON_A'));
+  assert.deepEqual(pressed(pads.snapshot()[0]), [BUTTONS.BUTTON_A]);
+  assert.equal(pads.snapshot().length, 2);
+});
+
+test('back in front, the app lists its devices: a controller no longer there is let go (its removal was lost)', () => {
+  const pads = new Pads(() => 0);
+  pads.input({ type: 'device', action: 'connected', device: REMOTE });
+  pads.input(key(xbox(110, 'aaa'), 'BUTTON_A'));
+  pads.input(key(xbox(111, 'bbb'), 'BUTTON_A'));
+  pads.input({ type: 'lifecycle', action: 'resume', devices: [7, 111, 5, 6] });
+  assert.deepEqual(places(pads), ['0:TV remote', null, '2:Xbox Wireless Controller'], 'the remote stays; the first controller is gone');
+  pads.input(key(xbox(140, 'aaa'), 'BUTTON_A'));
+  assert.deepEqual(places(pads), ['0:TV remote', '1:Xbox Wireless Controller', '2:Xbox Wireless Controller'], 'and gets its place back');
+});

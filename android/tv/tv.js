@@ -58,6 +58,7 @@
       this.backButton = backButton || (() => 1);
       this.pads = []; // index -> pad or null
       this.byKey = new Map(); // device key -> pad
+      this.places = new Map(); // device key -> the place its gamepad had, once it went away
       this.listeners = [];
       /** display frames so far (install() counts them) */
       this.frame = 0;
@@ -84,19 +85,33 @@
       for (const fn of this.listeners) fn(type, pad);
     }
 
-    /** All remotes (they often show up as several input devices) are one gamepad, "TV remote". */
+    /**
+     * All remotes (they often show up as several input devices) are one gamepad, "TV remote". A controller is
+     * known by its Android descriptor, which stays the same for the same physical controller, while its device id
+     * changes at every reconnection (a controller that went to sleep, the box waking up): the controller then gets
+     * back its own gamepad and place, and so its player. Keyed by device id, a returning controller was a new
+     * gamepad, at a new place when its old place was never freed (a removal the app never got while frozen in the
+     * background): the game no longer found it, and the menus offered it as a third controller (10 December 2026,
+     * two Xbox controllers on a Google TV Streamer).
+     */
     keyOf(device) {
-      return device && device.remote ? REMOTE : 'id:' + (device ? device.id : -1);
+      if (device && device.remote) return REMOTE;
+      return device && device.descriptor ? 'd:' + device.descriptor : 'id:' + (device ? device.id : -1);
     }
 
     pad(device, create = true) {
       const key = this.keyOf(device);
       let p = this.byKey.get(key);
-      if (p || !create) return p || null;
-      let index = this.pads.findIndex((x) => !x);
+      if (p) {
+        if (device && device.id !== undefined && !device.remote) p.deviceId = device.id;
+        return p;
+      }
+      if (!create) return null;
+      // the place this controller had before it went away, when it is still free
+      let index = this.places.has(key) && !this.pads[this.places.get(key)] ? this.places.get(key) : this.pads.findIndex((x) => !x);
       if (index < 0) index = this.pads.length;
       p = {
-        key, index, id: key === REMOTE ? 'TV remote' : (device && device.name) || 'Gamepad',
+        key, index, deviceId: device ? device.id : -1, id: key === REMOTE ? 'TV remote' : (device && device.name) || 'Gamepad',
         held: new Array(17).fill(false), tap: new Array(17).fill(false), analog: new Array(17).fill(0), released: new Array(17).fill(-1e9), bounced: new Array(17).fill(false),
         axes: [0, 0, 0, 0], flick: [0, 0, 0, 0], rest: [0, 0, 0, 0], hat: [0, 0], timestamp: this.now(),
       };
@@ -108,11 +123,22 @@
 
     remove(device) {
       if (device && device.remote) return; // the remote gamepad stays: other remote devices may remain
-      const p = this.byKey.get(this.keyOf(device));
+      let p = this.byKey.get(this.keyOf(device));
+      // (a removal may carry only the device id)
+      if (!p && device) p = this.pads.find((x) => x && x.key !== REMOTE && x.deviceId === device.id) || null;
       if (!p) return;
+      // the removal of a device id the controller no longer has: it is already back under a new one
+      if (device && device.id !== undefined && p.deviceId !== device.id) return;
       this.byKey.delete(p.key);
       this.pads[p.index] = null;
+      this.places.set(p.key, p.index);
       this.emit('disconnected', p);
+    }
+
+    /** `ids`: the input devices Android has now. A controller whose device is not among them is gone. */
+    keepOnly(ids) {
+      const now = new Set(ids);
+      for (const p of this.pads.slice()) if (p && p.key !== REMOTE && !now.has(p.deviceId)) this.remove({ id: p.deviceId });
     }
 
     /** Let go of everything (the app went to the background). */
@@ -143,6 +169,8 @@
       }
       if (e.type === 'lifecycle') {
         if (e.action === 'pause') this.release();
+        // (the app back in front: the controllers that went away meanwhile, should their removal have been lost)
+        if (Array.isArray(e.devices)) this.keepOnly(e.devices);
         return -1;
       }
       if (e.type === 'key') {

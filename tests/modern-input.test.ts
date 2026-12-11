@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ControlPrefs, BUILTIN_SETS } from '../src/input/sets.ts';
 import { KeyState, PadReader } from '../src/input/players.ts';
-import { PAD_BACK, PAD_CONFIRM, PAD_CW, PAD_CCW, PAD_LEFT } from '../src/input/bits.ts';
+import { PAD_BACK, PAD_CONFIRM, PAD_CW, PAD_CCW, PAD_LEFT, PAD_RIGHT } from '../src/input/bits.ts';
 import { TV_REMOTE } from '../src/input/gamepads.ts';
 
 const wait = (ms = 5) => new Promise((r) => setTimeout(r, ms));
@@ -88,5 +88,42 @@ describe('a controller that plays nobody', () => {
     expect(p[0]).toBe(PAD_BACK);
     expect(p[1]).toBe(0);
     expect(r.strayBits(r.sets, false)).toBe(0);
+  });
+});
+
+describe('a controller that went away and came back at another place', () => {
+  // 10 December 2026, two Xbox controllers on a Google TV Streamer: back after the box slept, they still moved
+  // the menus, but the game no longer read them, and A held in the lobby added "Xbox controller 3".
+  const XBOX = 'Xbox Wireless Controller';
+
+  it('takes back its player with its first press, and never plays two players', async () => {
+    const p1 = `pad:0:${XBOX}`, p2 = `pad:1:${XBOX}`;
+    const { r } = reader([p1, p2]);
+    setPads([pad(XBOX, 0, [14]), pad(XBOX, 1, [15])]);
+    await wait();
+    let p = r.read(false);
+    expect([p[0], p[1]]).toEqual([PAD_LEFT, PAD_RIGHT]);
+    // both go away; they come back at places 2 and 3 (as 'pad:2:…' and 'pad:3:…')
+    setPads([]);
+    await wait();
+    r.read(false);
+    setPads([pad(XBOX, 2, []), pad(XBOX, 3, [])]);
+    await wait();
+    p = r.read(false);
+    expect([p[0], p[1]]).toEqual([0, 0]);
+    // the first to press takes the first player, the other the second
+    setPads([pad(XBOX, 2, []), pad(XBOX, 3, [14])]);
+    await wait();
+    p = r.read(false);
+    expect([p[0], p[1]]).toEqual([PAD_LEFT, 0]);
+    setPads([pad(XBOX, 2, [15]), pad(XBOX, 3, [14])]);
+    await wait();
+    p = r.read(false);
+    expect([p[0], p[1]]).toEqual([PAD_LEFT, PAD_RIGHT]);
+    // neither asks for the pause as a stray controller
+    setPads([pad(XBOX, 2, [9]), pad(XBOX, 3, [])]);
+    await wait();
+    expect(r.strayBits(r.sets, false)).toBe(0);
+    setPads([]);
   });
 });

@@ -99,13 +99,14 @@ function inputDevices() {
     },
     /**
      * A gamepad as an Xbox Wireless Controller on Bluetooth shows up on Android (Microsoft's vendor and product
-     * numbers, so that Android applies its own key layout for it): face buttons, bumpers, Start, View, Xbox; the d-pad
+     * numbers, so that Android applies its own key layout for it; `pid` tells two of them apart, as a real pair's
+     * Bluetooth addresses do): face buttons, bumpers, Start, View, Xbox; the d-pad
      * on the hat axes (not keys), two sticks (X / Y and Z / RZ) and two triggers (brake, gas).
      */
-    xbox(id, name = 'Xbox Wireless Controller') {
+    xbox(id, name = 'Xbox Wireless Controller', pid = 0x0b13) {
       const stick = { value: 0, minimum: -32768, maximum: 32767, fuzz: 16, flat: 128, resolution: 0 };
       write({
-        id, command: 'register', name, vid: 0x045e, pid: 0x0b13, bus: 'bluetooth',
+        id, command: 'register', name, vid: 0x045e, pid, bus: 'bluetooth',
         configuration: [
           { type: 100, data: [1, 3] },
           { type: 101, data: ['BUTTON_A', 'BUTTON_B', 'BUTTON_X', 'BUTTON_Y', 'BUTTON_L1', 'BUTTON_R1', 'BUTTON_START', 'BUTTON_SELECT', 'BUTTON_MODE', 'BUTTON_THUMBL', 'BUTTON_THUMBR'].map((k) => LINUX[k]) },

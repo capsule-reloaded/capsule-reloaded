@@ -3,7 +3,7 @@
 // between two frames is not lost), as the classic page's keyboard snapshot does.
 
 import { ACTION_BITS, PAD_BACK, PAD_CCW, PAD_CONFIRM, PAD_CW, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_UP } from './bits.ts';
-import { padBits, padOf, strayBack } from './gamepads.ts';
+import { connectedPads, padBits, padOf, rebind, strayBack } from './gamepads.ts';
 import type { ControlPrefs, ControlSet } from './sets.ts';
 
 /** The keys held now, and the keys pressed since the last frame took them. */
@@ -128,6 +128,10 @@ export class PadReader {
   /** The pads of every player for this frame (index = player, left to right); the keys pressed are then seen. */
   read(dialog: boolean): Uint8Array {
     this.pads.fill(0);
+    // a player's controller that came back under another place in the browser's list: its first press takes the
+    // player back (src/input/gamepads.ts rebind)
+    const padIds = this.sets.filter((s) => s.kind === 'pad').map((s) => s.id);
+    if (padIds.length) for (const gp of connectedPads()) if (gp.buttons.some((b) => b.pressed)) rebind(padIds, gp);
     let firstKeys = true;
     this.sets.forEach((s, i) => {
       if (i >= this.pads.length) return;

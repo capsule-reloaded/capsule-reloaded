@@ -60,12 +60,57 @@ export function parsePadId(id: string): { name: string; rank: number } | null {
   return m ? { name: m[2], rank: Number(m[1]) } : null;
 }
 
-/** The connected gamepad of a set id (null when it is not here now). */
-export function padOf(id: string): Gamepad | null {
+/** The connected gamepad that is this set id itself (null when it is not here now). */
+function livePad(id: string): Gamepad | null {
   const p = parsePadId(id);
   if (!p) return null;
   for (const gp of connectedPads()) if (gp.id === p.name && padRank(gp) === p.rank) return gp;
   return null;
+}
+
+/**
+ * A player's set id -> the set id of the gamepad that took its place (rebind). A controller that goes away and
+ * comes back may come back at another place in the browser's list, so under another set id: the browser gives no
+ * lasting identity of a controller (the TV app keeps its place: android/tv/tv.js). Its player would lose it, and
+ * holding a button would add it as a new player (10 December 2026: "Xbox controller 3" on a Google TV Streamer).
+ */
+const takenBy = new Map<string, string>();
+
+/** The connected gamepad of a set id, or of the gamepad that took its place (null when neither is here now). */
+export function padOf(id: string): Gamepad | null {
+  const gp = livePad(id);
+  if (gp) return gp;
+  const other = takenBy.get(id);
+  return other ? livePad(other) : null;
+}
+
+/**
+ * `gp` (a button of it pressed) takes the place of a player of `used` whose gamepad of the same name is not here
+ * any more, when it plays nobody itself: the set id it plays for, or null. The first such player, left to right.
+ */
+export function rebind(used: readonly string[], gp: Gamepad): string | null {
+  if (gp.id === TV_REMOTE || systemPad(gp.id)) return null;
+  const mine = padSetId(gp);
+  if (used.includes(mine)) return null;
+  for (const id of used) if (takenBy.get(id) === mine && livePad(mine)) return null;
+  for (const id of used) {
+    const p = parsePadId(id);
+    if (!p || p.name !== gp.id || padOf(id)) continue;
+    takenBy.set(id, mine);
+    return id;
+  }
+  return null;
+}
+
+/** The set ids of the gamepads `ids` play with now (theirs, or the one that took their place). */
+export function playingPads(ids: Iterable<string>): Set<string> {
+  const out = new Set<string>();
+  for (const id of ids) {
+    out.add(id);
+    const other = takenBy.get(id);
+    if (other && !livePad(id)) out.add(other);
+  }
+  return out;
 }
 
 /** A gamepad's name without the vendor and product numbers browsers add. */
@@ -144,8 +189,9 @@ export function padMenuBits(gp: Gamepad): number {
  * Back there). Any match can be paused from any controller, as from the keyboard's Esc.
  */
 export function strayBack(playing: ReadonlySet<string>, dialog: boolean): boolean {
+  const mine = playingPads(playing);
   for (const gp of connectedPads()) {
-    if (playing.has(padSetId(gp))) continue;
+    if (mine.has(padSetId(gp))) continue;
     if (pressed(gp, 8) || pressed(gp, 9) || (dialog && pressed(gp, 1))) return true;
   }
   return false;

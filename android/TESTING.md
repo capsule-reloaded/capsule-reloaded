@@ -95,6 +95,7 @@ node android\tests\emulator-standin.cjs        # only with the APK built from te
 node android\tests\emulator-game.cjs           # only with the APK built from the game (no -PwebDir)
 node android\tests\emulator-sound.cjs          # only with the APK built from the game (no -PwebDir)
 node android\tests\emulator-2008-pad.cjs       # only with the APK built from the game (no -PwebDir)
+node android\tests\emulator-reconnect.cjs     # any APK; give another APK's path to try that one
 ```
 
 `emulator-smoke.cjs` works with whatever page is packaged (to be extended with the game's own screens). From a
@@ -142,6 +143,19 @@ counts as a gamepad (`virtual-search`, registered first): the d-pad and the stic
 d-pad of the second move the cursor, A chooses, B goes back, and `virtual-search` is in no list. (With
 `virtual-search` counted, as before 5 December 2026, the second controller could not move the menus: it was the
 third gamepad, and the 2008 mode reads two.)
+
+`emulator-reconnect.cjs` makes two Xbox controllers go away and come back under new Android device ids, the
+second one first: once with the app in front, once while the app is in the background and frozen (`am freeze`,
+as Android does to a cached app while the box sleeps). A button held on each must show on the gamepad it had,
+with no third gamepad. Erwin found on 10 December 2026 that after the box had slept his two controllers still
+moved the menus, but the game no longer read them, and A held in the lobby added "Xbox controller 3": `tv.js`
+knew a controller by its device id, which Android changes at every reconnection. It now knows it by its
+descriptor (the same for the same physical controller) and gives it back its place; coming back to the front, the
+app lists its devices, and the page lets go of controllers that went away while it could not hear of it. The
+build of 1.0.6 fails the test (the two controllers swap places, after a freeze or not, depending on which comes
+back first); the fixed one passes. In the page, a gamepad that comes back at another place in the browser's list
+also takes back the player whose gamepad of the same name is gone, at its first press (`src/input/gamepads.ts`
+`rebind`), instead of joining as a new player.
 
 Not carried over from Boom Buds, because they play its game: `emulator-keyboard.cjs`, `emulator-1997.cjs`,
 `emulator-screenshots.cjs` and `emulator-release-smoke.cjs` (the signed APK, without DevTools). Write their

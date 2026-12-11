@@ -9,7 +9,7 @@ import { Bug, Modal, Title } from './ui.tsx';
 import { Icon } from './icons.tsx';
 import { JOIN_HOLD_MS, type PadJoin } from './nav.ts';
 import { ACTIONS, availableSets, keyLabel, setsClash, type ControlSet } from '../input/sets.ts';
-import { connectedPads, padFamily, padSetId, TV_REMOTE } from '../input/gamepads.ts';
+import { connectedPads, padFamily, padSetId, rebind, TV_REMOTE } from '../input/gamepads.ts';
 import { PAD_CCW, PAD_CW, PAD_DOWN, PAD_LEFT, PAD_RIGHT } from '../input/bits.ts';
 import type { StringKey } from './strings.ts';
 
@@ -376,6 +376,8 @@ export function useJoinListener(enabled: boolean, used: string[], onJoin: (id: s
       candidate(gp, button) {
         if (button >= 12 && button !== 16) return null;
         if (button === 16) return null;
+        // a player's own controller back under another place in the list takes that player back, not a new one
+        if (rebind(usedRef.current, gp)) return null;
         const id = padSetId(gp);
         const set = prefs.find(id)!;
         if (!free(set)) return null;
