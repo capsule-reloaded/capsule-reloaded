@@ -1,1 +1,1 @@
-Controller sticks are steadier: a stick that wobbles as you let go no longer moves a piece one step too far. Smooth motion now holds on screens whose timing jitters slightly.
+A controller that goes to sleep or reconnects now comes back as the same player, instead of being added as a new one.
