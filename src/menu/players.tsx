@@ -181,8 +181,10 @@ export function ControlPicker(props: { current: string | null; used: string[]; o
   const ctx = useMenu();
   const { t, prefs } = ctx;
   const [capture, setCapture] = useState(false);
-  const sets = availableSets(prefs, ctx.keyboards, ctx.touchScreen);
   const used = props.used.filter((id) => id !== props.current).map((id) => prefs.find(id)).filter((s): s is ControlSet => !!s);
+  // another player has touch buttons: the screen is shared, and its two sides are offered (the side taken moves a
+  // player who had the whole screen to the other one: shareTouch, by whoever is told the choice)
+  const sets = availableSets(prefs, ctx.keyboards, ctx.touchScreen, used.some((u) => u.kind === 'touch'));
   if (capture) {
     return (
       <KeyCapture
@@ -198,7 +200,7 @@ export function ControlPicker(props: { current: string | null; used: string[]; o
     <Modal title={t('chooseControls')} onClose={props.onClose} wide>
       <div class="picklist">
         {sets.map((s) => {
-          const clash = used.find((u) => setsClash(u, s));
+          const clash = used.find((u) => setsClash(u, s) && !(s.side && u.kind === 'touch' && !u.side));
           return (
             <button class={`pick ${s.id === props.current ? 'on' : ''}`} disabled={!!clash} data-autofocus={s.id === props.current ? '' : undefined} onClick={() => props.onPick(s.id)}>
               {setIcon(s)}

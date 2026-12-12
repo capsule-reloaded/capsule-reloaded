@@ -265,7 +265,7 @@ export class Menus {
 
   setName(set: ControlSet | null): string {
     if (!set) return '?';
-    if (set.kind === 'touch') return text(this.lang, 'touch');
+    if (set.kind === 'touch') return text(this.lang, set.side === 'left' ? 'touchLeft' : set.side === 'right' ? 'touchRight' : 'touch');
     if (set.kind === 'cpu') return `${text(this.lang, 'bot')} · ${text(this.lang, DIFFICULTY_NAMES[set.cpu ?? 0])}`;
     if (set.kind === 'pad') return set.padName === 'TV remote' ? text(this.lang, 'remote') : padSetName(set);
     if (set.name) return set.name;

@@ -1,5 +1,5 @@
 // Control sets: the ways one player can play (a keyboard set, a gamepad, the TV remote, the touch buttons of a
-// phone), as in Boom Buds (src/app/controls.ts there). Keyboard sets are physical key positions
+// phone, or of one side of a tablet that two players share), as in Boom Buds (src/app/controls.ts there). Keyboard sets are physical key positions
 // (KeyboardEvent.code), so a set plays the same on QWERTY, AZERTY and QWERTZ keyboards, and are named by what the
 // player's own keyboard prints on them. Gamepads are known by name (src/input/gamepads.ts). The sets the player
 // edits or makes are kept in the browser's storage (capsule.modern.controls); Settings.dat is never touched.
@@ -7,6 +7,8 @@
 import { connectedPads, padOf, padSetId, parsePadId, shortPadName, TV_REMOTE } from './gamepads.ts';
 
 export type ControlKind = 'keys' | 'pad' | 'touch' | 'cpu';
+/** A side of a touch screen that two players share. */
+export type TouchSide = 'left' | 'right';
 
 /** The six keys of a keyboard set: left, right, down (drop), turn anticlockwise, turn clockwise, up (menus). */
 export const ACTIONS = ['left', 'right', 'down', 'ccw', 'cw', 'up'] as const;
@@ -23,6 +25,8 @@ export interface ControlSet {
   padName?: string;
   padRank?: number;
   builtin?: boolean;
+  /** touch buttons: the side of the screen of a player who shares it with another (none: the whole screen) */
+  side?: TouchSide;
   /** a bot (src/input/cpu.ts): its difficulty, 0 Easy to 3 Hardest */
   cpu?: number;
 }
@@ -62,6 +66,45 @@ export const BUILTIN_SETS: readonly ControlSet[] = [
 ];
 
 export const TOUCH_SET: ControlSet = { id: 'touch', name: '', kind: 'touch' };
+/**
+ * Two players on one touch screen (a tablet, a car's screen): each has the buttons of one side (as Boom Buds'
+ * "Touch, left side" and "Touch, right side"). A side is only for sharing: a player alone has the whole screen.
+ */
+export const TOUCH_SIDE_SETS: readonly ControlSet[] = [
+  { id: 'touch-left', name: '', kind: 'touch', side: 'left' },
+  { id: 'touch-right', name: '', kind: 'touch', side: 'right' },
+];
+
+/**
+ * The code of an on-screen button (src/platform/touch.ts): the code of the key it stands for, after its side for
+ * the buttons of one side of a shared screen ("left:ArrowDown").
+ */
+export function touchCode(side: TouchSide | undefined, code: string): string {
+  return side ? `${side}:${code}` : code;
+}
+
+/** The touch set of an id (the whole screen or a side), null for any other id. */
+export function touchSet(id: string): ControlSet | null {
+  return id === TOUCH_SET.id ? TOUCH_SET : (TOUCH_SIDE_SETS.find((s) => s.id === id) ?? null);
+}
+
+/**
+ * The controls of a line-up (control set ids) once its touch players fit one screen. `taken`: the place of the
+ * player who has just chosen their controls. When that is a side of the screen, the player who had the whole
+ * screen moves to the other side; and a player left alone with a side has the whole screen again.
+ */
+export function shareTouch(ids: readonly string[], taken = -1): string[] {
+  const out = [...ids];
+  const side = taken >= 0 ? touchSet(out[taken])?.side : undefined;
+  if (side) {
+    const other = side === 'left' ? 'touch-right' : 'touch-left';
+    const whole = out.findIndex((id, i) => i !== taken && id === TOUCH_SET.id);
+    if (whole >= 0 && !out.includes(other)) out[whole] = other;
+  }
+  const touch = out.filter((id) => touchSet(id));
+  if (touch.length === 1 && touch[0] !== TOUCH_SET.id) out[out.indexOf(touch[0])] = TOUCH_SET.id;
+  return out;
+}
 
 const STORE = 'capsule.modern.controls';
 
@@ -126,8 +169,7 @@ export class ControlPrefs {
     if (k) return k;
     const pad = parsePadId(id);
     if (pad) return { id, name: '', kind: 'pad', padName: pad.name, padRank: pad.rank };
-    if (id === 'touch') return TOUCH_SET;
-    return cpuSet(id);
+    return touchSet(id) ?? cpuSet(id);
   }
 
   /** The keyboard set a key belongs to (for "press a key to join"). */
@@ -140,6 +182,7 @@ export class ControlPrefs {
 export function setsClash(a: ControlSet, b: ControlSet): boolean {
   if (a.id === b.id) return true;
   if (a.kind === 'keys' && b.kind === 'keys') return a.keys!.some((k) => b.keys!.includes(k));
+  if (a.kind === 'touch' && b.kind === 'touch') return !a.side || !b.side || a.side === b.side;
   if (a.kind === 'cpu' && b.kind === 'cpu') return cpuNumber(a.id) === cpuNumber(b.id);
   return false;
 }
@@ -160,11 +203,14 @@ export function setHere(set: ControlSet, keyboards: boolean, touch: boolean): bo
   return !!padOf(set.id);
 }
 
-/** Every set that can be picked here now: keyboard sets, each connected gamepad, the touch buttons. */
-export function availableSets(prefs: ControlPrefs, keyboards: boolean, touch: boolean): ControlSet[] {
+/**
+ * Every set that can be picked here now: keyboard sets, each connected gamepad, the touch buttons. `shared`:
+ * another player has touch buttons, so the two sides of the screen are offered in place of the whole of it.
+ */
+export function availableSets(prefs: ControlPrefs, keyboards: boolean, touch: boolean, shared = false): ControlSet[] {
   const out: ControlSet[] = keyboards ? [...prefs.keySets()] : [];
   for (const gp of connectedPads()) out.push(prefs.find(padSetId(gp))!);
-  if (touch) out.push(TOUCH_SET);
+  if (touch) out.push(...(shared ? TOUCH_SIDE_SETS : [TOUCH_SET]));
   return out;
 }
 

@@ -16,7 +16,7 @@ import { LobbyModel, savedName, saveName, LEVEL_MAX, ROUNDS_MAX, MAX_PLAYERS, ty
 import type { NetStart } from '../net/netMatch.ts';
 import { loadLineup, saveLineup } from '../input/lineup.ts';
 import { playingNow, firstPlayer } from './local.tsx';
-import { cpuId, cpuNumber, cpuSet, setHere } from '../input/sets.ts';
+import { cpuId, cpuNumber, cpuSet, setHere, shareTouch } from '../input/sets.ts';
 import { Icon } from './icons.tsx';
 import type { StringKey } from './strings.ts';
 
@@ -401,7 +401,15 @@ function Lobby(props: { model: LobbyModel }): JSX.Element {
   const total = view.players.length + view.waiting.length;
   const canAdd = total < MAX_PLAYERS;
   const entry = (id: string, level = 1): LocalPlayer => ({ ctl: id, label: ctx.setName(ctx.prefs.find(id)), level });
-  const setMine = (next: LocalPlayer[]) => model.setWanted([...next, ...model.absent]);
+  /**
+   * This machine's players. `taken`: the place of the one who has just chosen their controls; two touch players
+   * share the screen, a side each (shareTouch: a side taken moves the player who had all of it, a player left
+   * alone has all of it again).
+   */
+  const setMine = (next: LocalPlayer[], taken = -1) => {
+    const ids = shareTouch(next.map((p) => p.ctl), taken);
+    model.setWanted([...next.map((p, i) => (p.ctl === ids[i] ? p : entry(ids[i], p.level))), ...model.absent]);
+  };
   /** Host: a bot joins (numbered apart from the other bots), Medium or as the last bot added. */
   const addBot = () => {
     const taken = new Set(mine.map((x) => cpuNumber(x.ctl)));
@@ -620,7 +628,8 @@ function Lobby(props: { model: LobbyModel }): JSX.Element {
           used={myIds}
           onClose={() => setPicker(null)}
           onPick={(id) => {
-            setMine(picker === 'add' ? [...mine, entry(id)] : mine.map((p) => (p.ctl === picker ? entry(id, p.level) : p)));
+            if (picker === 'add') setMine([...mine, entry(id)], mine.length);
+            else setMine(mine.map((p) => (p.ctl === picker ? entry(id, p.level) : p)), mine.findIndex((p) => p.ctl === picker));
             setPicker(null);
           }}
         />

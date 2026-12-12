@@ -11,7 +11,7 @@ import { CpuPlayer, type Difficulty } from '../input/cpu.ts';
 import { dailyEnded, dailySetup, dailyStarted, type Daily } from './daily.ts';
 import { Menus } from './index.tsx';
 import type { LocalStart, ShownResult } from './ctx.ts';
-import { ControlPrefs, learnKey, loadKeyboardLayout } from '../input/sets.ts';
+import { ControlPrefs, learnKey, loadKeyboardLayout, touchSet } from '../input/sets.ts';
 import { KeyState, PadReader } from '../input/players.ts';
 import { anyButton } from '../input/gamepads.ts';
 import { text } from './strings.ts';
@@ -19,6 +19,7 @@ import { linkCode, type OnlineState } from './online.tsx';
 import type { LobbyModel } from './lobbyModel.ts';
 import { NetMatch, type EndReason, type NetStart } from '../net/netMatch.ts';
 import type { ControlSet } from '../input/sets.ts';
+import type { TouchLayout } from '../platform/touch.ts';
 
 type Phase = 'intro' | 'menus' | 'match' | 'demo';
 
@@ -349,7 +350,7 @@ export class ModernPage implements ModernHooks {
     this.shell.sound.silence();
     this.reader.setPlayers([]);
     this.demoMatch();
-    this.shell.showGame(true, false);
+    this.shell.showGame(true);
   }
 
   private demoMatch(): void {
@@ -474,8 +475,15 @@ export class ModernPage implements ModernHooks {
     if (s.daily) dailyStarted(s.daily);
     this.makeBots();
     this.app.startMatch(this.setup);
-    this.shell.showGame(true, this.playing.includes('touch'));
+    this.shell.showGame(true, this.touchLayout(n));
     this.turnHint(n);
+  }
+
+  /** The on-screen buttons of a match of `fields` players: those of this machine's touch players, if any. */
+  private touchLayout(fields: number): TouchLayout | null {
+    const sides = this.playing.map((id) => touchSet(id)).filter((s) => !!s);
+    if (!sides.length) return null;
+    return { whole: sides.some((s) => !s.side), left: sides.some((s) => s.side === 'left'), right: sides.some((s) => s.side === 'right'), fields };
   }
 
   /**
@@ -523,7 +531,7 @@ export class ModernPage implements ModernHooks {
     };
     const bots = sets.map((s, i) => (s?.kind === 'cpu' ? new CpuPlayer((s.cpu ?? 0) as Difficulty, (start.setup.seed + i * 7919) >>> 0) : null));
     this.net = { match, lobby, sets, firstKeys, bots };
-    this.shell.showGame(true, this.playing.includes('touch'));
+    this.shell.showGame(true, this.touchLayout(start.setup.players));
   }
 
   private netNames: string[] = [];

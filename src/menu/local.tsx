@@ -12,27 +12,27 @@ import { ControlPicker, PlayerBug, PlayerCard, useDeviceChanges, useJoinListener
 import { Icon } from './icons.tsx';
 import { levelOf, loadLineup, saveLineup, LEVEL_MAX, ROUNDS_MAX, type Lineup } from '../input/lineup.ts';
 import { MAX_PLAYERS } from '../input/bits.ts';
-import { connectedPads, padSetId, TV_REMOTE } from '../input/gamepads.ts';
-import { cpuId, cpuNumber, isTvApp, setHere, setsClash, type ControlSet } from '../input/sets.ts';
+import { connectedPads, padSetId, remoteInUse, TV_REMOTE } from '../input/gamepads.ts';
+import { cpuId, cpuNumber, isTvApp, setHere, setsClash, shareTouch, touchSet, type ControlSet } from '../input/sets.ts';
 
 
 /**
- * Whether the app is used by touch (a tablet, a car's head unit): the screen is a touch screen and a finger has
- * touched the menus. The "TV remote" there is only the Back key: nobody plays with it. A TV is never touched,
- * whatever it says of its screen.
+ * Whether the app's "TV remote" is only the Back key of a device used by touch (a tablet, a car's head unit): a
+ * finger has touched the menus, and no remote has sent OK or an arrow. Nobody plays with it then. A remote that
+ * is used is a controller everywhere, and a TV is never touched, whatever it says of its screen.
  */
-function touchedApp(ctx: MenuContext): boolean {
-  return isTvApp() && ctx.touchScreen && ctx.touched;
+function backKeyOnly(ctx: MenuContext): boolean {
+  return isTvApp() && ctx.touchScreen && ctx.touched && !remoteInUse();
 }
 
 /**
  * The first player of a device: a gamepad on a TV (else its remote), the touch buttons on a phone, the arrow keys
- * elsewhere. The app used by touch: a gamepad, else the touch buttons, not its remote.
+ * elsewhere. The app used by touch with no remote: a gamepad, else the touch buttons.
  */
 export function firstPlayer(ctx: MenuContext): string {
   const pads = connectedPads();
   const remoteOnly = pads.every((p) => p.id === TV_REMOTE);
-  if (isTvApp() && pads.length && !(remoteOnly && touchedApp(ctx))) return padSetId(pads.find((p) => p.id !== TV_REMOTE) ?? pads[0]);
+  if (isTvApp() && pads.length && !(remoteOnly && backKeyOnly(ctx))) return padSetId(pads.find((p) => p.id !== TV_REMOTE) ?? pads[0]);
   if (ctx.touchScreen && !ctx.keyboards) return 'touch';
   return 'kb-arrows';
 }
@@ -47,6 +47,20 @@ export function playingNow(ctx: MenuContext, ids: string[]): string[] {
     out.push(s);
   }
   return out.slice(0, MAX_PLAYERS).map((s) => s.id);
+}
+
+/**
+ * A line-up whose players `from` now have the controls `to` (the same players, in the same places): a start level
+ * of a player's own goes with them to their new controls.
+ */
+function withControls(l: Lineup, from: readonly string[], to: readonly string[]): Lineup {
+  const levels = { ...l.levels };
+  from.forEach((id, i) => {
+    if (to[i] === id || levels[id] === undefined) return;
+    levels[to[i]] = levels[id];
+    delete levels[id];
+  });
+  return { ...l, players: [...to], levels };
 }
 
 function startOf(l: Lineup, players: string[]): LocalStart {
@@ -118,16 +132,23 @@ export function LocalGame(): JSX.Element {
     update((l) => {
       const now = playingNow(ctx, l.players);
       if (now.length >= MAX_PLAYERS || now.includes(id)) return l;
-      // a new player goes after those who play now (a waiting player keeps their place further on)
+      // a new player goes after those who play now (a waiting player keeps their place further on); one who takes
+      // a side of the touch screen shares it with the player who had all of it (shareTouch)
       const rest = l.players.filter((p) => p !== id && !now.includes(p));
-      return { ...l, players: [...now, id, ...rest] };
+      const players = [...now, id, ...rest];
+      return withControls(l, players, shareTouch(players, now.length));
     });
     sound('ok');
     toast(t('joined', { name: ctx.setName(prefs.find(id)) }));
   };
   useJoinListener(canAdd && picker === null, shown, add);
 
-  const remove = (id: string) => update((l) => ({ ...l, players: l.players.filter((p) => p !== id) }));
+  const remove = (id: string) =>
+    update((l) => {
+      // (a player left alone on a side of the touch screen has all of it again)
+      const players = l.players.filter((p) => p !== id);
+      return withControls(l, players, shareTouch(players));
+    });
 
   /** A bot joins (Medium, or the difficulty of the last bot added), numbered apart from the line-up's other bots. */
   const addBot = () => {
@@ -170,11 +191,16 @@ export function LocalGame(): JSX.Element {
   // each player's own level: only with two players or more, once the same level for everyone is off
   const ownLevels = !one && !lineup.sameLevel;
   const joinLines: string[] = [];
+  // a touch screen has room for two: said first where there is nothing else to join with
+  const touchLine = ctx.touchScreen && shown.filter((id) => touchSet(id)).length < 2 ? t('joinTouch') : null;
+  const padsHere = connectedPads().some((p) => p.id !== TV_REMOTE);
+  if (touchLine && !ctx.keyboards && !padsHere) joinLines.push(touchLine);
   if (ctx.keyboards) joinLines.push(t('joinKeys'));
-  // (the app used by touch, on a tablet or a car's head unit, has no remote to join with)
-  const remoteHere = isTvApp() && !touchedApp(ctx);
-  if (connectedPads().some((p) => p.id !== TV_REMOTE) || !remoteHere) joinLines.push(t('joinPads'));
+  // (the app used by touch with no remote, on a tablet or a car's head unit: nothing to hold OK on)
+  const remoteHere = isTvApp() && !backKeyOnly(ctx);
+  if (padsHere || !remoteHere) joinLines.push(t('joinPads'));
   if (remoteHere) joinLines.push(t('joinRemote'));
+  if (touchLine && !joinLines.includes(touchLine)) joinLines.push(touchLine);
 
   return (
     <div class="screen local">
@@ -315,10 +341,10 @@ export function LocalGame(): JSX.Element {
             if (picker === 'add') add(id);
             else
               update((l) => {
-                // (a level of the player's own goes with them to their new controls)
-                const levels = { ...l.levels };
-                if (levels[picker] !== undefined) levels[id] = levels[picker];
-                return { ...l, players: l.players.map((p) => (p === picker ? id : p)), levels };
+                // (a level of the player's own goes with them to their new controls; a side of the touch screen
+                // taken or given up changes the other touch player's controls too: shareTouch)
+                const players = l.players.map((p) => (p === picker ? id : p));
+                return withControls(l, l.players, shareTouch(players, players.indexOf(id)));
               });
             setPicker(null);
           }}

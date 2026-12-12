@@ -93,7 +93,8 @@ today** in its top right corner.
   the ending included.
 - **Keyboard, mouse, gamepads, touch, TV remote.** Four keyboard sets built in, with the default keys of
   Boom Buds, and more recorded in Controls; gamepads known by their name, one per player; on-screen buttons on
-  phones and tablets; the mouse and touch everywhere in the menus. The original menus have two key sets as in
+  phones and tablets, for one player or for two who share the screen, a side each; the mouse and touch everywhere
+  in the menus. The original menus have two key sets as in
   the original (change them in SETTINGS, CONTROLS).
 - **Your scores stay.** Settings, best scores and best times are kept in the browser, in the original's own
   file format: a `Settings.dat` of the Windows game is read as it is. Both menus share them.
@@ -114,7 +115,7 @@ today** in its top right corner.
 | | Where | How to start | Controls |
 |---|---|---|---|
 | 💻 | **Computer**<br>Windows, macOS, Linux, ChromeOS | Open **[capsule-reloaded.github.io](https://capsule-reloaded.github.io/)** in Chrome, Edge, Firefox or Safari | Keyboard (up to four players), mouse in the menus, USB or Bluetooth gamepads (one each) |
-| 📱 | **Phone or tablet**<br>Android, iPhone, iPad | Open the same address and hold the device sideways. *Add to Home screen* gives it an icon and the full screen | On-screen buttons, Bluetooth gamepads or keyboard |
+| 📱 | **Phone or tablet**<br>Android, iPhone, iPad | Open the same address and hold the device sideways. *Add to Home screen* gives it an icon and the full screen | On-screen buttons (two players can share a tablet, a side each), Bluetooth gamepads or keyboard |
 | 📺 | **TV**<br>Android TV, Google TV | The Capsule Reloaded app, in a free beta on Google Play: [three steps](#play-on-a-tv) | TV remote (one player), Bluetooth gamepads (one each), keyboard |
 | 🌐 | **Online**<br>any of the above, together | **Online** on the home screen: [create a game or join one](#play-online) | Each device its own |
 | 🏠 | **Your own computer, offline** | [`Launch.bat` or `npm start`](#run-it-on-your-computer): the phones, tablets and computers of your network play from it, even without internet | All of the above |

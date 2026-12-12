@@ -4,7 +4,7 @@
 
 import { ACTION_BITS, PAD_BACK, PAD_CCW, PAD_CONFIRM, PAD_CW, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_UP } from './bits.ts';
 import { connectedPads, padBits, padOf, rebind, strayBack } from './gamepads.ts';
-import type { ControlPrefs, ControlSet } from './sets.ts';
+import { touchCode, type ControlPrefs, type ControlSet } from './sets.ts';
 
 /** The keys held now, and the keys pressed since the last frame took them. */
 export class KeyState {
@@ -35,7 +35,10 @@ export class KeyState {
   }
 }
 
-/** On-screen touch buttons (src/platform/touch.ts) by the key they stand for. */
+/**
+ * On-screen touch buttons (src/platform/touch.ts) by the key they stand for. The buttons of one side of a shared
+ * screen have the same keys, told apart by their side (touchCode): each side has its own OK and ESC.
+ */
 const TOUCH_BITS: Record<string, number> = {
   ArrowLeft: PAD_LEFT, ArrowRight: PAD_RIGHT, ArrowDown: PAD_DOWN, ArrowUp: PAD_UP, ControlRight: PAD_CCW, Space: PAD_CW,
   Enter: PAD_CONFIRM, Escape: PAD_BACK,
@@ -90,7 +93,7 @@ export class PadReader {
       const gp = padOf(set.id);
       if (gp) bits = padBits(gp, dialog);
     } else if (set.kind === 'touch') {
-      for (const [code, b] of Object.entries(TOUCH_BITS)) if (this.touch.held(code)) bits |= b;
+      for (const [code, b] of Object.entries(TOUCH_BITS)) if (this.touch.held(touchCode(set.side, code))) bits |= b;
     }
     return bits;
   }
@@ -109,7 +112,7 @@ export class PadReader {
     }
     if (set.kind === 'cpu') return 0;
     let bits = 0;
-    for (const [code, b] of Object.entries(TOUCH_BITS)) if (this.touch.down.has(code)) bits |= b;
+    for (const [code, b] of Object.entries(TOUCH_BITS)) if (this.touch.down.has(touchCode(set.side, code))) bits |= b;
     return bits;
   }
 

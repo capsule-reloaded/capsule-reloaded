@@ -33,6 +33,7 @@ export const EN = {
   joinKeys: 'Press a key of a free keyboard set',
   joinPads: 'Hold a button of a gamepad',
   joinRemote: 'Hold OK on the remote',
+  joinTouch: 'Two can share this screen, one side each',
   addPlayer: 'Add a player',
   addBot: 'Add a bot',
   bot: 'Bot',
@@ -67,6 +68,8 @@ export const EN = {
   kbNumpad: 'Number pad',
   kbOwn: 'Keyboard {n}',
   touch: 'Touch buttons',
+  touchLeft: 'Touch buttons, left side',
+  touchRight: 'Touch buttons, right side',
   remote: 'TV remote',
   // actions
   left: 'Left',

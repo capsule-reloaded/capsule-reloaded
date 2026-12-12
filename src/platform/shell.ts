@@ -19,7 +19,7 @@ import { MouseMenus } from './mouse.ts';
 import { showModeBar } from './modeBar.ts';
 import { pageOf, setPure2008, toNewMenus } from './modes.ts';
 import { decodePng } from './png.ts';
-import { isTouchDevice, TouchControls } from './touch.ts';
+import { isTouchDevice, TouchControls, type TouchLayout } from './touch.ts';
 import type { MatchResult } from '../game/modern.ts';
 
 /**
@@ -347,10 +347,14 @@ export class Shell {
     if (code === 'Escape') this.messages.push(() => this.app.onChar(27));
   }
 
-  /** The modern page: the game's picture shown (a match) or hidden (its menus); `touch`: the on-screen buttons too. */
-  showGame(on: boolean, touch = false): void {
+  /**
+   * The modern page: the game's picture shown (a match) or hidden (its menus); `touch`: the on-screen buttons of
+   * the match's touch players too.
+   */
+  showGame(on: boolean, touch: TouchLayout | null = null): void {
     this.display.canvas.style.visibility = on ? '' : 'hidden';
-    this.touch.show(on && touch);
+    this.touch.setLayout(touch);
+    this.touch.show(on && !!touch);
     this.layout();
     this.last = 0;
     this.pacer.restart();
