@@ -16,10 +16,23 @@ import { connectedPads, padSetId, TV_REMOTE } from '../input/gamepads.ts';
 import { cpuId, cpuNumber, isTvApp, setHere, setsClash, type ControlSet } from '../input/sets.ts';
 
 
-/** The first player of a device: a gamepad on a TV (else its remote), the touch buttons on a phone, the arrow keys elsewhere. */
+/**
+ * Whether the app is used by touch (a tablet, a car's head unit): the screen is a touch screen and a finger has
+ * touched the menus. The "TV remote" there is only the Back key: nobody plays with it. A TV is never touched,
+ * whatever it says of its screen.
+ */
+function touchedApp(ctx: MenuContext): boolean {
+  return isTvApp() && ctx.touchScreen && ctx.touched;
+}
+
+/**
+ * The first player of a device: a gamepad on a TV (else its remote), the touch buttons on a phone, the arrow keys
+ * elsewhere. The app used by touch: a gamepad, else the touch buttons, not its remote.
+ */
 export function firstPlayer(ctx: MenuContext): string {
   const pads = connectedPads();
-  if (isTvApp() && pads.length) return padSetId(pads.find((p) => p.id !== TV_REMOTE) ?? pads[0]);
+  const remoteOnly = pads.every((p) => p.id === TV_REMOTE);
+  if (isTvApp() && pads.length && !(remoteOnly && touchedApp(ctx))) return padSetId(pads.find((p) => p.id !== TV_REMOTE) ?? pads[0]);
   if (ctx.touchScreen && !ctx.keyboards) return 'touch';
   return 'kb-arrows';
 }
@@ -158,8 +171,10 @@ export function LocalGame(): JSX.Element {
   const ownLevels = !one && !lineup.sameLevel;
   const joinLines: string[] = [];
   if (ctx.keyboards) joinLines.push(t('joinKeys'));
-  if (connectedPads().some((p) => p.id !== TV_REMOTE) || !isTvApp()) joinLines.push(t('joinPads'));
-  if (isTvApp()) joinLines.push(t('joinRemote'));
+  // (the app used by touch, on a tablet or a car's head unit, has no remote to join with)
+  const remoteHere = isTvApp() && !touchedApp(ctx);
+  if (connectedPads().some((p) => p.id !== TV_REMOTE) || !remoteHere) joinLines.push(t('joinPads'));
+  if (remoteHere) joinLines.push(t('joinRemote'));
 
   return (
     <div class="screen local">

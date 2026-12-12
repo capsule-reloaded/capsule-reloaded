@@ -100,6 +100,8 @@ export interface MenuContext {
   setBackAction(f: (() => void) | null, ifCurrent?: () => void): void;
   device: DeviceKind;
   touchScreen: boolean;
+  /** a finger has touched the menus during this visit (what a device says of its screen does not count) */
+  touched: boolean;
   keyboards: boolean;
   result: ShownResult | null;
   /** the online session and lobby, kept while the menus come and go */

@@ -56,6 +56,8 @@ export class Menus {
   toastMsg: { text: string; bad: boolean; id: number } | null = null;
   result: ShownResult | null = null;
   device: DeviceKind = 'keys';
+  /** a finger has touched the menus during this visit */
+  private touched = false;
   /** a keyboard has been used (phones, tablets and TVs offer keyboard sets only then) */
   keyboardSeen = false;
   private startAction: (() => void) | null = null;
@@ -85,7 +87,12 @@ export class Menus {
       'pointerdown',
       (e) => {
         this.root.classList.remove('kbd');
-        if (e.pointerType === 'touch') this.setDevice('touch');
+        if (e.pointerType !== 'touch') return;
+        if (!this.touched) {
+          this.touched = true;
+          this.redraw();
+        }
+        this.setDevice('touch');
       },
       { capture: true },
     );
@@ -295,6 +302,7 @@ export class Menus {
       },
       device: this.device,
       touchScreen: isTouchOnly() || (matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0),
+      touched: this.touched,
       keyboards: !(isTouchOnly() || isTvApp()) || this.keyboardSeen,
       result: this.result,
       online: this.host.online,
